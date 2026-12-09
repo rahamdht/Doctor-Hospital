@@ -11,26 +11,31 @@ body{background:#0b1120;color:#f8fafc}
 .l-card{background:#161e31;padding:30px;border-radius:18px;width:100%;max-width:360px;text-align:center;border:1px solid #2d3748}
 .l-card h2{color:#38bdf8;margin-bottom:5px}
 .l-card p{color:#94a3b8;font-size:13px;margin-bottom:20px}
-.header{background:#131b2e;padding:15px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;position:sticky;top:0;z-index:10}
+.header{background:#131b2e;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;position:sticky;top:0;z-index:10}
 .header h3{font-size:17px;color:#38bdf8}
 .header span{font-size:11px;color:#94a3b8;display:block}
 .lock-btn{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:bold;cursor:pointer}
-.wrap{padding:15px;max-width:700px;margin:auto;padding-bottom:50px}
-.card{background:#ffffff;color:#0f172a;padding:18px;border-radius:16px;margin-bottom:16px;box-shadow:0 4px 10px rgba(0,0,0,0.3)}
-.card h4{font-size:15px;color:#1e1b4b;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:12px}
+.wrap{padding:15px;max-width:750px;margin:auto;padding-bottom:60px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:15px}
+.st-box{background:#fff;color:#0f172a;padding:12px;border-radius:12px}
+.st-box small{color:#64748b;font-weight:700;font-size:11px}
+.st-box h3{font-size:20px;color:#1e1b4b;margin-top:2px}
+.card{background:#ffffff;color:#0f172a;padding:18px;border-radius:16px;margin-bottom:16px}
+.card h4{font-size:15px;color:#1e1b4b;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px}
 label{display:block;font-size:12px;font-weight:700;color:#475569;margin-top:8px}
 input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px;background:#f8fafc;color:#0f172a}
 #loginBox input{background:#0b1120;border:1px solid #334155;color:#fff}
+.price-tag{background:#e0e7ff;color:#4338ca;padding:10px;border-radius:8px;font-weight:800;font-size:15px;margin:6px 0;text-align:center}
 .consent-box{background:#f1f5f9;padding:12px;border-radius:10px;border:1px solid #cbd5e1;margin-top:10px}
 .chk-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;font-weight:700;color:#0f172a}
 .chk-row input{width:18px;height:18px;margin:0}
-.thumb-pad{border:2px dashed #6366f1;background:#ffffff;border-radius:8px;width:100%;height:110px;touch-action:none;cursor:crosshair;margin-top:5px}
-.btn-clr{background:#64748b;color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;margin-top:4px;cursor:pointer}
+.thumb-pad{border:2px dashed #6366f1;background:#ffffff;border-radius:8px;width:100%;height:100px;touch-action:none;margin-top:5px}
+.btn-clr{background:#64748b;color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;margin-top:4px}
 .btn-main{width:100%;padding:12px;background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:bold;margin-top:12px;cursor:pointer}
 .p-item{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:10px;margin-bottom:10px;font-size:13px}
 .p-top{display:flex;justify-content:space-between;font-weight:bold;color:#1e1b4b;margin-bottom:4px}
-.badge{background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:8px;font-size:11px}
-.del-btn{background:#fee2e2;color:#dc2626;border:none;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer}
+.badge{background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:bold}
+.del-btn{background:#fee2e2;color:#dc2626;border:none;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold}
 </style>
 </head>
 <body>
@@ -40,7 +45,7 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 <h2>Doctor Hospital</h2>
 <p>Timergara, Lower Dir | Incharge: Raham</p>
 <input type="password" id="passInput" placeholder="Enter Incharge Password">
-<button class="btn-main" onclick="unlock()">Unlock Software</button>
+<button type="button" class="btn-main" onclick="unlock()">Unlock Software</button>
 <p style="margin-top:14px;font-size:11px">Default Password: raham123</p>
 </div>
 </div>
@@ -48,12 +53,28 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 <div id="appBox" style="display:none">
 <div class="header">
 <div><h3>Doctor Hospital</h3><span>Timergara, Lower Dir | Incharge: Raham</span></div>
-<button class="lock-btn" onclick="lock()">Lock</button>
+<button type="button" class="lock-btn" onclick="lock()">Lock</button>
 </div>
 
 <div class="wrap">
+<div class="stats">
+<div class="st-box"><small>TOTAL PATIENTS</small><h3 id="totPat">0</h3></div>
+<div class="st-box"><small>TOTAL BILLING</small><h3 id="totFee">Rs. 0</h3></div>
+</div>
+
 <div class="card">
-<h4>New Patient Admission & Surgery Consent</h4>
+<h4>New Patient Entry, Procedure & Surgery Consent</h4>
+
+<label>1. Select Department *</label>
+<select id="deptSelect" onchange="loadProcs()"></select>
+
+<label>2. Select Procedure / Surgery *</label>
+<select id="procSelect" onchange="setPrice()"></select>
+
+<div class="price-tag">Procedure Rate: Rs. <span id="rateShow">0</span></div>
+
+<label>Final Fee / Charges (Rs.) *</label>
+<input type="number" id="pFee" placeholder="Enter or confirm fee">
 
 <label>Patient Full Name *</label>
 <input type="text" id="pName" placeholder="Enter Patient Name">
@@ -66,15 +87,6 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 
 <label>Patient Mobile Number *</label>
 <input type="tel" id="pMobile" placeholder="03XX-XXXXXXX">
-
-<label>Department / Diagnosis</label>
-<select id="pDept">
-<option value="General Surgery">General Surgery</option>
-<option value="General Medicine">General Medicine</option>
-<option value="Gynecology">Gynecology</option>
-<option value="Orthopedics">Orthopedics</option>
-<option value="Emergency">Emergency</option>
-</select>
 
 <div class="consent-box">
 <div class="chk-row">
@@ -93,123 +105,22 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 <button type="button" class="btn-clr" onclick="clearPad()">Clear Thumb / Sign</button>
 </div>
 
-<button class="btn-main" onclick="savePatient()">Save Patient Record</button>
+<button type="button" class="btn-main" onclick="savePatient()">Save Patient & Bill</button>
 </div>
 
 <div class="card">
-<h4>Saved Patients List (<span id="pCount">0</span>)</h4>
+<h4>Saved Patients & Procedures Record</h4>
 <div id="patientList"></div>
 </div>
 </div>
 </div>
 
 <script>
-var patients = JSON.parse(localStorage.getItem('dh_patients_v3')) || [];
-var canvas = document.getElementById('thumbCanvas');
-var ctx = canvas.getContext('2d');
-var drawing = false;
-
-function resizeCanvas(){
-canvas.width = canvas.offsetWidth;
-canvas.height = canvas.offsetHeight;
-ctx.lineWidth = 3;
-ctx.lineCap = 'round';
-ctx.strokeStyle = '#0f172a';
-}
-
-function getPos(e){
-var r = canvas.getBoundingClientRect();
-var clientX = e.touches ? e.touches[0].clientX : e.clientX;
-var clientY = e.touches ? e.touches[0].clientY : e.clientY;
-return { x: clientX - r.left, y: clientY - r.top };
-}
-
-canvas.addEventListener('mousedown', function(e){ drawing=true; var p=getPos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
-canvas.addEventListener('mousemove', function(e){ if(!drawing)return; var p=getPos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
-canvas.addEventListener('mouseup', function(){ drawing=false; });
-canvas.addEventListener('touchstart', function(e){ drawing=true; var p=getPos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
-canvas.addEventListener('touchmove', function(e){ if(!drawing)return; var p=getPos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
-canvas.addEventListener('touchend', function(){ drawing=false; });
-
-function clearPad(){ ctx.clearRect(0, 0, canvas.width, canvas.height); }
-
-function unlock(){
-if(document.getElementById('passInput').value === 'raham123'){
-document.getElementById('loginBox').style.display = 'none';
-document.getElementById('appBox').style.display = 'block';
-resizeCanvas();
-renderList();
-} else { alert('Wrong Password!'); }
-}
-
-function lock(){
-document.getElementById('passInput').value = '';
-document.getElementById('appBox').style.display = 'none';
-document.getElementById('loginBox').style.display = 'flex';
-}
-
-function savePatient(){
-var name = document.getElementById('pName').value.trim();
-var guard = document.getElementById('pGuardian').value.trim();
-var age = document.getElementById('pAge').value.trim();
-var mob = document.getElementById('pMobile').value.trim();
-var dept = document.getElementById('pDept').value;
-var consent = document.getElementById('surgConsent').checked ? 'Yes' : 'No';
-var cnic = document.getElementById('cCnic').value.trim() || 'N/A';
-var cmob = document.getElementById('cMobile').value.trim() || 'N/A';
-var thumbImg = canvas.toDataURL();
-
-if(!name || !guard || !age || !mob){
-alert('Please fill Patient Name, S/O or W/O, Age, and Mobile Number!');
-return;
-}
-
-patients.unshift({
-id: Date.now(), name: name, guard: guard, age: age, mob: mob,
-dept: dept, consent: consent, cnic: cnic, cmob: cmob, thumb: thumbImg,
-date: new Date().toLocaleDateString()
-});
-
-localStorage.setItem('dh_patients_v3', JSON.stringify(patients));
-
-document.getElementById('pName').value = '';
-document.getElementById('pGuardian').value = '';
-document.getElementById('pAge').value = '';
-document.getElementById('pMobile').value = '';
-document.getElementById('surgConsent').checked = false;
-document.getElementById('cCnic').value = '';
-document.getElementById('cMobile').value = '';
-clearPad();
-
-renderList();
-alert('Patient Record & Consent Saved Successfully!');
-}
-
-function delPat(id){
-if(confirm('Delete this patient record?')){
-patients = patients.filter(function(x){ return x.id !== id; });
-localStorage.setItem('dh_patients_v3', JSON.stringify(patients));
-renderList();
-}
-}
-
-function renderList(){
-document.getElementById('pCount').innerText = patients.length;
-var html = '';
-for(var i=0; i<patients.length; i++){
-var p = patients[i];
-html += '<div class="p-item">' +
-'<div class="p-top"><span>' + p.name + ' (' + p.age + ' Yrs)</span><button class="del-btn" onclick="delPat(' + p.id + ')">Delete</button></div>' +
-'<div><strong>S/O or W/O:</strong> ' + p.guard + ' | <strong>Mobile:</strong> ' + p.mob + '</div>' +
-'<div><strong>Dept:</strong> ' + p.dept + ' | <strong>Date:</strong> ' + p.date + '</div>' +
-'<div style="margin-top:4px"><span class="badge">Surgery Consent: ' + p.consent + '</span></div>' +
-'<div style="font-size:12px;color:#475569;margin-top:4px"><strong>Attendant CNIC:</strong> ' + p.cnic + ' | <strong>Mobile:</strong> ' + p.cmob + '</div>' +
-'<div style="margin-top:6px"><img src="' + p.thumb + '" style="height:40px;border:1px solid #cbd5e1;border-radius:4px;background:#fff"></div>' +
-'</div>';
-}
-document.getElementById('patientList').innerHTML = html || '<p style="font-size:13px;color:#64748b">No patients added yet.</p>';
-}
-</script>
-
-</body>
-</html>
+var db = {
+"GENERAL SURGERY": [
+["Abdominal aortic aneurysm",50600],["Abdominoperineal Resection",50600],["Abscess drainage under GA",15640],["Abscess drainage under LA",5520],["Anterior Resection for CA",55200],["Appendicectomy / Laparotomy",33000],["Bakers Cyst - Excision",11040],["Breast Lump Excision - Bilateral",27600],["Breast Lump Excision - Unilateral",18400],["Burst Abdomen Obstruction",33120],["Chest Intubation under Waterseal",23000],["Choledochojejunostomy",50600],["Colectomy - Total",59800],["Colostomy",27900],["Colostomy Reversal",27600],["Cyst over Scrotum - Excision",8280],["Dermoid Cyst Large",11960],["Dermoid Cyst Small",5520],["Drainage Ischio Rectal Abscess",18400],["Drainage Psoas Abscess",22080],["Epididymal Cyst",14720],["Exploratory Laparotomy (Peritonitis)",48500],["Exploratory Laparotomy (Trauma)",48500],["Exploratory Laparotomy (Tumors)",53500],["Fibroadenoma Bilateral",19320],["Fibroadenoma Unilateral",14720],["Fissurectomy",19240],["Fissurectomy & Haemorrhoidectomy",20240],["Fistulectomy (Peri Anal)",19240],["Ganglion Small Excision",4600],["Ganglion Large Excision",7360],["Gastric Perforation",34040],["Gastrojejunostomy CA",46000],["Haemorrhoidectomy",20240],["Haemorrhoidectomy + Fistulectomy",23000],["Hemicolectomy",50600],["Hemithyroidectomy",38640],["Hepatic Resection",128800],["Hernia - Epigastric / Femoral / Hiatus / Incisional / Umbilical",23000],["Hernia Repair - Bilateral",24840],["Hernioplasty (Mesh Repair)",26680],["Hydatid Cyst of Liver",32200],["Hydrocele Excision",16560],["Ileostomy",23250],["Incision & Drainage Major (GA)",13800],["Incision & Drainage Minor (LA)",4600],["Intestinal Perforation",32200],["Laparoscopic Hernia Repair",26680],["Laparoscopic Thyroidectomy",42320],["Lipoma",6440],["Mastectomy",25760],["Orchidectomy",18400],["Orchidopexy",19320],["Whipple Procedure",331200],["Pilonidal Sinus Excision",21160],["Radical Mastectomy",40000],["Sebaceous Cysts Excision",5520],["Splenectomy",41400],["Suturing of wounds (LA)",3680],["Total Thyroidectomy",40000],["Varicose Veins Excision",23000],["Vasectomy",20240]
+],
+"ORTHOPAEDIC": [
+["ACL With Bioabsorbable Implant",90000],["ACL With Titanium Implant",80000],["Above Knee Amputation",35000],["Below Knee Amputation",30000],["Amputation Digit / Toe",10000],["Amputation Arm / Foot / Wrist",25000],["Application of POP Casts",6000],["Application of POP Spicas",12000],["Arthrodesis Shoulder/Hip/Knee",65000],["Arthroscopy Meniscus Repair",32000],["Bone Tumour Excision Major",50000],["Bone Tumour Excision Minor",30000],["Clavicle Surgery With Implant",28000],["Closed Reduction Dislocation Elbow/Shoulder",8000],["Closed Reduction Dislocation Hip/Knee",12000],["Closed Reduction & Percutaneous Nailing",25000],["Debridement & Closure (GA)",14000],["Debridement & Closure (LA)",5000],["Carpal Tunnel Decompression",15000],["Dynamic Condylar Screw (DCS)",55000],["Dynamic Hip Screw (DHS)",55000],["External Fixation Long Bone",30000],["External Fixation Pelvis",35000],["Fasciotomy",20000],["Hemi-Arthroplasty Bipolar Cemented",90000],["Hemi-Arthroplasty Bipolar Uncemented",110000],["Hemi-Arthroplasty Cemented",50000],["Illizarove",65000],["K Wire Fixation",8000],["Laminectomy",60000],["Leg Lengthening",60000],["MUA Manipulation Under GA",12000],["Multiple Tendon Repair",25000],["ORIF Tibia & Femur",55200],["ORIF Femur Bone",45000],["ORIF Femoral Neck",40000],["ORIF Humerus / Radius / Tibia / Fibula",35000],["ORIF Humerus Philos Plate",52000],["ORIF Radius & Ulna Combined",45000],["ORIF Tibia & Fibula Combined",45000],["ORIF + Bone Grafting Complex",50000],["ORIF + Bone Grafting Simple",25000],["Pelvic Fracture Fixation",50000],["Club Foot PMR Bilateral",30000],["Club Foot PMR Unilateral",20000],["ACL/PCL Reconstruction",55000],["Removal of Hip Implant",20000],["Removal of DHS",17000],["Removal of External Fixator / Plate",15000],["Removal of IM Nail",16000],["Removal of K Wire / Rush Nail",5000],["Sequestrectomy Long Bones",30000],["Tendo Achilles Tenotomy",22000],["Tension Band Wiring Patella",25000],["Total Elbow Replacement",85000],["Total Hip Replacement Cemented",190000],["Total Hip Replacement Uncemented",230000],["Total Knee Replacement",260000]
+],
+"GYNAECOLOGY": [
