@@ -14,11 +14,16 @@ h2{color:#38bdf8;margin-bottom:5px}
 .header{background:#131b2e;padding:15px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b}
 .lock-btn{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;cursor:pointer}
 .wrap{padding:15px;max-width:650px;margin:auto}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:15px}
+.st-box{background:#fff;color:#0f172a;padding:12px;border-radius:12px}
+.st-box small{color:#64748b;font-weight:bold;font-size:11px}
+.st-box h3{font-size:20px;color:#1e1b4b;margin-top:2px}
 .card{background:#fff;color:#0f172a;padding:18px;border-radius:15px;margin-bottom:15px}
 .card h4{color:#1e1b4b;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
 label{display:block;font-size:12px;font-weight:bold;color:#475569;margin-top:8px}
 input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
 #loginBox input{background:#0b1120;border:1px solid #334155;color:#fff}
+.rate-bar{background:#e0e7ff;color:#3730a3;padding:10px;border-radius:8px;font-weight:bold;text-align:center;margin:6px 0}
 .c-box{background:#f1f5f9;padding:12px;border-radius:10px;margin-top:10px}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:bold}
 .chk input{width:18px;height:18px;margin:0}
@@ -27,6 +32,7 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 .btn-main{width:100%;padding:12px;background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:bold;margin-top:12px;cursor:pointer}
 .btn-bak{background:#10b981;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer}
 .item{background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;margin-bottom:8px;font-size:13px}
+.p-tag{background:#e0e7ff;color:#3730a3;padding:2px 7px;border-radius:6px;font-weight:bold;font-size:12px;display:inline-block;margin:3px 0}
 .del{background:#fee2e2;color:#dc2626;border:none;padding:3px 9px;border-radius:5px;float:right;font-weight:bold;cursor:pointer}
 </style>
 </head>
@@ -49,21 +55,29 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 </div>
 
 <div class="wrap">
+<div class="stats">
+<div class="st-box"><small>TOTAL PATIENTS</small><h3 id="totPat">0</h3></div>
+<div class="st-box"><small>TOTAL BILLING</small><h3 id="totFee">Rs. 0</h3></div>
+</div>
+
 <div class="card">
-<h4>New Patient Entry & Surgery Consent</h4>
+<h4>New Patient, Procedure & Surgery Consent</h4>
+<label>1. Select Department *</label>
+<select id="deptSel" onchange="loadProcs()"></select>
+
+<label>2. Select Operation / Procedure *</label>
+<select id="procSel" onchange="setPrice()"></select>
+
+<div class="rate-bar">Official Rate: Rs. <span id="rateTxt">0</span></div>
+
+<label>Final Fee / Charges (Rs.) *</label>
+<input type="number" id="pFee" placeholder="Fee Amount">
+
 <label>Patient Name *</label><input type="text" id="pName" placeholder="Full Name">
 <label>S/O or W/O *</label><input type="text" id="pGuard" placeholder="Father / Husband Name">
 <label>Age (Years) *</label><input type="number" id="pAge" placeholder="Age">
 <label>Patient Mobile *</label><input type="tel" id="pMob" placeholder="03XX-XXXXXXX">
-<label>Department</label>
-<select id="pDept">
-<option value="General Surgery">General Surgery</option>
-<option value="Orthopaedic">Orthopaedic</option>
-<option value="Gynaecology">Gynaecology</option>
-<option value="Neurosurgery">Neurosurgery</option>
-<option value="Urology">Urology</option>
-<option value="Medical">Medical</option>
-</select>
+
 <div class="c-box">
 <div class="chk"><input type="checkbox" id="sCon"><span>Surgery Consent Approved</span></div>
 <label>Attendant CNIC</label><input type="text" id="cCnic" placeholder="XXXXX-XXXXXXX-X">
@@ -82,17 +96,287 @@ input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1
 </div>
 </div>
 </div>
-
 <script>
+var rawList = "GENERAL SURGERY|Abdominal aortic aneurysm|50600;" +
+"GENERAL SURGERY|Abdominoperineal Resection|50600;" +
+"GENERAL SURGERY|Abscess drainage under GA|15640;" +
+"GENERAL SURGERY|Abscess drainage under LA|5520;" +
+"GENERAL SURGERY|Anterior Resection for CA|55200;" +
+"GENERAL SURGERY|Laparotomy / Appendicectomy|33000;" +
+"GENERAL SURGERY|Breast Lump Excision Bilateral|27600;" +
+"GENERAL SURGERY|Breast Lump Excision Unilateral|18400;" +
+"GENERAL SURGERY|Burst Abdomen Obstruction|33120;" +
+"GENERAL SURGERY|Chest Intubation under Waterseal|23000;" +
+"GENERAL SURGERY|Colectomy Total|59800;" +
+"GENERAL SURGERY|Colostomy|27900;" +
+"GENERAL SURGERY|Colostomy Reversal|27600;" +
+"GENERAL SURGERY|Dermoid Cyst Large|11960;" +
+"GENERAL SURGERY|Dermoid Cyst Small|5520;" +
+"GENERAL SURGERY|Exploratory Laparotomy Peritonitis|48500;" +
+"GENERAL SURGERY|Exploratory Laparotomy Trauma|48500;" +
+"GENERAL SURGERY|Exploratory Laparotomy Tumors|53500;" +
+"GENERAL SURGERY|Fibroadenoma Bilateral|19320;" +
+"GENERAL SURGERY|Fibroadenoma Unilateral|14720;" +
+"GENERAL SURGERY|Fissurectomy|19240;" +
+"GENERAL SURGERY|Fistulectomy Peri Anal|19240;" +
+"GENERAL SURGERY|Gastric Perforation|34040;" +
+"GENERAL SURGERY|Haemorrhoidectomy|20240;" +
+"GENERAL SURGERY|Hemicolectomy|50600;" +
+"GENERAL SURGERY|Hemithyroidectomy|38640;" +
+"GENERAL SURGERY|Hernia Epigastric/Femoral/Hiatus/Incisional/Umbilical|23000;" +
+"GENERAL SURGERY|Hernia Repair Bilateral|24840;" +
+"GENERAL SURGERY|Hernioplasty Mesh Repair|26680;" +
+"GENERAL SURGERY|Hydrocele Excision|16560;" +
+"GENERAL SURGERY|Ileostomy|23250;" +
+"GENERAL SURGERY|Incision & Drainage Major GA|13800;" +
+"GENERAL SURGERY|Incision & Drainage Minor LA|4600;" +
+"GENERAL SURGERY|Intestinal Perforation|32200;" +
+"GENERAL SURGERY|Laparoscopic Hernia Repair|26680;" +
+"GENERAL SURGERY|Laparoscopic Thyroidectomy|42320;" +
+"GENERAL SURGERY|Lipoma|6440;" +
+"GENERAL SURGERY|Mastectomy|25760;" +
+"GENERAL SURGERY|Orchidectomy|18400;" +
+"GENERAL SURGERY|Orchidopexy|19320;" +
+"GENERAL SURGERY|Pilonidal Sinus Excision|21160;" +
+"GENERAL SURGERY|Radical Mastectomy|40000;" +
+"GENERAL SURGERY|Sebaceous Cysts Excision|5520;" +
+"GENERAL SURGERY|Splenectomy|41400;" +
+"GENERAL SURGERY|Suturing of wounds LA|3680;" +
+"GENERAL SURGERY|Total Thyroidectomy|40000;" +
+"GENERAL SURGERY|Varicose Veins Excision|23000;" +
+"GENERAL SURGERY|Vasectomy|20240;" +
+"ORTHOPAEDIC|ACL With Bioabsorbable Implant|90000;" +
+"ORTHOPAEDIC|ACL With Titanium Implant|80000;" +
+"ORTHOPAEDIC|Above Knee Amputation|35000;" +
+"ORTHOPAEDIC|Below Knee Amputation|30000;" +
+"ORTHOPAEDIC|Amputation Digit / Toe|10000;" +
+"ORTHOPAEDIC|Amputation Arm / Foot / Wrist|25000;" +
+"ORTHOPAEDIC|Application of POP Casts|6000;" +
+"ORTHOPAEDIC|Application of POP Spicas|12000;" +
+"ORTHOPAEDIC|Arthrodesis Shoulder/Hip/Knee|65000;" +
+"ORTHOPAEDIC|Arthroscopy Meniscus Repair|32000;" +
+"ORTHOPAEDIC|Bone Tumour Excision Major|50000;" +
+"ORTHOPAEDIC|Bone Tumour Excision Minor|30000;" +
+"ORTHOPAEDIC|Clavicle Surgery With Implant|28000;" +
+"ORTHOPAEDIC|Closed Reduction Elbow/Shoulder|8000;" +
+"ORTHOPAEDIC|Closed Reduction Hip/Knee|12000;" +
+"ORTHOPAEDIC|Closed Reduction & Percutaneous Nailing|25000;" +
+"ORTHOPAEDIC|Debridement & Closure GA|14000;" +
+"ORTHOPAEDIC|Debridement & Closure LA|5000;" +
+"ORTHOPAEDIC|Carpal Tunnel Decompression|15000;" +
+"ORTHOPAEDIC|Dynamic Condylar Screw DCS|55000;" +
+"ORTHOPAEDIC|Dynamic Hip Screw DHS|55000;" +
+"ORTHOPAEDIC|External Fixation Long Bone|30000;" +
+"ORTHOPAEDIC|External Fixation Pelvis|35000;" +
+"ORTHOPAEDIC|Fasciotomy|20000;" +
+"ORTHOPAEDIC|Hemi-Arthroplasty Bipolar Cemented|90000;" +
+"ORTHOPAEDIC|Hemi-Arthroplasty Bipolar Uncemented|110000;" +
+"ORTHOPAEDIC|Hemi-Arthroplasty Cemented|50000;" +
+"ORTHOPAEDIC|Illizarove|65000;" +
+"ORTHOPAEDIC|K Wire Fixation|8000;" +
+"ORTHOPAEDIC|Laminectomy|60000;" +
+"ORTHOPAEDIC|Leg Lengthening|60000;" +
+"ORTHOPAEDIC|MUA Manipulation Under GA|12000;" +
+"ORTHOPAEDIC|ORIF Tibia & Femur|55200;" +
+"ORTHOPAEDIC|ORIF Femur Bone|45000;" +
+"ORTHOPAEDIC|ORIF Femoral Neck|40000;" +
+"ORTHOPAEDIC|ORIF Humerus / Radius / Tibia / Fibula|35000;" +
+"ORTHOPAEDIC|ORIF Humerus Philos Plate|52000;" +
+"ORTHOPAEDIC|ORIF Radius & Ulna Combined|45000;" +
+"ORTHOPAEDIC|ORIF Tibia & Fibula Combined|45000;" +
+"ORTHOPAEDIC|ORIF + Bone Grafting Complex|50000;" +
+"ORTHOPAEDIC|ORIF + Bone Grafting Simple|25000;" +
+"ORTHOPAEDIC|Pelvic Fracture Fixation|50000;" +
+"ORTHOPAEDIC|Club Foot PMR Bilateral|30000;" +
+"ORTHOPAEDIC|Club Foot PMR Unilateral|20000;" +
+"ORTHOPAEDIC|ACL/PCL Reconstruction|55000;" +
+"ORTHOPAEDIC|Removal of Hip Implant|20000;" +
+"ORTHOPAEDIC|Removal of DHS|17000;" +
+"ORTHOPAEDIC|Removal of External Fixator / Plate|15000;" +
+"ORTHOPAEDIC|Removal of IM Nail|16000;" +
+"ORTHOPAEDIC|Removal of K Wire / Rush Nail|5000;" +
+"ORTHOPAEDIC|Sequestrectomy Long Bones|30000;" +
+"ORTHOPAEDIC|Tendo Achilles Tenotomy|22000;" +
+"ORTHOPAEDIC|Tension Band Wiring Patella|25000;" +
+"ORTHOPAEDIC|Total Elbow Replacement|85000;" +
+"ORTHOPAEDIC|Total Hip Replacement Cemented|190000;" +
+"ORTHOPAEDIC|Total Hip Replacement Uncemented|230000;" +
+"ORTHOPAEDIC|Total Knee Replacement|260000;" +
+"GYNAECOLOGY|Normal Delivery|14720;" +
+"GYNAECOLOGY|Normal Delivery with Episiotomy|14720;" +
+"GYNAECOLOGY|Low Forceps / Vacuum Delivery|16560;" +
+"GYNAECOLOGY|Cesarean Hysterectomy|27600;" +
+"GYNAECOLOGY|Hysterectomy Abdominal|27000;" +
+"GYNAECOLOGY|Hysterectomy Vaginal|27000;" +
+"GYNAECOLOGY|Laparoscopic Hysterectomy|30360;" +
+"GYNAECOLOGY|Myomectomy Abdominal|25760;" +
+"GYNAECOLOGY|Ovarian Cystectomy|23000;" +
+"GYNAECOLOGY|Ovarectomy / Oophorectomy|27600;" +
+"GYNAECOLOGY|Laparotomy for Ectopic Rupture|33120;" +
+"GYNAECOLOGY|D&C upto 8 wks|7820;" +
+"GYNAECOLOGY|D&C upto 12 wks|9200;" +
+"GYNAECOLOGY|Diagnostic D&C with Biopsy|9200;" +
+"GYNAECOLOGY|E&C|7820;" +
+"GYNAECOLOGY|Manual Removal of Placenta|7820;" +
+"GYNAECOLOGY|Bartholin Abscess I&D|11040;" +
+"GYNAECOLOGY|Bartholin Cyst Removal|8280;" +
+"GYNAECOLOGY|Bilateral Tubal Ligation|12000;" +
+"GYNAECOLOGY|Cervical Cerclage|11040;" +
+"GYNAECOLOGY|Cervical Polypectomy|11040;" +
+"GYNAECOLOGY|Anterior Repair Cystocele|20240;" +
+"GYNAECOLOGY|Posterior Repair Rectocele|20240;" +
+"GYNAECOLOGY|AP Repair Cystocele + Rectocele|27600;" +
+"GYNAECOLOGY|Perineal Tear Repair|8280;" +
+"GYNAECOLOGY|Vaginal Tear Repair|4600;" +
+"GYNAECOLOGY|Recto Vaginal Fistula Repair|27600;" +
+"GYNAECOLOGY|Vesico Vaginal Fistula Repair|27600;" +
+"GYNAECOLOGY|Salpingo-oophorectomy|23000;" +
+"GYNAECOLOGY|Uterus Prolapse Manchester|23000;" +
+"GYNAECOLOGY|Vulvectomy Radical|27600;" +
+"NEUROSURGERY|Anterior Cervical Discectomy ACDF|155000;" +
+"NEUROSURGERY|Brachial Plexus Repair|60000;" +
+"NEUROSURGERY|Brain Biopsy|35000;" +
+"NEUROSURGERY|Burr Hole Subdural/Intracerebral|60000;" +
+"NEUROSURGERY|Burr Hole Abscess/Extradural|45000;" +
+"NEUROSURGERY|Carpal Tunnel Release|14000;" +
+"NEUROSURGERY|CSF Rhinorrhea Endoscopic|80000;" +
+"NEUROSURGERY|CSF Rhinorrhea Repair|30000;" +
+"NEUROSURGERY|Cranioplasty Endogenous|55000;" +
+"NEUROSURGERY|Cranioplasty Exogenous|115000;" +
+"NEUROSURGERY|Craniotomy Extradural Hematoma|90000;" +
+"NEUROSURGERY|Craniotomy Subdural Hematoma|100000;" +
+"NEUROSURGERY|Craniotomy Tumour Supratentorial|130000;" +
+"NEUROSURGERY|Craniotomy Tumour Infratentorial|150000;" +
+"NEUROSURGERY|Drainage Spinal Abscess|50000;" +
+"NEUROSURGERY|EVD External Ventricular Drain|60000;" +
+"NEUROSURGERY|Encephalocele|80000;" +
+"NEUROSURGERY|Endoscopic Third Ventriculostomy|150000;" +
+"NEUROSURGERY|Excision Brain Abscess|100000;" +
+"NEUROSURGERY|Laminectomy Level 2+|75000;" +
+"NEUROSURGERY|Laminectomy with Fixation|70000;" +
+"NEUROSURGERY|Laminectomy with Fusion|60000;" +
+"NEUROSURGERY|Meningocele Lumbar/Anterior|80000;" +
+"NEUROSURGERY|Meningomyelocele|90000;" +
+"NEUROSURGERY|Microdiscectomy 1-Level|65000;" +
+"NEUROSURGERY|Microdiscectomy 2+ Levels|90000;" +
+"NEUROSURGERY|VP Shunt / Peritoneal Shunt|100000;" +
+"NEUROSURGERY|Revision of VP Shunt|40000;" +
+"NEUROSURGERY|Spine Intradural Tumour|130000;" +
+"NEUROSURGERY|Spine Intramedullar Tumour|140000;" +
+"NEUROSURGERY|TransPedicular Fixation TPF|120000;" +
+"NEUROSURGERY|TPF More than 4 Screws|132000;" +
+"NEUROSURGERY|Twist Drill Craniostomy|45000;" +
+"UROLOGY|PCNL Kidney Stone|50000;" +
+"UROLOGY|URS Stone Removal|27600;" +
+"UROLOGY|URS Bilateral|32200;" +
+"UROLOGY|URS with DJ Stenting|32200;" +
+"UROLOGY|Lithotripsy Each Session|10000;" +
+"UROLOGY|TURP Prostate|34960;" +
+"UROLOGY|TURBT Bladder Tumor|44160;" +
+"UROLOGY|Cystolithotomy|27600;" +
+"UROLOGY|Cystoscopy Unilateral DJ Stent|16560;" +
+"UROLOGY|Cystoscopy Bilateral DJ Stent|22080;" +
+"UROLOGY|Ureteral Stent Removal|7360;" +
+"UROLOGY|Nephrolithotomy / Pyelolithotomy|34960;" +
+"UROLOGY|Open Nephrectomy|38640;" +
+"UROLOGY|Radical Nephrectomy|47840;" +
+"UROLOGY|Hypospadias Repair|27600;" +
+"UROLOGY|Varicocele|16560;" +
+"UROLOGY|Torsion Testis|18400;" +
+"UROLOGY|VIU Internal Urethrotomy|23920;" +
+"ENT & DENTAL|FESS Sinus Surgery|38000;" +
+"ENT & DENTAL|Nasal Bone Setting|9200;" +
+"ENT & DENTAL|Nasal Polypectomy|16560;" +
+"ENT & DENTAL|Turbinectomy Bilateral|21000;" +
+"ENT & DENTAL|Tympanoplasty / Myringoplasty|25760;" +
+"ENT & DENTAL|Mastoidectomy Open Canal|32200;" +
+"ENT & DENTAL|Mastoidectomy Closed Canal|23000;" +
+"ENT & DENTAL|Myringotomy Grommet 1 Ear|16560;" +
+"ENT & DENTAL|Myringotomy Grommet 2 Ears|23460;" +
+"ENT & DENTAL|Cleft Palate Repair|20240;" +
+"ENT & DENTAL|Release of Tongue Tie|5520;" +
+"ENT & DENTAL|Quinsy Drainage GA|13800;" +
+"ENT & DENTAL|Tracheostomy GA|20240;" +
+"ENT & DENTAL|Tracheostomy LA|11040;" +
+"ENT & DENTAL|Dental ORIF Mandible/Maxilla|50600;" +
+"ENT & DENTAL|Dental ORIF Bilateral|87400;" +
+"ENT & DENTAL|Dental Closed Reduction Jaw|25760;" +
+"ENT & DENTAL|Dental Jaw Fixation Implant|32200;" +
+"OPHTHALMOLOGY & PAEDS|Vitrectomy|36000;" +
+"OPHTHALMOLOGY & PAEDS|DCR|15640;" +
+"OPHTHALMOLOGY & PAEDS|Glaucoma Surgery|27600;" +
+"OPHTHALMOLOGY & PAEDS|Squint Correction|23920;" +
+"OPHTHALMOLOGY & PAEDS|Pterygium + Autograft|11040;" +
+"OPHTHALMOLOGY & PAEDS|Pterygium Day Care|5520;" +
+"OPHTHALMOLOGY & PAEDS|Yag Laser Capsulotomy|3680;" +
+"OPHTHALMOLOGY & PAEDS|Paeds Inguinal Hernia|23000;" +
+"OPHTHALMOLOGY & PAEDS|Paeds Orchidopexy|19320;" +
+"OPHTHALMOLOGY & PAEDS|Paeds Pyloric Stenosis|27600;" +
+"OPHTHALMOLOGY & PAEDS|Paeds Imperforate Anus|48760;" +
+"OPHTHALMOLOGY & PAEDS|Paeds Hirschsprung Disease|50600;" +
+"MEDICAL & DIAGNOSTICS|ICU / CCU / HDU Admission|6000;" +
+"MEDICAL & DIAGNOSTICS|Heart Failure / Stroke / COPD|4000;" +
+"MEDICAL & DIAGNOSTICS|Acute Asthmatic Attack / CKD|3800;" +
+"MEDICAL & DIAGNOSTICS|Medical Case Dengue/Typhoid/Malaria/UTI|3300;" +
+"MEDICAL & DIAGNOSTICS|Acute Gastroenteritis|3000;" +
+"MEDICAL & DIAGNOSTICS|Neonatal Jaundice Phototherapy|1500;" +
+"MEDICAL & DIAGNOSTICS|Dialysis Session|5750;" +
+"MEDICAL & DIAGNOSTICS|AV Fistula|20240;" +
+"MEDICAL & DIAGNOSTICS|Double Lumen / CVP Line|6500;" +
+"MEDICAL & DIAGNOSTICS|CT Angiography|10000;" +
+"MEDICAL & DIAGNOSTICS|CT Contrast / Chest Contrast|5980;" +
+"MEDICAL & DIAGNOSTICS|CT Brain / Plain|3680;" +
+"MEDICAL & DIAGNOSTICS|MRI Contrast|7820;" +
+"MEDICAL & DIAGNOSTICS|MRI Plain / Brain / Neck|5520";
+
+var dbProcs = {};
+var rows = rawList.split(";");
+for(var i=0; i<rows.length; i++){
+  var parts = rows[i].split("|");
+  var d = parts[0];
+  if(!dbProcs[d]) dbProcs[d] = new Array();
+  dbProcs[d].push({n: parts[1], p: parseInt(parts[2])});
+}
+
+function initDepts(){
+  var dSel = document.getElementById('deptSel');
+  dSel.innerHTML = '';
+  for(var k in dbProcs){
+    var opt = document.createElement('option');
+    opt.value = k; opt.innerText = k;
+    dSel.appendChild(opt);
+  }
+  loadProcs();
+}
+
+function loadProcs(){
+  var dept = document.getElementById('deptSel').value;
+  var pSel = document.getElementById('procSel');
+  pSel.innerHTML = '';
+  var list = dbProcs[dept];
+  for(var i=0; i<list.length; i++){
+    var opt = document.createElement('option');
+    opt.value = list[i].p;
+    opt.setAttribute('data-name', list[i].n);
+    opt.innerText = list[i].n + ' (Rs. ' + list[i].p + ')';
+    pSel.appendChild(opt);
+  }
+  setPrice();
+}
+
+function setPrice(){
+  var r = document.getElementById('procSel').value || 0;
+  document.getElementById('rateTxt').innerText = r;
+  document.getElementById('pFee').value = r;
+}
+
 function getDB(){
   try {
-    var raw = localStorage.getItem('dh_permanent_db');
+    var raw = localStorage.getItem('dh_rates_db');
     return raw ? JSON.parse(raw) : new Array();
   } catch(e) { return new Array(); }
 }
-function setDB(arr){
-  localStorage.setItem('dh_permanent_db', JSON.stringify(arr));
-}
+function setDB(arr){ localStorage.setItem('dh_rates_db', JSON.stringify(arr)); }
 
 var c = document.getElementById('pad');
 var ctx = c.getContext('2d');
@@ -116,6 +400,7 @@ function unlock(){
   if(document.getElementById('passInput').value === 'raham123'){
     document.getElementById('loginBox').style.display = 'none';
     document.getElementById('appBox').style.display = 'block';
+    initDepts();
     c.width = c.offsetWidth; c.height = c.offsetHeight; ctx.lineWidth = 3;
     show();
   } else { alert('Wrong Password! Use: raham123'); }
@@ -128,6 +413,10 @@ function lock(){
 }
 
 function save(){
+  var dept = document.getElementById('deptSel').value;
+  var pSel = document.getElementById('procSel');
+  var proc = pSel.options[pSel.selectedIndex].getAttribute('data-name');
+  var fee = parseFloat(document.getElementById('pFee').value) || 0;
   var n = document.getElementById('pName').value.trim();
   var g = document.getElementById('pGuard').value.trim();
   var a = document.getElementById('pAge').value.trim();
@@ -135,24 +424,22 @@ function save(){
   if(!n || !g || !a || !m){ alert('Please fill Name, S/O or W/O, Age & Mobile!'); return; }
   var db = getDB();
   db.unshift({
-    id: Date.now(), n:n, g:g, a:a, m:m,
-    d: document.getElementById('pDept').value,
+    id: Date.now(), dept:dept, proc:proc, fee:fee, n:n, g:g, a:a, m:m,
     con: document.getElementById('sCon').checked ? 'Yes' : 'No',
     cnic: document.getElementById('cCnic').value || 'N/A',
     cmob: document.getElementById('cMob').value || 'N/A',
-    img: c.toDataURL(),
-    dt: new Date().toLocaleDateString()
+    img: c.toDataURL(), dt: new Date().toLocaleDateString()
   });
   setDB(db);
   document.getElementById('pName').value=''; document.getElementById('pGuard').value='';
   document.getElementById('pAge').value=''; document.getElementById('pMob').value='';
   document.getElementById('cCnic').value=''; document.getElementById('cMob').value='';
   document.getElementById('sCon').checked=false; clr();
-  show(); alert('Patient Record Saved Permanently!');
+  show(); alert('Patient & Procedure Bill Saved Permanently!');
 }
 
 function del(id){
-  if(confirm('Are you sure you want to permanently DELETE this patient?')){
+  if(confirm('Permanently DELETE this patient record?')){
     var db = getDB().filter(function(x){ return x.id !== id; });
     setDB(db); show();
   }
@@ -161,27 +448,32 @@ function del(id){
 function exportCSV(){
   var db = getDB();
   if(db.length === 0){ alert('No records to download.'); return; }
-  var csv = 'Date,Patient Name,S/O or W/O,Age,Mobile,Department,Consent,Attendant CNIC,Attendant Mobile\n';
+  var csv = 'Date,Name,S/O or W/O,Age,Mobile,Department,Procedure,Fee,Consent,CNIC,Attendant Mobile\n';
   for(var i=0; i<db.length; i++){
     var p = db[i];
-    csv += '"'+p.dt+'","'+p.n+'","'+p.g+'","'+p.a+'","'+p.m+'","'+p.d+'","'+p.con+'","'+p.cnic+'","'+p.cmob+'"\n';
+    csv += '"'+p.dt+'","'+p.n+'","'+p.g+'","'+p.a+'","'+p.m+'","'+p.dept+'","'+p.proc+'","'+p.fee+'","'+p.con+'","'+p.cnic+'","'+p.cmob+'"\n';
   }
   var blob = new Blob([csv], {type: 'text/csv'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'Doctor_Hospital_Patients.csv';
+  a.download = 'Doctor_Hospital_Records.csv';
   a.click();
 }
 
 function show(){
   var db = getDB();
+  var tot = 0;
+  for(var j=0; j<db.length; j++) tot += db[j].fee;
+  document.getElementById('totPat').innerText = db.length;
+  document.getElementById('totFee').innerText = 'Rs. ' + tot;
   document.getElementById('cnt').innerText = db.length;
   var h = '';
   for(var i=0; i<db.length; i++){
     var p = db[i];
     h += '<div class="item"><button type="button" class="del" onclick="del('+p.id+')">Delete</button>' +
-         '<b>'+p.n+'</b> ('+p.a+' Yrs) | '+p.d+'<br>' +
+         '<b>'+p.n+'</b> ('+p.a+' Yrs)<br>' +
          'S/O or W/O: '+p.g+' | Mob: '+p.m+'<br>' +
+         '<span class="p-tag">'+p.dept+' : '+p.proc+' (Rs. '+p.fee+')</span><br>' +
          'Consent: <b>'+p.con+'</b> | CNIC: '+p.cnic+' | Att.Mob: '+p.cmob+'<br>' +
          '<small style="color:#64748b">Date: '+p.dt+'</small><br>' +
          '<img src="'+p.img+'" style="height:35px;border:1px solid #ccc;margin-top:4px;background:#fff"></div>';
