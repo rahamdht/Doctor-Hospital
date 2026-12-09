@@ -1,3 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctor Hospital - Timergara</title>
+<style>
+*{box-sizing:border-box;font-family:sans-serif;margin:0;padding:0}
+body{background:#0b1120;color:#fff}
+#loginBox{display:flex;justify-content:center;align-items:center;height:100vh;padding:20px}
+.l-card{background:#161e31;padding:30px;border-radius:18px;width:100%;max-width:360px;text-align:center;border:1px solid #2d3748}
+h2{color:#38bdf8;margin-bottom:5px}
+.sub{color:#94a3b8;font-size:13px;margin-bottom:20px}
+.header{background:#131b2e;padding:15px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b}
+.lock-btn{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;cursor:pointer}
+.wrap{padding:15px;max-width:650px;margin:auto}
+.card{background:#fff;color:#0f172a;padding:18px;border-radius:15px;margin-bottom:15px}
+.card h4{color:#1e1b4b;border-bottom:1px solid #e2e8f0;padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+label{display:block;font-size:12px;font-weight:bold;color:#475569;margin-top:8px}
+input,select{width:100%;padding:10px;margin:4px 0 8px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
+#loginBox input{background:#0b1120;border:1px solid #334155;color:#fff}
+.c-box{background:#f1f5f9;padding:12px;border-radius:10px;margin-top:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:bold}
+.chk input{width:18px;height:18px;margin:0}
+.pad{border:2px dashed #6366f1;background:#fff;border-radius:8px;width:100%;height:95px;touch-action:none;margin-top:5px}
+.btn-clr{background:#64748b;color:#fff;border:none;padding:4px 10px;border-radius:6px;font-size:11px;margin-top:4px;cursor:pointer}
+.btn-main{width:100%;padding:12px;background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:bold;margin-top:12px;cursor:pointer}
+.btn-bak{background:#10b981;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer}
+.item{background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;margin-bottom:8px;font-size:13px}
+.del{background:#fee2e2;color:#dc2626;border:none;padding:3px 9px;border-radius:5px;float:right;font-weight:bold;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="loginBox">
+<div class="l-card">
+<h2>Doctor Hospital</h2>
+<p class="sub">Timergara, Lower Dir | Incharge: Raham</p>
+<input type="password" id="passInput" placeholder="Enter Password">
+<button type="button" class="btn-main" onclick="unlock()">Unlock Software</button>
+<p class="sub" style="margin-top:14px;font-size:11px">Default Password: raham123</p>
+</div>
+</div>
+
+<div id="appBox" style="display:none">
+<div class="header">
+<div><h3 style="color:#38bdf8">Doctor Hospital</h3><span style="font-size:11px;color:#94a3b8">Timergara | Incharge: Raham</span></div>
+<button type="button" class="lock-btn" onclick="lock()">Lock</button>
+</div>
+
+<div class="wrap">
+<div class="card">
+<h4>New Patient Entry & Surgery Consent</h4>
+<label>Patient Name *</label><input type="text" id="pName" placeholder="Full Name">
+<label>S/O or W/O *</label><input type="text" id="pGuard" placeholder="Father / Husband Name">
+<label>Age (Years) *</label><input type="number" id="pAge" placeholder="Age">
+<label>Patient Mobile *</label><input type="tel" id="pMob" placeholder="03XX-XXXXXXX">
+<label>Department</label>
+<select id="pDept">
+<option value="General Surgery">General Surgery</option>
+<option value="Orthopaedic">Orthopaedic</option>
+<option value="Gynaecology">Gynaecology</option>
+<option value="Neurosurgery">Neurosurgery</option>
+<option value="Urology">Urology</option>
+<option value="Medical">Medical</option>
+</select>
 <div class="c-box">
 <div class="chk"><input type="checkbox" id="sCon"><span>Surgery Consent Approved</span></div>
 <label>Attendant CNIC</label><input type="text" id="cCnic" placeholder="XXXXX-XXXXXXX-X">
@@ -18,11 +84,11 @@
 </div>
 
 <script>
-  function getDB(){
+function getDB(){
   try {
     var raw = localStorage.getItem('dh_permanent_db');
-    return raw ? JSON.parse(raw) : [];
-  } catch(e) { return []; }
+    return raw ? JSON.parse(raw) : new Array();
+  } catch(e) { return new Array(); }
 }
 function setDB(arr){
   localStorage.setItem('dh_permanent_db', JSON.stringify(arr));
@@ -31,6 +97,7 @@ function setDB(arr){
 var c = document.getElementById('pad');
 var ctx = c.getContext('2d');
 var draw = false;
+
 function pos(e){
   var r = c.getBoundingClientRect();
   var x = e.touches ? e.touches[0].clientX : e.clientX;
@@ -53,6 +120,7 @@ function unlock(){
     show();
   } else { alert('Wrong Password! Use: raham123'); }
 }
+
 function lock(){
   document.getElementById('passInput').value = '';
   document.getElementById('appBox').style.display = 'none';
@@ -81,7 +149,8 @@ function save(){
   document.getElementById('cCnic').value=''; document.getElementById('cMob').value='';
   document.getElementById('sCon').checked=false; clr();
   show(); alert('Patient Record Saved Permanently!');
-                                                        }
+}
+
 function del(id){
   if(confirm('Are you sure you want to permanently DELETE this patient?')){
     var db = getDB().filter(function(x){ return x.id !== id; });
@@ -102,8 +171,9 @@ function exportCSV(){
   a.href = URL.createObjectURL(blob);
   a.download = 'Doctor_Hospital_Patients.csv';
   a.click();
-  }
-  function show(){
+}
+
+function show(){
   var db = getDB();
   document.getElementById('cnt').innerText = db.length;
   var h = '';
