@@ -19,23 +19,20 @@ body{background:#0b1120;color:#f8fafc}
 .lock-btn{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:bold;cursor:pointer}
 .sidebar-nav{display:flex;overflow-x:auto;background:#161e31;padding:10px;gap:8px;border-bottom:1px solid #1e293b}
 .nav-item{background:transparent;color:#94a3b8;border:none;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
-.nav-item.active{background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 4px 12px rgba(99,102,241,0.4)}
+.nav-item.active{background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff}
 .main{padding:15px;max-width:900px;margin:auto;padding-bottom:60px}
 .sec{display:none}.sec.active{display:block}
 .grid-4{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:15px}
-.card{background:#ffffff;color:#0f172a;padding:14px;border-radius:16px;box-shadow:0 4px 10px rgba(0,0,0,0.25)}
+.card{background:#ffffff;color:#0f172a;padding:14px;border-radius:16px;box-shadow:0 4px 10px rgba(0,0,0,0.25);margin-bottom:15px}
 .stat-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .icon-box{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:bold}
-.ic-blue{background:#e0e7ff;color:#4f46e5}
-.ic-pink{background:#fce7f3;color:#db2777}
-.ic-cyan{background:#cffafe;color:#0891b2}
-.ic-purple{background:#f3e8ff;color:#7e22ce}
+.ic-blue{background:#e0e7ff;color:#4f46e5}.ic-pink{background:#fce7f3;color:#db2777}.ic-cyan{background:#cffafe;color:#0891b2}.ic-purple{background:#f3e8ff;color:#7e22ce}
 .stat-title{font-size:12px;color:#64748b;font-weight:600}
-.stat-num{font-size:22px;font-weight:800;color:#0f172a;display:flex;align-items:baseline;justify-content:space-between}
+.stat-num{font-size:20px;font-weight:800;color:#0f172a;display:flex;align-items:baseline;justify-content:space-between}
 .stat-badge{font-size:11px;color:#10b981;font-weight:700}
 .card-h{font-size:15px;font-weight:700;color:#0f172a;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
 .donut-wrap{display:flex;align-items:center;justify-content:space-around;padding:10px 0}
-.donut{width:110px;height:110px;border-radius:50%;background:conic-gradient(#6366f1 0% 75%,#38bdf8 75% 100%);display:flex;align-items:center;justify-content:center}
+.donut{width:110px;height:110px;border-radius:50%;background:conic-gradient(#6366f1 0% 47%,#38bdf8 47% 100%);display:flex;align-items:center;justify-content:center}
 .donut-inner{width:72px;height:72px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#0f172a}
 .legend div{font-size:13px;margin-bottom:8px;display:flex;align-items:center;gap:8px;font-weight:600;color:#334155}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -45,10 +42,7 @@ body{background:#0b1120;color:#f8fafc}
 .bar-fill{height:100%;border-radius:6px}
 .qa-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .qa-box{padding:16px 10px;border-radius:14px;text-align:center;font-weight:700;font-size:13px;cursor:pointer;border:none;display:flex;flex-direction:column;align-items:center;gap:6px}
-.qa-1{background:#ede9fe;color:#5b21b6}
-.qa-2{background:#e0f2fe;color:#0369a1}
-.qa-3{background:#dcfce7;color:#15803d}
-.qa-4{background:#fce7f3;color:#be185d}
+.qa-1{background:#ede9fe;color:#5b21b6}.qa-2{background:#e0f2fe;color:#0369a1}.qa-3{background:#dcfce7;color:#15803d}.qa-4{background:#fce7f3;color:#be185d}
 input,select{width:100%;padding:11px;margin:6px 0 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:14px;background:#f8fafc;color:#0f172a}
 #loginScreen input{background:#0b1120;border:1px solid #334155;color:#fff}
 .btn-save{width:100%;padding:12px;background:linear-gradient(90deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer}
@@ -69,7 +63,7 @@ th{color:#64748b;font-weight:700}
 <h2>Doctor Hospital</h2>
 <p>Timergara, Lower Dir | Incharge: Raham</p>
 <input type="password" id="passIn" placeholder="Incharge Password">
-<button class="btn-save" onclick="doLogin()">Unlock Dashboard</button>
+<button class="btn-save" id="unlockBtn">Unlock Dashboard</button>
 <p style="margin-top:14px;font-size:11px;color:#64748b">Default Password: raham123</p>
 </div>
 </div>
@@ -80,42 +74,28 @@ th{color:#64748b;font-weight:700}
 <div class="brand-icon">+</div>
 <div><h3>Doctor Hospital</h3><span>Timergara | Incharge: Raham</span></div>
 </div>
-<button class="lock-btn" onclick="doLock()">Lock</button>
+<button class="lock-btn" id="lockBtn">Lock</button>
 </div>
 
-<div class="sidebar-nav">
-<button class="nav-item active" onclick="goTab('tDash',this)">Dashboard</button>
-<button class="nav-item" onclick="goTab('tPat',this)">Patients & Billing</button>
-<button class="nav-item" onclick="goTab('tBeds',this)">Ward & Beds</button>
-<button class="nav-item" onclick="goTab('tStaff',this)">Doctors & Staff</button>
-<button class="nav-item" onclick="goTab('tSet',this)">Settings</button>
+<div class="sidebar-nav" id="navBar">
+<button class="nav-item active" data-tab="tDash">Dashboard</button>
+<button class="nav-item" data-tab="tPat">Patients & Billing</button>
+<button class="nav-item" data-tab="tBeds">Ward & Beds</button>
+<button class="nav-item" data-tab="tStaff">Doctors & Staff</button>
+<button class="nav-item" data-tab="tSet">Settings</button>
 </div>
 
 <div class="main">
 
-<!-- DASHBOARD (EXACT SCREENSHOT STYLE) -->
 <div id="tDash" class="sec active">
 <div class="grid-4">
-<div class="card">
-<div class="stat-top"><div class="icon-box ic-blue">👥</div><div class="stat-title">Total Patients</div></div>
-<div class="stat-num"><span id="dPat">0</span><span class="stat-badge">+Live</span></div>
-</div>
-<div class="card">
-<div class="stat-top"><div class="icon-box ic-pink">💰</div><div class="stat-title">Total Income</div></div>
-<div class="stat-num"><span id="dInc">Rs.0</span><span class="stat-badge">Fees</span></div>
-</div>
-<div class="card">
-<div class="stat-top"><div class="icon-box ic-cyan">🩺</div><div class="stat-title">Active Doctors</div></div>
-<div class="stat-num"><span id="dDoc">0</span><span class="stat-badge">Staff</span></div>
-</div>
-<div class="card">
-<div class="stat-top"><div class="icon-box ic-purple">🛏️</div><div class="stat-title">Available Beds</div></div>
-<div class="stat-num"><span id="dBed">64/120</span></div>
-</div>
+<div class="card"><div class="stat-top"><div class="icon-box ic-blue">P</div><div class="stat-title">Total Patients</div></div><div class="stat-num"><span id="dPat">0</span><span class="stat-badge">+Live</span></div></div>
+<div class="card"><div class="stat-top"><div class="icon-box ic-pink">Rs</div><div class="stat-title">Total Income</div></div><div class="stat-num"><span id="dInc">Rs.0</span><span class="stat-badge">Fees</span></div></div>
+<div class="card"><div class="stat-top"><div class="icon-box ic-cyan">Dr</div><div class="stat-title">Active Doctors</div></div><div class="stat-num"><span id="dDoc">0</span><span class="stat-badge">Staff</span></div></div>
+<div class="card"><div class="stat-top"><div class="icon-box ic-purple">B</div><div class="stat-title">Available Beds</div></div><div class="stat-num"><span id="dBed">64/120</span></div></div>
 </div>
 
-<!-- BED OCCUPANCY & DEPARTMENTS -->
-<div class="card" style="margin-bottom:15px">
+<div class="card">
 <div class="card-h"><span>Bed Occupancy</span><span style="font-size:12px;color:#6366f1">120 Total Beds</span></div>
 <div class="donut-wrap">
 <div class="donut" id="bedRing"><div class="donut-inner" id="bedPct">47%</div></div>
@@ -126,7 +106,7 @@ th{color:#64748b;font-weight:700}
 </div>
 </div>
 
-<div class="card" style="margin-bottom:15px">
+<div class="card">
 <div class="card-h"><span>Patients by Department</span></div>
 <div class="bar-row"><div class="bar-lbl"><span>General Medicine</span><span>65%</span></div><div class="bar-bg"><div class="bar-fill" style="width:65%;background:#6366f1"></div></div></div>
 <div class="bar-row"><div class="bar-lbl"><span>Cardiology</span><span>45%</span></div><div class="bar-bg"><div class="bar-fill" style="width:45%;background:#38bdf8"></div></div></div>
@@ -135,31 +115,27 @@ th{color:#64748b;font-weight:700}
 <div class="bar-row"><div class="bar-lbl"><span>Gynecology</span><span>22%</span></div><div class="bar-bg"><div class="bar-fill" style="width:22%;background:#ec4899"></div></div></div>
 </div>
 
-<!-- QUICK ACTIONS (4 COLORFUL BOXES) -->
-<div class="card" style="margin-bottom:15px">
+<div class="card">
 <div class="card-h"><span>Quick Actions</span></div>
 <div class="qa-grid">
-<button class="qa-box qa-1" onclick="clickNav(1)"><span>➕</span>Add Patient</button>
-<button class="qa-box qa-2" onclick="clickNav(1)"><span>🧾</span>Billing & Fee</button>
-<button class="qa-box qa-3" onclick="clickNav(2)"><span>🛏️</span>Manage Beds</button>
-<button class="qa-box qa-4" onclick="clickNav(3)"><span>👨‍⚕️</span>Doctors & Staff</button>
+<button class="qa-box qa-1" data-go="tPat">+ Add Patient</button>
+<button class="qa-box qa-2" data-go="tPat">Billing & Fee</button>
+<button class="qa-box qa-3" data-go="tBeds">Manage Beds</button>
+<button class="qa-box qa-4" data-go="tStaff">Doctors & Staff</button>
 </div>
 </div>
 
-<!-- RECENT APPOINTMENTS TABLE -->
 <div class="card">
 <div class="card-h"><span>Today's Patients & Appointments</span></div>
-<div class="tbl-box">
-<table>
-<thead><tr><th>Patient</th><th>Doctor</th><th>Department</th><th>Fee</th><th>Status</th></tr></thead>
-<tbody id="recTbl"></tbody>
-</table>
-</div>
+<div class="tbl-box"><table><thead><tr><th>Patient</th><th>Doctor</th><th>Dept</th><th>Fee</th><th>Status</th></tr></thead><tbody id="recTbl"></tbody></table></div>
 </div>
 </div>
 
-<!-- PATIENTS & BILLING TAB -->
 <div id="tPat" class="sec">
-<div class="card" style="margin-bottom:15px">
+<div class="card">
 <div class="card-h"><span>New Patient Entry & Billing</span></div>
 <input type="text" id="pName" placeholder="Patient Name (Mareez ka naam)">
+<input type="number" id="pAge" placeholder="Age (Umar)">
+<select id="pDept"><option value="General Medicine">General Medicine</option><option value="Cardiology">Cardiology</option><option value="Orthopedics">Orthopedics</option><option value="Pediatrics">Pediatrics</option><option value="Gynecology">Gynecology</option></select>
+<input type="text" id="pDoc" placeholder="Doctor Name (e.g. Dr. Khan)">
+<input type="number" id="pFee" placeholder="Fee / Bill Amount in Rs.">
