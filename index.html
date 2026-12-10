@@ -3311,5 +3311,398 @@
     }
   };
 </script>
+<!-- ====== LABORATORY & INVESTIGATIONS MODULE (PART 1) ====== -->
+<style>
+  .lab-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+    max-height: 240px;
+    overflow-y: auto;
+    background: #ffffff;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+  .lab-chk-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1e293b;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #f8fafc;
+    cursor: pointer;
+  }
+  .lab-chk-item:hover { background: #eef2ff; }
+  .lab-chk-item input { width: 16px; height: 16px; accent-color: #635bff; }
+  .lab-tag {
+    display: inline-block;
+    background: #e0f2fe;
+    color: #0369a1;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    margin: 2px;
+  }
+</style>
+
+<script>
+  const standardLabTests = [
+    "CBC (Complete Blood Count)",
+    "Blood Group & Rh Factor",
+    "HBsAg (Hepatitis B)",
+    "Anti-HCV (Hepatitis C)",
+    "HIV Screening",
+    "Blood Sugar Random (RBS)",
+    "Blood Sugar Fasting (FBS)",
+    "HbA1c",
+    "RFTs (Urea & Creatinine)",
+    "LFTs (Liver Function Tests)",
+    "Serum Electrolytes (Na, K, Cl)",
+    "PT / INR & APTT (Coagulation)",
+    "Urine R/E (Routine Exam)",
+    "Stool R/E",
+    "Serum Bilirubin",
+    "Serum Amylase & Lipase",
+    "Serum Calcium & Phosphate",
+    "CRP (C-Reactive Protein)",
+    "Troponin-I / Cardiac Enzymes",
+    "D-Dimer",
+    "Thyroid Profile (T3, T4, TSH)",
+    "Dengue NS1 / IgG / IgM",
+    "Malaria Parasite (MP / ICT)",
+    "Typhoid (Typhidot / Widal)",
+    "ABGs (Arterial Blood Gases)",
+    "ECG (12-Lead)",
+    "X-Ray Chest PA View",
+    "X-Ray KUB / Abdomen / Limb",
+    "Ultrasound Abdomen & Pelvis",
+    "Echocardiography"
+  ];
+
+  (function() {
+    // 1. Add "Laboratory" Tab in Sidebar
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar && !document.getElementById('navLab')) {
+      const nav = document.createElement('div');
+      nav.className = 'nav-item';
+      nav.id = 'navLab';
+      nav.setAttribute('onclick', "switchTab('labSection', this)");
+      nav.innerHTML = '🧪 Laboratory';
+      sidebar.insertBefore(nav, sidebar.children[3]);
+    }
+
+    // 2. Add Laboratory Tests Box inside Add Patient Admission Form
+    const feeGroup = document.getElementById('finalFee')?.closest('.form-group');
+    if (feeGroup && !document.getElementById('labTestsBox')) {
+      const labBox = document.createElement('div');
+      labBox.id = 'labTestsBox';
+      labBox.style.cssText = 'background:#f0f9ff; padding:14px; border-radius:12px; border:1px solid #bae6fd; margin-bottom:14px;';
+
+      let checksHtml = standardLabTests.map((t, idx) => `
+        <label class="lab-chk-item">
+          <input type="checkbox" class="adm-lab-chk" value="${t}" onchange="updateSelectedLabCount()">
+          <span>${t}</span>
+        </label>
+      `).join('');
+
+      labBox.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h5 style="font-size:14px; color:#0369a1; margin:0;">🧪 Laboratory Tests Advised at Admission</h5>
+          <span id="labSelectedBadge" style="background:#0284c7; color:white; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:700;">0 Selected</span>
+        </div>
+        <div class="lab-grid">${checksHtml}</div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label style="font-size:12px;">Additional / Custom Lab Tests (Optional)</label>
+          <input type="text" id="customLabTests" placeholder="e.g. CT Brain, MRI, Biopsy..." oninput="updateSelectedLabCount()">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="font-size:12px;">Laboratory Charges (Rs.) — Optional</label>
+          <input type="number" id="labCharges" value="0" placeholder="Enter Lab Charges (Rs.)" oninput="recalcTotalWithLab()">
+        </div>
+      `;
+      feeGroup.insertAdjacentElement('beforebegin', labBox);
+    }
+
+    // 3. Create Laboratory Section inside .content
+    const contentDiv = document.querySelector('.content');
+    if (contentDiv && !document.getElementById('labSection')) {
+      const sec = document.createElement('div');
+      sec.id = 'labSection';
+      sec.className = 'section';
+      sec.innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+            <div>
+              <h4 style="margin:0;">🧪 Hospital Laboratory & Investigations</h4>
+              <p style="font-size:12.5px; color:#64748b; margin-top:3px;">Advised tests at admission, sample tracking, lab results & slip printing</p>
+            </div>
+            <input type="text" id="labSearchInput" placeholder="Search MR#, Patient or Test..." onkeyup="renderLabTable()" style="padding:9px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:13px; min-width:230px;">
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>MR #</th>
+                  <th>Patient & Ward/Room</th>
+                  <th>Advised Lab Tests</th>
+                  <th>Lab Fee</th>
+                  <th>Status</th>
+                  <th>Lab Report / Results</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="labTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      contentDiv.appendChild(sec);
+    }
+  })();
+</script>
+<!-- ====== LABORATORY & INVESTIGATIONS MODULE (PART 2) ====== -->
+<script>
+  function updateSelectedLabCount() {
+    const checked = document.querySelectorAll('.adm-lab-chk:checked').length;
+    const custom = (document.getElementById('customLabTests')?.value || '').trim();
+    const extra = custom ? custom.split(',').filter(x => x.trim()).length : 0;
+    const badge = document.getElementById('labSelectedBadge');
+    if (badge) badge.textContent = `${checked + extra} Selected`;
+  }
+
+  function recalcTotalWithLab() {
+    const procSelect = document.getElementById('procSelect');
+    const selected = procSelect?.options[procSelect.selectedIndex];
+    const procRate = Number(selected?.dataset.rate || 0);
+    const roomFee = Number(document.getElementById('roomCharges')?.value || 0);
+    const labFee = Number(document.getElementById('labCharges')?.value || 0);
+    const finalEl = document.getElementById('finalFee');
+    if (finalEl) {
+      finalEl.value = procRate + roomFee + labFee;
+    }
+  }
+
+  // Also keep roomCharges input synced with labCharges
+  const roomInp = document.getElementById('roomCharges');
+  if (roomInp) {
+    roomInp.setAttribute('oninput', 'recalcTotalWithLab()');
+  }
+
+  // Allow Lab tab in Role Permissions (Owner, MO, Nurse, Receptionist, Manager)
+  const prevRolePerm = window.applyRolePermissions;
+  window.applyRolePermissions = function(role, name) {
+    if (prevRolePerm) prevRolePerm(role, name);
+    const labAllowedRoles = ['Owner', 'MO', 'Nurse', 'Receptionist', 'Manager'];
+    const labNav = document.getElementById('navLab');
+    if (labNav) {
+      labNav.style.display = labAllowedRoles.includes(role) ? 'flex' : 'none';
+    }
+  };
+
+  // Capture Advised Lab Tests when saving patient
+  const prevSaveWithLab = window.savePatient;
+  window.savePatient = function() {
+    const checkedTests = Array.from(document.querySelectorAll('.adm-lab-chk:checked')).map(c => c.value);
+    const customRaw = (document.getElementById('customLabTests')?.value || '').trim();
+    if (customRaw) {
+      customRaw.split(',').forEach(t => { if (t.trim()) checkedTests.push(t.trim()); });
+    }
+    const labFeeVal = Number(document.getElementById('labCharges')?.value || 0);
+
+    const beforeLen = patients.length;
+    prevSaveWithLab();
+
+    if (patients.length > beforeLen) {
+      patients[0].labTests = checkedTests;
+      patients[0].labCharges = labFeeVal;
+      patients[0].labStatus = checkedTests.length > 0 ? 'Pending' : 'No Tests';
+      patients[0].labResult = '';
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+
+      document.querySelectorAll('.adm-lab-chk').forEach(c => c.checked = false);
+      if (document.getElementById('customLabTests')) document.getElementById('customLabTests').value = '';
+      if (document.getElementById('labCharges')) document.getElementById('labCharges').value = '0';
+      updateSelectedLabCount();
+      renderLabTable();
+    }
+  };
+
+  function updateLabStatus(id, newStatus) {
+    const p = (patients || []).find(x => x.id === id);
+    if (!p) return;
+    p.labStatus = newStatus;
+    localStorage.setItem('dh_patients', JSON.stringify(patients));
+    renderLabTable();
+  }
+
+  function saveLabResult(id) {
+    const p = (patients || []).find(x => x.id === id);
+    if (!p) return;
+    const inp = document.getElementById(`labResInput_${id}`);
+    p.labResult = inp ? inp.value.trim() : '';
+    if (p.labResult && p.labStatus === 'Pending') {
+      p.labStatus = 'Completed';
+    }
+    localStorage.setItem('dh_patients', JSON.stringify(patients));
+    renderLabTable();
+    alert(`Lab result saved for MR #${p.mrNo} (${p.name})!`);
+  }
+
+  function printSingleLabSlip(id) {
+    const p = (patients || []).find(x => x.id === id);
+    if (!p) return;
+    const testsList = (p.labTests && p.labTests.length > 0)
+      ? p.labTests.map((t, i) => `<tr><td style="text-align:center;">${i + 1}</td><td><b>${t}</b></td><td></td></tr>`).join('')
+      : '<tr><td colspan="3" style="text-align:center;">No specific tests selected</td></tr>';
+
+    let container = document.getElementById('a4PrintContainer');
+    let mount = document.getElementById('a4PagesMount');
+    const bar = document.querySelector('#a4PrintContainer .no-print-bar');
+
+    if (bar) {
+      bar.innerHTML = `
+        <span><b>🧪 Laboratory Requisition & Report Slip (MR #${p.mrNo})</b></span>
+        <div style="display:flex; gap:10px;">
+          <button type="button" onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print Lab Slip</button>
+          <button type="button" onclick="closeA4Print()" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+        </div>
+      `;
+    }
+
+    if (mount && container) {
+      mount.innerHTML = `
+        <div class="a4-page">
+          <div class="hosp-header">
+            <div>${hospitalLogoSVG}</div>
+            <div class="hosp-header-center">
+              <div class="hosp-arabic">وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ</div>
+              <div class="hosp-title">DOCTORS HOSPITAL TIMERGARA</div>
+              <div class="hosp-sub">Main Timergara, District Dir Lower • Clinical Laboratory & Diagnostics</div>
+            </div>
+            <div class="page-badge">LAB SLIP<br><span style="font-weight:400; font-size:10px;">MR #${p.mrNo || '-'}</span></div>
+          </div>
+
+          ${buildPatientMiniStrip(p)}
+
+          <div class="doc-sec-title">Advised Laboratory Investigations & Diagnostic Report</div>
+          <table class="a4-table">
+            <thead>
+              <tr>
+                <th style="width:8%; text-align:center;">S#</th>
+                <th style="width:47%;">Test / Investigation Name</th>
+                <th style="width:45%;">Observed Result / Normal Range</th>
+              </tr>
+            </thead>
+            <tbody>${testsList}</tbody>
+          </table>
+
+          <div style="border:1px solid #94a3b8; padding:10px; border-radius:8px; min-height:70px; margin:10px 0;">
+            <b>Pathologist / Lab Technician Remarks & Summary Results:</b><br>
+            <div style="margin-top:6px; font-size:13px; white-space:pre-wrap;">${p.labResult || '________________________________________________________________________'}</div>
+          </div>
+
+          <table class="a4-table">
+            <tr>
+              <th style="width:25%;">Advised By Doctor</th>
+              <td style="width:25%;">${p.doctor || 'On-Duty Doctor'}</td>
+              <th style="width:25%;">Lab Charges</th>
+              <td style="width:25%;"><b>Rs. ${p.labCharges || 0}</b></td>
+            </tr>
+          </table>
+
+          <div class="sign-row" style="margin-top:40px;">
+            <div class="sign-box">Sample Collected By</div>
+            <div class="sign-box">Lab Technologist Signature</div>
+            <div class="sign-box">Consultant Pathologist Stamp</div>
+          </div>
+        </div>
+      `;
+      container.style.display = 'block';
+    }
+  }
+
+  function renderLabTable() {
+    const tbody = document.getElementById('labTableBody');
+    if (!tbody) return;
+    const q = (document.getElementById('labSearchInput')?.value || '').toLowerCase();
+
+    const list = (patients || []).filter(p =>
+      String(p.mrNo || '').includes(q) ||
+      p.name.toLowerCase().includes(q) ||
+      (p.labTests || []).some(t => t.toLowerCase().includes(q))
+    );
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">No patient records found</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(p => {
+      const tests = p.labTests || [];
+      const tagsHtml = tests.length > 0
+        ? tests.map(t => `<span class="lab-tag">${t}</span>`).join('')
+        : '<span style="color:#94a3b8; font-size:12px;">No tests advised</span>';
+
+      return `
+        <tr>
+          <td><b>#${p.mrNo || '-'}</b><br><small>${p.date}</small></td>
+          <td><b>${p.name}</b><br><small>${p.location || ''} ${p.bedNo ? '• ' + p.bedNo : ''}</small></td>
+          <td style="max-width:260px;">${tagsHtml}</td>
+          <td>Rs. ${p.labCharges || 0}</td>
+          <td>
+            <select onchange="updateLabStatus(${p.id}, this.value)" style="padding:5px; border-radius:6px; border:1px solid #cbd5e1; font-size:12px; font-weight:600;">
+              <option value="Pending" ${p.labStatus === 'Pending' ? 'selected' : ''}>⏳ Pending</option>
+              <option value="Sample Collected" ${p.labStatus === 'Sample Collected' ? 'selected' : ''}>🩸 Sample Collected</option>
+              <option value="Completed" ${p.labStatus === 'Completed' ? 'selected' : ''}>✅ Completed</option>
+            </select>
+          </td>
+          <td>
+            <input type="text" id="labResInput_${p.id}" value="${(p.labResult || '').replace(/"/g, '&quot;')}" placeholder="Enter test results..." style="padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; width:160px; margin-bottom:4px; display:block;">
+            <button onclick="saveLabResult(${p.id})" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:600; cursor:pointer;">💾 Save Result</button>
+          </td>
+          <td>
+            <button onclick="printSingleLabSlip(${p.id})" style="background:#16a34a; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer;">🖨️ Lab Slip</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Also include Advised Lab Tests on Page 1 of the 8-Page Indoor File
+  const prevPrint8ForLab = window.printPatient7Pages;
+  window.printPatient7Pages = function(id) {
+    prevPrint8ForLab(id);
+    const p = (patients || []).find(x => x.id === id);
+    const mount = document.getElementById('a4PagesMount');    if (mount && p && p.labTests && p.labTests.length > 0) {
+      const firstPage = mount.querySelector('.a4-page');
+      const signRow = firstPage?.querySelector('.sign-row');
+      if (firstPage && signRow) {
+        const labSummaryDiv = document.createElement('div');
+        labSummaryDiv.innerHTML = `
+          <div class="doc-sec-title">4. Laboratory & Diagnostic Tests Advised at Admission</div>
+          <div style="border:1px solid #94a3b8; padding:8px 10px; border-radius:6px; font-size:11.5px; line-height:1.6;">
+            <b>Advised Tests:</b> ${p.labTests.join('  •  ')}
+            ${p.labCharges ? `<br><b>Lab Charges:</b> Rs. ${p.labCharges}` : ''}
+          </div>
+        `;
+        firstPage.insertBefore(labSummaryDiv, signRow);
+      }
+    }
+  };
+
+  const prevDashForLab = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    if (prevDashForLab) prevDashForLab(filterText);
+    renderLabTable();
+  };
+
+  renderLabTable();
+</script>
 </body>
 </html>
