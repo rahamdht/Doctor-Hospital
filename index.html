@@ -1516,6 +1516,365 @@
   renderDeptRates();
   refreshDashboard();
   updateBeds();
+
+  <!-- ====== DOCTORS, CONSULTANTS & STAFF ROLE PORTAL MODULE (PART 1) ====== -->
+<style>
+  .role-badge {
+    background: #eef2ff; color: #4f46e5; padding: 6px 12px; border-radius: 99px;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .grid-staff { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 768px) { .grid-staff { grid-template-columns: 1fr; } }
+  .sub-list-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px;
+    margin-bottom: 8px; background: #f8fafc; font-size: 13px;
+  }
+</style>
+
+<script>
+  (function() {
+    // 1. Upgrade Lock Screen for Owner + Staff Login
+    const lockBox = document.querySelector('#lockScreen .lock-box');
+    if (lockBox) {
+      lockBox.innerHTML = `
+        <div class="lock-logo">DH</div>
+        <h2>Doctor Hospital Timergara</h2>
+        <p>Select Portal Role & Login</p>
+        <select id="loginRoleSelect" class="lock-input" style="font-size:14px; text-align:left; font-weight:600;" onchange="toggleUserField()">
+          <option value="Owner">👑 Owner / Admin (Full Access)</option>
+          <option value="Receptionist">🖥️ Receptionist Portal</option>
+          <option value="Accountant">💰 Accountant Portal</option>
+          <option value="Manager">📋 Manager Portal</option>
+          <option value="MO">🩺 MO (Medical Officer) Portal</option>
+          <option value="Nurse">💉 Nurse / Ward Portal</option>
+        </select>
+        <input type="text" id="staffUserInput" class="lock-input" placeholder="Staff Username" style="display:none; font-size:15px;" />
+        <input type="password" id="passInput" class="lock-input" placeholder="Enter Password" />
+        <button class="btn-grad" onclick="unlockApp()">Unlock Portal</button>
+      `;
+    }
+
+    // 2. Add Active User Badge in Topbar
+    const topbar = document.querySelector('.topbar');
+    const lockBtn = document.querySelector('.lock-btn');
+    if (topbar && lockBtn) {
+      const badge = document.createElement('span');
+      badge.id = 'activeUserBadge';
+      badge.className = 'role-badge';
+      badge.textContent = '👑 Admin';
+      topbar.insertBefore(badge, lockBtn);
+    }
+
+    // 3. Add "Doctors & Staff" Tab in Sidebar
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) {
+      const nav = document.createElement('div');
+      nav.className = 'nav-item';
+      nav.id = 'navDoctorsStaff';
+      nav.setAttribute('onclick', "switchTab('doctorsStaff', this)");
+      nav.innerHTML = '👨‍⚕️ Doctors & Staff';
+      sidebar.insertBefore(nav, sidebar.children[4]);
+    }
+
+    // 4. Add Doctor/Consultant Dropdown inside Add Patient Form
+    const procGroup = document.getElementById('procSelect')?.closest('.form-group');
+    if (procGroup) {
+      const docDiv = document.createElement('div');
+      docDiv.className = 'form-group';
+      docDiv.innerHTML = `
+        <label>3. Select Consultant / Doctor *</label>
+        <select id="doctorSelect">
+          <option value="On-Duty Doctor">On-Duty Doctor</option>
+        </select>
+      `;
+      procGroup.insertAdjacentElement('afterend', docDiv);
+    }
+
+    // 5. Add Doctors & Staff Management Section inside .content
+    const contentDiv = document.querySelector('.content');
+    if (contentDiv) {
+      const sec = document.createElement('div');
+      sec.id = 'doctorsStaff';
+      sec.className = 'section';
+      sec.innerHTML = `
+        <div class="grid-staff">
+          <div class="card">
+            <h4>👨‍⚕️ Add Consultant / Doctor</h4>
+            <div class="form-group">
+              <label>Doctor / Consultant Name *</label>
+              <input type="text" id="docName" placeholder="e.g. Dr. Ahmad Khan">
+            </div>
+            <div class="form-group">
+              <label>Designation / Specialty *</label>
+              <select id="docType">
+                <option value="Consultant">Consultant</option>
+                <option value="Surgeon">Surgeon</option>
+                <option value="Specialist">Specialist</option>
+                <option value="Medical Officer (MO)">Medical Officer (MO)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Department *</label>
+              <select id="docDept"></select>
+            </div>
+            <div class="form-group">
+              <label>Mobile Number</label>
+              <input type="tel" id="docMobile" placeholder="03XX-XXXXXXX">
+            </div>
+            <button class="btn-grad" onclick="addDoctor()">➕ Add Doctor / Consultant</button>
+            <h4 style="margin-top:20px;">Registered Doctors & Consultants</h4>
+            <div id="doctorsListContainer"></div>
+          </div>
+
+          <div class="card">
+            <h4>🧑‍💼 Add Staff (Separate Login Portal)</h4>
+            <div class="form-group">
+              <label>Staff Full Name *</label>
+              <input type="text" id="stName" placeholder="e.g. Usman Ali">
+            </div>
+            <div class="form-group">
+              <label>Staff Role (Portal Type) *</label>
+              <select id="stRole">
+                <option value="Receptionist">Receptionist (Admission & Records)</option>
+                <option value="Accountant">Accountant (Billing & Reports)</option>
+                <option value="Manager">Manager (Operations & Wards)</option>
+                <option value="MO">MO - Medical Officer (Clinical)</option>
+                <option value="Nurse">Nurse (Wards & Patient Care)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Login Username *</label>
+              <input type="text" id="stUser" placeholder="e.g. reception1">
+            </div>
+            <div class="form-group">
+              <label>Login Password *</label>
+              <input type="text" id="stPass" placeholder="e.g. 1234">
+            </div>
+            <button class="btn-grad" onclick="addStaff()">➕ Create Staff Account</button>
+            <h4 style="margin-top:20px;">Active Staff Accounts</h4>
+            <div id="staffListContainer"></div>
+          </div>
+        </div>
+      `;
+      contentDiv.appendChild(sec);
+    }
+  })();
+</script>
+<!-- ====== DOCTORS, CONSULTANTS & STAFF ROLE PORTAL MODULE (PART 2) ====== -->
+<script>
+  let doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+  let staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+  let currentSession = { role: 'Owner', name: 'Owner / Admin' };
+
+  // Populate Doctor Department Dropdown
+  const docDeptEl = document.getElementById('docDept');
+  if (docDeptEl && typeof departmentsList !== 'undefined') {
+    departmentsList.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = d;
+      docDeptEl.appendChild(opt);
+    });
+  }
+
+  function toggleUserField() {
+    const role = document.getElementById('loginRoleSelect').value;
+    const userInp = document.getElementById('staffUserInput');
+    if (role === 'Owner') {
+      userInp.style.display = 'none';
+      userInp.value = '';
+    } else {
+      userInp.style.display = 'block';
+    }
+  }
+
+  // Override unlockApp for Multi-Role Login
+  window.unlockApp = function() {
+    const role = document.getElementById('loginRoleSelect').value;
+    const user = (document.getElementById('staffUserInput').value || '').trim().toLowerCase();
+    const pass = document.getElementById('passInput').value;
+
+    if (role === 'Owner') {
+      if (pass === 'raham123') {
+        currentSession = { role: 'Owner', name: 'Owner / Admin' };
+        applyRolePermissions('Owner', 'Owner / Admin');
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('passInput').value = '';
+      } else {
+        alert('Incorrect Admin Password!');
+      }
+      return;
+    }
+
+    const found = staffList.find(s =>
+      s.role === role &&
+      s.username.toLowerCase() === user &&
+      s.password === pass
+    );
+
+    if (found) {
+      currentSession = { role: found.role, name: found.name };
+      applyRolePermissions(found.role, found.name);
+      document.getElementById('lockScreen').style.display = 'none';
+      document.getElementById('passInput').value = '';
+      document.getElementById('staffUserInput').value = '';
+    } else {
+      alert('Invalid Username or Password for ' + role + ' Portal!');
+    }
+  };
+
+  function applyRolePermissions(role, name) {
+    const badge = document.getElementById('activeUserBadge');
+    if (badge) badge.textContent = `${role}: ${name}`;
+
+    // Map which sidebar tabs each role can see
+    const roleTabs = {
+      'Owner': ['dashboard', 'addPatient', 'patientsList', 'departments', 'doctorsStaff', 'wards', 'billing'],
+      'Receptionist': ['addPatient', 'patientsList', 'departments'],
+      'Accountant': ['billing', 'patientsList'],
+      'Manager': ['dashboard', 'patientsList', 'wards', 'billing', 'departments'],
+      'MO': ['addPatient', 'patientsList', 'wards', 'departments'],
+      'Nurse': ['wards', 'patientsList']
+    };
+
+    const allowed = roleTabs[role] || ['dashboard'];
+    const allNavs = document.querySelectorAll('.sidebar .nav-item');
+
+    allNavs.forEach(nav => {
+      const oc = nav.getAttribute('onclick') || '';
+      const matched = allowed.some(tab => oc.includes(`'${tab}'`));
+      nav.style.display = matched ? 'flex' : 'none';
+    });
+
+    // Switch automatically to the first allowed tab for that role
+    const firstTab = allowed[0];
+    const firstNav = Array.from(allNavs).find(n => (n.getAttribute('onclick') || '').includes(`'${firstTab}'`));
+    if (typeof switchTab === 'function') {
+      switchTab(firstTab, firstNav);
+    }
+  }
+
+  function addDoctor() {
+    const name = document.getElementById('docName').value.trim();
+    const type = document.getElementById('docType').value;
+    const dept = document.getElementById('docDept').value;
+    const mobile = document.getElementById('docMobile').value.trim();
+
+    if (!name) { alert('Please enter Doctor / Consultant Name.'); return; }
+
+    doctorsList.push({ id: Date.now(), name, type, dept, mobile });
+    localStorage.setItem('dh_doctors', JSON.stringify(doctorsList));
+
+    document.getElementById('docName').value = '';
+    document.getElementById('docMobile').value = '';
+    renderDoctorsAndStaff();
+    refreshDoctorDropdown();
+    alert('Doctor / Consultant added successfully!');
+  }
+
+  function deleteDoctor(id) {
+    if (confirm('Remove this doctor?')) {
+      doctorsList = doctorsList.filter(d => d.id !== id);
+      localStorage.setItem('dh_doctors', JSON.stringify(doctorsList));
+      renderDoctorsAndStaff();
+      refreshDoctorDropdown();
+    }
+  }
+
+  function addStaff() {
+    const name = document.getElementById('stName').value.trim();
+    const role = document.getElementById('stRole').value;
+    const username = document.getElementById('stUser').value.trim();
+    const password = document.getElementById('stPass').value.trim();
+
+    if (!name || !username || !password) {
+      alert('Please fill Name, Username and Password.');
+      return;
+    }
+
+    if (staffList.some(s => s.username.toLowerCase() === username.toLowerCase())) {
+      alert('This username already exists! Choose another.');
+      return;
+    }
+
+    staffList.push({ id: Date.now(), name, role, username, password });
+    localStorage.setItem('dh_staff', JSON.stringify(staffList));
+
+    document.getElementById('stName').value = '';
+    document.getElementById('stUser').value = '';
+    document.getElementById('stPass').value = '';
+    renderDoctorsAndStaff();
+    alert(`Staff Account Created! Role: ${role} | User: ${username}`);
+  }
+
+  function deleteStaff(id) {
+    if (confirm('Delete this staff account?')) {
+      staffList = staffList.filter(s => s.id !== id);
+      localStorage.setItem('dh_staff', JSON.stringify(staffList));
+      renderDoctorsAndStaff();
+    }
+  }
+
+  function refreshDoctorDropdown() {
+    const sel = document.getElementById('doctorSelect');
+    if (!sel) return;
+    sel.innerHTML = '<option value="On-Duty Doctor">On-Duty Doctor</option>';
+    doctorsList.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = `${d.name} (${d.type} - ${d.dept})`;
+      opt.textContent = `${d.name} — ${d.type} (${d.dept})`;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderDoctorsAndStaff() {
+    const docBox = document.getElementById('doctorsListContainer');
+    if (docBox) {
+      if (doctorsList.length === 0) {
+        docBox.innerHTML = '<p style="font-size:12px; color:#94a3b8;">No doctors/consultants added yet.</p>';
+      } else {
+        docBox.innerHTML = doctorsList.map(d => `
+          <div class="sub-list-item">
+            <div><b>${d.name}</b> <span class="pill pill-blue">${d.type}</span><br><small>${d.dept} ${d.mobile ? '• ' + d.mobile : ''}</small></div>
+            <button onclick="deleteDoctor(${d.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    const stBox = document.getElementById('staffListContainer');
+    if (stBox) {
+      if (staffList.length === 0) {
+        stBox.innerHTML = '<p style="font-size:12px; color:#94a3b8;">No staff accounts created yet.</p>';
+      } else {
+        stBox.innerHTML = staffList.map(s => `
+          <div class="sub-list-item">
+            <div><b>${s.name}</b> <span class="pill pill-purple">${s.role}</span><br><small>User: <b>${s.username}</b> | Pass: <b>${s.password}</b></small></div>
+            <button onclick="deleteStaff(${s.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </div>
+        `).join('');
+      }
+    }
+  }
+
+  // Attach Selected Doctor & Entered By Staff to Saved Patient Record
+  const origSavePatient = window.savePatient;
+  window.savePatient = function() {
+    const selectedDoc = document.getElementById('doctorSelect')?.value || 'On-Duty Doctor';
+    const prevCount = patients.length;
+    origSavePatient();
+    if (patients.length > prevCount) {
+      patients[0].doctor = selectedDoc;
+      patients[0].enteredBy = `${currentSession.name} (${currentSession.role})`;
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+      refreshDashboard();
+    }
+  };
+
+  renderDoctorsAndStaff();
+  refreshDoctorDropdown();
+</script>
 </script>
 </body>
 </html>
