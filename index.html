@@ -2140,5 +2140,614 @@
   updateBedNumbers();
   refreshDashboard();
 </script>
+<!-- ====== 7-PAGE A4 HOSPITAL INDOOR FILE & LOGO PRINT MODULE (PART 1) ====== -->
+<style>
+  @media print {
+    body * { visibility: hidden; }
+    #a4PrintContainer, #a4PrintContainer * { visibility: visible; }
+    #a4PrintContainer {
+      position: absolute; left: 0; top: 0; width: 100%; background: white; margin: 0; padding: 0;
+    }
+    .no-print-bar { display: none !important; }
+    .a4-page {
+      page-break-after: always;
+      break-after: page;
+      box-shadow: none !important;
+      margin: 0 !important;
+      width: 100% !important;
+      min-height: 280mm !important;
+    }
+    .a4-page:last-child { page-break-after: auto; break-after: auto; }
+  }
+
+  #a4PrintContainer {
+    display: none; position: fixed; inset: 0; z-index: 20000;
+    background: #334155; overflow-y: auto; padding: 20px 10px;
+  }
+  .no-print-bar {
+    max-width: 210mm; margin: 0 auto 14px; background: #0f172a; color: white;
+    padding: 12px 18px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .a4-page {
+    width: 210mm; min-height: 297mm; background: white; margin: 0 auto 20px;
+    padding: 14mm 15mm; box-shadow: 0 10px 30px rgba(0,0,0,0.4); color: #0f172a;
+    font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5px; position: relative;
+  }
+  .hosp-header {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 3px solid #16a34a; padding-bottom: 8px; margin-bottom: 12px;
+  }
+  .hosp-header-center { text-align: center; flex: 1; }
+  .hosp-arabic { font-size: 16px; font-weight: 700; color: #1d4ed8; margin-bottom: 2px; }
+  .hosp-title { font-size: 20px; font-weight: 900; color: #15803d; letter-spacing: 0.5px; }
+  .hosp-sub { font-size: 11px; color: #475569; font-weight: 600; }
+  .page-badge {
+    background: #1e293b; color: white; padding: 4px 10px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; text-align: center;
+  }
+  .doc-sec-title {
+    background: #eef2ff; border-left: 4px solid #1d4ed8; padding: 6px 10px;
+    font-weight: 800; font-size: 13px; color: #1e3a8a; margin: 10px 0 8px; text-transform: uppercase;
+  }
+  .a4-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 12px; }
+  .a4-table th, .a4-table td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  .a4-table th { background: #f1f5f9; font-weight: 700; color: #1e293b; }
+  .urdu-box {
+    direction: rtl; text-align: right; font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', Tahoma, Arial, sans-serif;
+    line-height: 2.1; font-size: 14px; background: #f8fafc; border: 1px solid #cbd5e1;
+    padding: 12px 14px; border-radius: 8px; margin: 8px 0;
+  }
+  .circle-cell { text-align: center !important; width: 34px; font-weight: 700; color: #64748b; }
+  .sign-row { display: flex; justify-content: space-between; margin-top: 28px; gap: 20px; }
+  .sign-box { flex: 1; border-top: 1px solid #334155; padding-top: 5px; text-align: center; font-size: 11px; font-weight: 700; }
+</style>
+
+<div id="a4PrintContainer">
+  <div class="no-print-bar">
+    <span><b>📄 7-Page A4 Hospital Indoor File Preview</b></span>
+    <div style="display:flex; gap:10px;">
+      <button onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print / Save PDF</button>
+      <button onclick="closeA4Print()" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+    </div>
+  </div>
+  <div id="a4PagesMount"></div>
+</div>
+
+<script>
+  // Add Address Field to Add Patient Form
+  (function() {
+    const mobileGroup = document.getElementById('pMobile')?.closest('.form-group');
+    if (mobileGroup) {
+      const addrDiv = document.createElement('div');
+      addrDiv.className = 'form-group';
+      addrDiv.innerHTML = `
+        <label>Patient Address *</label>
+        <input type="text" id="pAddress" placeholder="Village / Tehsil / District">
+      `;
+      mobileGroup.insertAdjacentElement('afterend', addrDiv);
+    }
+  })();
+
+  // SVG Recreation of Doctors Hospital Timergara Logo
+  const hospitalLogoSVG = `
+    <svg width="76" height="54" viewBox="0 0 220 150" xmlns="http://w3.org">
+      <path d="M15 20 H65 V42 H42 V108 H65 V130 H15 Z" fill="#16a34a"/>
+      <path d="M88 20 H118 V130 H88 Z" fill="#16a34a"/>
+      <path d="M135 20 H205 V44 H182 V130 H155 V44 H135 Z" fill="#16a34a"/>
+      <path d="M135 20 H205 V44 H135 Z" fill="#1d4ed8"/>
+      <circle cx="105" cy="75" r="44" fill="none" stroke="#1d4ed8" stroke-width="11" stroke-dasharray="210 70"/>
+      <path d="M97 52 H113 V67 H128 V83 H113 V98 H97 V83 H82 V67 H97 Z" fill="#1d4ed8"/>
+    </svg>
+  `;
+
+  function buildPageHeader(pageNum, pageTitle) {
+    return `
+      <div class="hosp-header">
+        <div>${hospitalLogoSVG}</div>
+        <div class="hosp-header-center">
+          <div class="hosp-arabic">وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ</div>
+          <div class="hosp-title">DOCTORS HOSPITAL TIMERGARA</div>
+          <div class="hosp-sub">Main Timergara, District Dir Lower • Indoor Patient Medical Record</div>
+        </div>
+        <div class="page-badge">PAGE ${pageNum} / 7<br><span style="font-weight:400; font-size:10px;">${pageTitle}</span></div>
+      </div>
+    `;
+  }
+
+  function buildPatientMiniStrip(p) {
+    return `
+      <table class="a4-table" style="margin-bottom:8px; font-size:11px;">
+        <tr>
+          <td><b>MR No:</b> #${p.mrNo || '-'}</td>
+          <td><b>Category:</b> ${p.category || 'Private'} ${p.category === 'Sehat Card' ? `(Visit ID: <b>${p.visitId}</b>)` : ''}</td>
+          <td><b>Date:</b> ${p.date}</td>
+        </tr>
+        <tr>
+          <td><b>Patient:</b> ${p.name} (${p.age} Yrs)</td>
+          <td><b>S/O or W/O:</b> ${p.father}</td>
+          <td><b>Ward/Room:</b> ${p.location || '-'} (${p.bedNo || '-'})</td>
+        </tr>
+      </table>
+    `;
+  }
+</script>
+<!-- ====== 7-PAGE A4 HOSPITAL INDOOR FILE & LOGO PRINT MODULE (PART 2: PAGES 1-4) ====== -->
+<script>
+  function generatePages1To4(p) {
+    // PAGE 1: PATIENT ADMISSION & GENERAL INFORMATION
+    const page1 = `
+      <div class="a4-page">
+        ${buildPageHeader(1, 'ADMISSION SLIP')}
+        <div class="doc-sec-title">1. Patient Admission & Identification Details</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:24%;">Hospital MR No.</th>
+            <td style="width:26%; font-size:15px; font-weight:800; color:#1d4ed8;">#${p.mrNo || '-'}</td>
+            <th style="width:24%;">Admission Date</th>
+            <td style="width:26%;">${p.date}</td>
+          </tr>
+          <tr>
+            <th>Admission Category</th>
+            <td><b>${p.category || 'Private'}</b></td>
+            <th>Sehat Card Visit ID</th>
+            <td style="font-weight:800; letter-spacing:1px;">${p.category === 'Sehat Card' ? p.visitId : 'N/A (Private)'}</td>
+          </tr>
+          <tr>
+            <th>Patient Full Name</th>
+            <td><b>${p.name}</b></td>
+            <th>Father / Husband Name</th>
+            <td>${p.father}</td>
+          </tr>
+          <tr>
+            <th>Age</th>
+            <td>${p.age} Years</td>
+            <th>Mobile Number</th>
+            <td>${p.mobile}</td>
+          </tr>
+          <tr>
+            <th>Full Address</th>
+            <td colspan="3">${p.address || 'Not Specified'}</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">2. Clinical, Ward / Room / NICU & Consultant Information</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:26%;">Admitted Location</th>
+            <td style="width:24%; font-weight:700; color:#15803d;">${p.location || 'N/A'}</td>
+            <th style="width:24%;">Bed / Room No.</th>
+            <td style="width:26%; font-weight:700;">${p.bedNo || 'N/A'}</td>
+          </tr>
+          <tr>
+            <th>Department</th>
+            <td>${p.dept}</td>
+            <th>Consultant / Doctor</th>
+            <td><b>${p.doctor || 'On-Duty Doctor'}</b></td>
+          </tr>
+          <tr>
+            <th>Operation / Diagnosis</th>
+            <td colspan="3" style="font-weight:700; font-size:13px;">${p.proc}</td>
+          </tr>
+          <tr>
+            <th>Procedure / Package Fee</th>
+            <td>Rs. ${(p.fee || 0) - (p.roomCharges || 0)}</td>
+            <th>Ward / Room Charges</th>
+            <td>Rs. ${p.roomCharges || 0}</td>
+          </tr>
+          <tr>
+            <th>Total Estimated Charges</th>
+            <td colspan="3" style="font-weight:800; font-size:14px;">Rs. ${p.fee || 0}</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">3. General Admission & Surgery Consent</div>
+        <div class="urdu-box">
+          میں مسمی/مسماتہ <b>${p.name}</b> ولد/زوجہ <b>${p.father}</b> پورے ہوش و حواس کے ساتھ اقرار کرتا/کرتی ہوں کہ مجھے/میرے مریض کو ڈاکٹر ہسپتال تیمرگرہ میں داخل کر کے معالج ڈاکٹر <b>${p.doctor || 'متعلقہ ڈاکٹر'}</b> کی زیرِ نگرانی علاج اور آپریشن <b>(${p.proc})</b> کرنے کی مکمل اجازت ہے۔ آپریشن اور علاج کے دوران ہونے والی کسی بھی قدرتی پیچیدگی کی صورت میں ہسپتال انتظامیہ یا عملہ ذمہ دار نہ ہوگا۔
+        </div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:24%;">Attendant CNIC</th>
+            <td style="width:26%;">${p.attCnic || '____________________'}</td>
+            <th style="width:24%;">Attendant Mobile</th>
+            <td style="width:26%;">${p.attMobile || '____________________'}</td>
+          </tr>
+          <tr>
+            <th>Consent Status</th>
+            <td><b>${p.consent || 'Approved'}</b></td>
+            <th>Entered By Staff</th>
+            <td>${p.enteredBy || 'Admin / Reception'}</td>
+          </tr>
+        </table>
+
+        <div class="sign-row" style="margin-top:40px;">
+          <div class="sign-box">Patient / Attendant Signature & Thumb</div>
+          <div class="sign-box">Medical Officer (MO) Signature</div>
+          <div class="sign-box">Reception / Admission Stamp</div>
+        </div>
+      </div>
+    `;
+
+    // PAGE 2: ANESTHESIA CONSENT & BAYAN-E-HALFI
+    const page2 = `
+      <div class="a4-page">
+        ${buildPageHeader(2, 'ANESTHESIA CONSENT')}
+        ${buildPatientMiniStrip(p)}
+
+        <div class="doc-sec-title">Anesthesia Consent & Bayan-e-Halfi (بے ہوشی کا رضامندی نامہ اور بیانِ حلفی)</div>
+        <div class="urdu-box" style="font-size:14.5px; line-height:2.2;">
+          <b>بیانِ حلفی برائے انستھیزیا (بے ہوشی):</b><br>
+          منکہ <b>${p.name}</b> ولد/زوجہ <b>${p.father}</b> ساکن <b>${p.address || '________________'}</b> شناختی کارڈ نمبر <b>${p.attCnic || '____________________'}</b> بقائمی ہوش و حواس بلا جبر و اکراہ یہ بیانِ حلفی دیتا/دیتی ہوں کہ:<br>
+          1. انستھیزیا (بے ہوشی) کے ماہر ڈاکٹر صاحب نے مجھے/ہمیں مریض کو دی جانے والی بے ہوشی (General / Spinal / Local Anesthesia) کے طریقے، فوائد اور اس سے منسلک ممکنہ خطرات و پیچیدگیوں کے بارے میں تفصیل سے آگاہ کر دیا ہے۔<br>
+          2. میں نے مریض کی تمام سابقہ بیماریوں (شوگر، بلڈ پریشر، دل، سانس یا کسی دوائی سے الرجی) کے بارے میں ڈاکٹر صاحب کو سچ سچ بتا دیا ہے اور کوئی بات پوشیدہ نہیں رکھی۔<br>
+          3. دورانِ بے ہوشی یا آپریشن کے بعد اگر مریض کی جان بچانے کے لیے کسی ہنگامی اقدام، خون کی منتقلی (Blood Transfusion) یا آئی سی یو (ICU/Ventilator) کی ضرورت پیش آئے تو میں اس کی مکمل اجازت دیتا/دیتی ہوں۔<br>
+          4. کسی بھی ناگہانی یا قدرتی پیچیدگی کی صورت میں میں یا میرا کوئی وارث انستھیزیا ڈاکٹر، سرجن یا ڈاکٹر ہسپتال تیمرگرہ کی انتظامیہ کے خلاف کوئی قانونی چارہ جوئی یا دعویٰ دائر نہیں کرے گا۔
+        </div>
+
+        <div style="border:1px solid #94a3b8; padding:10px; border-radius:8px; margin:10px 0; font-size:12px; line-height:1.6;">
+          <b>ENGLISH DECLARATION (ANESTHESIA INFORMED CONSENT):</b><br>
+          I hereby authorize the Anesthesiologist at <b>Doctors Hospital Timergara</b> to administer General / Regional / Local Anesthesia as deemed necessary for the procedure <b>(${p.proc})</b>. The nature, risks, and potential complications of anesthesia have been fully explained to me in my own language, and I accept them voluntarily.
+        </div>
+
+        <table class="a4-table" style="margin-top:12px;">
+          <tr>
+            <th style="width:25%;">Name of Deponent (حلف دہندہ)</th>
+            <td style="width:25%;"></td>
+            <th style="width:25%;">Relation with Patient</th>
+            <td style="width:25%;"></td>
+          </tr>
+          <tr>
+            <th>CNIC Number</th>
+            <td>${p.attCnic || ''}</td>
+            <th>Contact Number</th>
+            <td>${p.attMobile || p.mobile}</td>
+          </tr>
+          <tr>
+            <th style="height:55px;">Thumb Impression (انگوٹھے کا نشان)</th>
+            <td></td>
+            <th>Signature (دستخط)</th>
+            <td></td>
+          </tr>
+          <tr>
+            <th>Witness 1 (گواہ نمبر 1)</th>
+            <td>Name & Sign:</td>
+            <th>Witness 2 (گواہ نمبر 2)</th>
+            <td>Name & Sign:</td>
+          </tr>
+        </table>
+
+        <div class="sign-row" style="margin-top:32px;">
+          <div class="sign-box">Consultant Anesthesiologist Signature & Stamp</div>
+          <div class="sign-box">Operating Surgeon Signature</div>
+        </div>
+      </div>
+    `;
+
+    // PAGE 3: OPERATION NOTES & POST-OP MEDICATION
+    const page3 = `
+      <div class="a4-page">
+        ${buildPageHeader(3, 'OPERATION NOTES')}
+        ${buildPatientMiniStrip(p)}
+
+        <div class="doc-sec-title">Operation Notes (سرجری / آپریشن نوٹس)</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:22%;">Surgeon Name</th>
+            <td style="width:28%;"><b>${p.doctor || ''}</b></td>
+            <th style="width:22%;">Assistant Surgeon</th>
+            <td style="width:28%;"></td>
+          </tr>
+          <tr>
+            <th>Anesthetist</th>
+            <td></td>
+            <th>Anesthesia Type</th>
+            <td>GA / Spinal / Local / Block</td>
+          </tr>
+          <tr>
+            <th>Date of Operation</th>
+            <td>${p.date}</td>
+            <th>Start / End Time</th>
+            <td>______ : ______ to ______ : ______</td>
+          </tr>
+          <tr>
+            <th>Pre-Op Diagnosis</th>
+            <td colspan="3">${p.proc}</td>
+          </tr>
+          <tr>
+            <th>Post-Op Diagnosis</th>
+            <td colspan="3"></td>
+          </tr>
+          <tr>
+            <th>Operative Procedure & Findings</th>
+            <td colspan="3" style="height:165px; vertical-align:top;">
+              <b>Incision, Intra-Operative Findings, Steps & Closure:</b>
+            </td>
+          </tr>
+          <tr>
+            <th>Biopsy / Specimen Sent</th>
+            <td>Yes [ &nbsp; ] &nbsp;&nbsp; No [ &nbsp; ]</td>
+            <th>Estimated Blood Loss</th>
+            <td>____________ ml</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">Post-Operative Orders & Medication (آپریشن کے بعد کی ادویات اور ہدایات)</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:7%;">S#</th>
+              <th style="width:38%;">Post-Op Medicine / IV Fluids</th>
+              <th style="width:15%;">Dose</th>
+              <th style="width:15%;">Route</th>
+              <th style="width:25%;">Frequency / Instructions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td style="height:24px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>2</td><td style="height:24px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>3</td><td style="height:24px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>4</td><td style="height:24px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>5</td><td style="height:24px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>6</td><td style="height:24px;"></td><td></td><td></td><td></td></tr>
+<!-- ====== 7-PAGE A4 HOSPITAL INDOOR FILE & LOGO PRINT MODULE (PART 3: PAGES 5-7 & PRINT BUTTON) ====== -->
+<script>
+  // Ensure clean Page 4 generator in case Step 2 had formatting wrap
+  window.generatePage4Clean = function(p) {
+    let medRows = '';
+    for (let r = 1; r <= 14; r++) {
+      medRows += `<tr>
+        <td>${r}</td><td style="height:24px;"></td><td></td><td></td><td></td>
+        <td class="circle-cell">◯</td><td class="circle-cell">◯</td><td class="circle-cell">◯</td>
+        <td class="circle-cell">◯</td><td class="circle-cell">◯</td><td class="circle-cell">◯</td>
+      </tr>`;
+    }
+    return `
+      <div class="a4-page">
+        ${buildPageHeader(4, 'MEDICINE FILE')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Indoor Medication Administration Chart (Up to 6 Circles / Doses)</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:5%;">#</th>
+              <th style="width:33%;">Medicine / Injection Name</th>
+              <th style="width:12%;">Dose</th>
+              <th style="width:10%;">Route</th>
+              <th style="width:10%;">Freq.</th>
+              <th class="circle-cell">C-1</th><th class="circle-cell">C-2</th><th class="circle-cell">C-3</th>
+              <th class="circle-cell">C-4</th><th class="circle-cell">C-5</th><th class="circle-cell">C-6</th>
+            </tr>
+          </thead>
+          <tbody>${medRows}</tbody>
+        </table>
+        <p style="font-size:11px; color:#475569;"><b>Instructions:</b> Tick (✓) inside each circle (C-1 to C-6) upon administration of scheduled dose with Nurse initials.</p>
+        <div class="sign-row" style="margin-top:26px;">
+          <div class="sign-box">Prescribing Doctor Signature</div>
+          <div class="sign-box">Staff Nurse In-Charge Signature</div>
+          <div class="sign-box">Pharmacist / Ward Verification</div>
+        </div>
+      </div>
+    `;
+  };
+
+  function generatePages5To7(p) {
+    // PAGE 5: VITALS & URINE OUTPUT CHART
+    let vitalRows = '';
+    for (let v = 1; v <= 15; v++) {
+      vitalRows += `<tr>
+        <td style="height:23px;"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+      </tr>`;
+    }
+    const page5 = `
+      <div class="a4-page">
+        ${buildPageHeader(5, 'VITALS & OUTPUT')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Vital Signs & Intake / Urine Output Monitoring Chart</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:12%;">Date / Time</th>
+              <th style="width:11%;">BP (mmHg)</th>
+              <th style="width:9%;">Pulse</th>
+              <th style="width:9%;">Temp (°F)</th>
+              <th style="width:8%;">R/R</th>
+              <th style="width:9%;">SpO2 %</th>
+              <th style="width:11%;">IV Intake (ml)</th>
+              <th style="width:11%;">Oral Intake</th>
+              <th style="width:11%;">Urine Output</th>
+              <th style="width:9%;">Sign</th>
+            </tr>
+          </thead>
+          <tbody>${vitalRows}</tbody>
+        </table>
+        <table class="a4-table">
+          <tr>
+            <th style="width:25%;">Total 24-Hr Intake</th>
+            <td style="width:25%;">____________ ml</td>
+            <th style="width:25%;">Total 24-Hr Urine Output</th>
+            <td style="width:25%;">____________ ml</td>
+          </tr>
+        </table>
+        <div class="sign-row" style="margin-top:24px;">
+          <div class="sign-box">Morning Shift Nurse</div>
+          <div class="sign-box">Evening Shift Nurse</div>
+          <div class="sign-box">Night Shift Nurse</div>
+        </div>
+      </div>
+    `;
+
+    // PAGE 6: NURSING & PHYSICIAN PROGRESS NOTES
+    let noteRows = '';
+    for (let n = 1; n <= 16; n++) {
+      noteRows += `<tr>
+        <td style="height:28px; width:15%;"></td>
+        <td style="width:42.5%;"></td>
+        <td style="width:42.5%;"></td>
+      </tr>`;
+    }
+    const page6 = `
+      <div class="a4-page">
+        ${buildPageHeader(6, 'PROGRESS NOTES')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Physician & Nursing Clinical Progress Notes</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:15%;">Date & Time</th>
+              <th style="width:42.5%;">Physician / Doctor Clinical Notes & Orders</th>
+              <th style="width:42.5%;">Nursing Care Notes & Observations</th>
+            </tr>
+          </thead>
+          <tbody>${noteRows}</tbody>
+        </table>
+        <div class="sign-row" style="margin-top:22px;">
+          <div class="sign-box">Consultant / Physician Signature</div>
+          <div class="sign-box">Duty Medical Officer (MO)</div>
+          <div class="sign-box">Charge Nurse Signature</div>
+        </div>
+      </div>
+    `;
+
+    // PAGE 7: ANESTHESIA NOTES & RECOVERY RECORD
+    const page7 = `
+      <div class="a4-page">
+        ${buildPageHeader(7, 'ANESTHESIA NOTES')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Pre-Anesthesia Assessment & Intra-Operative Anesthesia Record</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:22%;">Anesthetist Name</th>
+            <td style="width:28%;"></td>
+            <th style="width:22%;">ASA Grade</th>
+            <td style="width:28%;">I &nbsp;|&nbsp; II &nbsp;|&nbsp; III &nbsp;|&nbsp; IV &nbsp;|&nbsp; E</td>
+          </tr>
+          <tr>
+            <th>NPO Status</th>
+            <td>Confirmed: Yes [ &nbsp; ] No [ &nbsp; ]</td>
+            <th>Known Allergies</th>
+            <td>None / ______________________</td>
+          </tr>
+          <tr>
+            <th>Pre-Op Vitals</th>
+            <td colspan="3">BP: _________ mmHg &nbsp;&nbsp;|&nbsp;&nbsp; Pulse: ______ /min &nbsp;&nbsp;|&nbsp;&nbsp; SpO2: ______ % &nbsp;&nbsp;|&nbsp;&nbsp; Weight: ______ kg</td>
+          </tr>
+          <tr>
+            <th>Type of Anesthesia</th>
+            <td colspan="3">[ &nbsp; ] General Anesthesia (GA) &nbsp;&nbsp; [ &nbsp; ] Spinal &nbsp;&nbsp; [ &nbsp; ] Epidural &nbsp;&nbsp; [ &nbsp; ] Regional Block &nbsp;&nbsp; [ &nbsp; ] Local</td>
+          </tr>
+          <tr>
+            <th>Airway / Intubation</th>
+            <td colspan="3">ETT Size: ________ &nbsp;&nbsp;|&nbsp;&nbsp; LMA Size: ________ &nbsp;&nbsp;|&nbsp;&nbsp; Cormack Grade: ________</td>
+          </tr>
+          <tr>
+            <th>Anesthetic Drugs, Gases & IV Fluids Administered</th>
+            <td colspan="3" style="height:125px; vertical-align:top;">
+              <b>Induction, Relaxants, Analgesics, Reversal & Fluids:</b>
+            </td>
+          </tr>
+          <tr>
+            <th>Intra-Operative Vitals & Events</th>
+            <td colspan="3" style="height:110px; vertical-align:top;">
+              <b>Monitoring (BP / HR / ECG / SpO2 / EtCO2):</b>
+            </td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">Post-Anesthesia Recovery & Shifting Orders</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:25%;">Recovery Vitals</th>
+            <td colspan="3">BP: _________ &nbsp;|&nbsp; Pulse: _______ &nbsp;|&nbsp; SpO2: _______% &nbsp;|&nbsp; Conscious / Oriented: Yes [ &nbsp; ] No [ &nbsp; ]</td>
+          </tr>
+          <tr>
+            <th>Shifted To</th>
+            <td colspan="3">[ &nbsp; ] ${p.location || 'Ward'} (${p.bedNo || 'Bed'}) &nbsp;&nbsp;&nbsp; [ &nbsp; ] ICU / HDU &nbsp;&nbsp;&nbsp; [ &nbsp; ] NICU</td>
+          </tr>
+        </table>
+
+        <div class="sign-row" style="margin-top:30px;">
+          <div class="sign-box">Consultant Anesthesiologist Signature & Stamp</div>
+          <div class="sign-box">OT / Recovery Nurse Signature</div>
+        </div>
+      </div>
+    `;
+
+    return page5 + page6 + page7;
+  }
+
+  function printPatient7Pages(id) {
+    const p = patients.find(x => x.id === id);
+    if (!p) { alert('Patient record not found!'); return; }
+
+    const mount = document.getElementById('a4PagesMount');
+    // Extract Pages 1-3 from generatePages1To4 and combine with clean Page 4 & Pages 5-7
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = generatePages1To4(p);
+    const p123 = Array.from(tempDiv.querySelectorAll('.a4-page')).slice(0, 3).map(el => el.outerHTML).join('');
+
+    mount.innerHTML = p123 + window.generatePage4Clean(p) + generatePages5To7(p);
+    document.getElementById('a4PrintContainer').style.display = 'block';
+  }
+
+  function closeA4Print() {
+    document.getElementById('a4PrintContainer').style.display = 'none';
+  }
+
+  // Save Address field on Save & Add Print Button in Patients List & Recent Table
+  const beforePrintSaveFn = window.savePatient;
+  window.savePatient = function() {
+    const addrVal = (document.getElementById('pAddress')?.value || '').trim();
+    const prevCount = patients.length;
+    beforePrintSaveFn();
+    if (patients.length > prevCount) {
+      patients[0].address = addrVal;
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+      if (document.getElementById('pAddress')) document.getElementById('pAddress').value = '';
+      refreshDashboard();
+      // Automatically open 7-Page A4 Print Preview right after admitting a patient!
+      printPatient7Pages(patients[0].id);
+    }
+  };
+
+  const beforePrintRefreshFn = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    beforePrintRefreshFn(filterText);
+
+    const filtered = patients.filter(p =>
+      String(p.mrNo || '').includes(filterText) ||
+      (p.visitId || '').toLowerCase().includes(filterText) ||
+      p.name.toLowerCase().includes(filterText) ||
+      p.dept.toLowerCase().includes(filterText) ||
+      (p.location || '').toLowerCase().includes(filterText) ||
+      p.mobile.includes(filterText)
+    );
+
+    const fullBody = document.getElementById('fullTableBody');
+    if (fullBody) {      fullBody.innerHTML = filtered.map(p => `
+        <tr>
+          <td><b>#${p.mrNo || '-'}</b></td>
+          <td>${p.date}</td>
+          <td>
+            <span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+            ${p.category === 'Sehat Card' ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}
+            ${p.location ? `<br><span class="pill pill-blue" style="display:inline-block; margin-top:3px;">${p.location} • ${p.bedNo}</span>` : ''}
+          </td>
+          <td><b>${p.name}</b><br><small>${p.mobile}</small>${p.address ? `<br><small style="color:#64748b;">${p.address}</small>` : ''}</td>
+          <td>${p.father}</td>
+          <td>${p.dept}<br><small style="color:#64748b;">${p.doctor || ''}</small></td>
+          <td>${p.proc}</td>
+          <td>Rs. ${p.fee}${p.roomCharges ? `<br><small style="color:#64748b;">(Bed/Room: Rs.${p.roomCharges})</small>` : ''}</td>
+          <td><span class="pill ${p.status === 'Discharged' ? 'pill-blue' : 'pill-green'}">${p.status || 'Admitted'}</span></td>
+          <td>
+            <button onclick="printPatient7Pages(${p.id})" style="background:#16a34a; color:white; border:none; padding:5px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;">🖨️ Print 7-Page</button>
+            ${p.status !== 'Discharged' ? `<button onclick="dischargePatient(${p.id})" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block;">Discharge</button>` : ''}
+            <button onclick="deletePatient(${p.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+  };
+
+  refreshDashboard();
+</script>
 </body>
 </html>
