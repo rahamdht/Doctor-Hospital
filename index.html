@@ -1,429 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Doctor Hospital Timergara - Dashboard</title>
-<link href="https://googleapis.com" rel="stylesheet">
-<style>
-  :root {
-    --sidebar-bg: #16182c;
-    --sidebar-hover: #252847;
-    --active-grad: linear-gradient(90deg, #635bff 0%, #4895ef 100%);
-    --main-bg: #eef2f6;
-    --card-bg: #ffffff;
-    --text-dark: #1e293b;
-    --text-muted: #64748b;
-    --purple: #635bff;
-    --pink: #ec4899;
-    --teal: #0ea5e9;
-    --green: #10b981;
-    --orange: #f59e0b;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
-  body { background: var(--main-bg); color: var(--text-dark); overflow-x: hidden; }
-
-  #lockScreen {
-    position: fixed; inset: 0; background: #0f1120; z-index: 9999;
-    display: flex; align-items: center; justify-content: center; padding: 20px;
-  }
-  .lock-box {
-    background: #1a1d35; padding: 30px; border-radius: 16px; width: 100%; max-width: 380px;
-    text-align: center; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-  }
-  .lock-box h2 { color: #38bdf8; margin-bottom: 6px; }
-  .lock-box p { font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
-  .lock-box input {
-    width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155;
-    background: #0f172a; color: white; margin-bottom: 15px; outline: none;
-  }
-  .btn-grad {
-    width: 100%; padding: 12px; border: none; border-radius: 8px; color: white;
-    font-weight: 600; background: var(--active-grad); cursor: pointer;
-  }
-
-  .app-container { display: flex; min-height: 100vh; }
-  .sidebar {
-    width: 240px; background: var(--sidebar-bg); color: #cbd5e1;
-    display: flex; flex-direction: column; transition: 0.3s; flex-shrink: 0;
-  }
-  .brand {
-    padding: 20px; display: flex; align-items: center; gap: 10px;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-  }
-  .brand-icon {
-    width: 36px; height: 36px; border-radius: 10px; background: var(--active-grad);
-    display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;
-  }
-  .brand h3 { font-size: 15px; color: white; line-height: 1.2; }
-  .brand span { font-size: 11px; color: #38bdf8; }
-  .nav-menu { padding: 15px 12px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-  .nav-item {
-    padding: 11px 14px; border-radius: 10px; cursor: pointer; display: flex;
-    align-items: center; gap: 12px; font-size: 14px; font-weight: 500; transition: 0.2s;
-  }
-  .nav-item:hover { background: var(--sidebar-hover); color: white; }
-  .nav-item.active { background: var(--active-grad); color: white; box-shadow: 0 4px 12px rgba(99,91,255,0.3); }
-
-  .main-content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .topbar {
-    background: var(--sidebar-bg); padding: 14px 20px; display: flex;
-    align-items: center; justify-content: space-between; gap: 15px; color: white;
-  }
-  .menu-toggle {
-    display: none; background: #252847; border: none; color: white;
-    padding: 8px 12px; border-radius: 8px; font-size: 18px; cursor: pointer;
-  }
-  .search-bar {
-    flex: 1; max-width: 450px; background: #252847; border-radius: 20px;
-    padding: 8px 16px; display: flex; align-items: center; gap: 8px;
-  }
-  .search-bar input {
-    background: transparent; border: none; color: white; width: 100%; outline: none; font-size: 13px;
-  }
-  .lock-btn {
-    background: #ef4444; color: white; border: none; padding: 8px 14px;
-    border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
-  }
-
-  .content-pad { padding: 20px; }
-  .section { display: none; }
-  .section.active { display: block; }
-
-  .stats-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px; margin-bottom: 20px;
-  }
-  .stat-card {
-    background: var(--card-bg); padding: 18px; border-radius: 16px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.03); display: flex; flex-direction: column; gap: 10px;
-  }
-  .stat-top { display: flex; align-items: center; gap: 12px; }
-  .stat-icon {
-    width: 42px; height: 42px; border-radius: 12px; display: flex;
-    align-items: center; justify-content: center; font-size: 20px;
-  }
-  .stat-bottom { display: flex; align-items: baseline; justify-content: space-between; }
-  .stat-val { font-size: 24px; font-weight: 700; color: var(--text-dark); }
-  .stat-badge { font-size: 12px; font-weight: 600; color: var(--green); }
-
-  .mid-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 16px; margin-bottom: 20px;
-  }
-  .card {
-    background: var(--card-bg); padding: 20px; border-radius: 16px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-  }
-  .card h4 { font-size: 16px; margin-bottom: 16px; color: var(--text-dark); }
-
-  .donut-wrap { display: flex; align-items: center; justify-content: space-around; gap: 15px; }
-  .donut {
-    width: 120px; height: 120px; border-radius: 50%;
-    background: conic-gradient(var(--purple) 0% 75%, #38bdf8 75% 100%);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .donut-inner {
-    width: 80px; height: 80px; background: white; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 20px;
-  }
-
-  .bar-row { margin-bottom: 12px; }
-  .bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; font-weight: 500; }
-  .bar-track { height: 10px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 6px; }
-
-  .qa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .qa-tile {
-    padding: 18px 12px; border-radius: 14px; text-align: center; cursor: pointer;
-    font-weight: 600; font-size: 13px; transition: 0.2s; border: none;
-  }
-  .qa-tile:hover { transform: translateY(-2px); }
-  .qa-purple { background: #ede9fe; color: #5b21b6; }
-  .qa-blue { background: #e0f2fe; color: #0369a1; }
-  .qa-green { background: #dcfce7; color: #15803d; }
-  .qa-pink { background: #fce7f3; color: #be185d; }
-
-  .form-group { margin-bottom: 14px; }
-  .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-  .form-group input, .form-group select {
-    width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px;
-  }
-  canvas#sigPad { border: 2px dashed #94a3b8; border-radius: 10px; width: 100%; height: 120px; background: #f8fafc; touch-action: none; }
-  
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #e2e8f0; }
-  .pill { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-  .pill-green { background: #dcfce7; color: #15803d; }
-  .pill-blue { background: #e0f2fe; color: #0369a1; }
-
-  @media (max-width: 768px) {
-    .sidebar { position: fixed; left: -240px; top: 0; bottom: 0; z-index: 1000; }
-    .sidebar.open { left: 0; }
-    .menu-toggle { display: block; }
-  }
-</style>
-</head>
-<body>
-
-<div id="lockScreen">
-  <div class="lock-box">
-    <h2>Doctor Hospital</h2>
-    <p>Timergara, Lower Dir | Incharge: Raham</p>
-    <input type="password" id="passInput" placeholder="Enter Password">
-    <button class="btn-grad" onclick="unlockApp()">Unlock Software</button>
-  </div>
-</div>
-
-<div class="app-container">
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="brand-icon">DH</div>
-      <div>
-        <h3>Doctor Hospital</h3>
-        <span>Timergara • Incharge: Raham</span>
-      </div>
-    </div>
-    <nav class="nav-menu">
-      <div class="nav-item active" onclick="switchTab('dashboard', this)">🏠 Dashboard</div>
-      <div class="nav-item" onclick="switchTab('addPatient', this)">➕ Add Patient & Surgery</div>
-      <div class="nav-item" onclick="switchTab('patientsList', this)">👥 Saved Patients</div>
-      <div class="nav-item" onclick="switchTab('departments', this)">🏥 13 Departments</div>
-      <div class="nav-item" onclick="switchTab('wards', this)">🛏️ Ward & Beds</div>
-      <div class="nav-item" onclick="switchTab('billing', this)">💳 Billing & Excel</div>
-    </nav>
-  </aside>
-
-  <div class="main-content">
-    <header class="topbar">
-      <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
-      <div class="search-bar">
-        <span>🔍</span>
-        <input type="text" id="globalSearch" placeholder="Search patient name, department, or mobile..." onkeyup="filterPatients()">
-      </div>
-      <button class="lock-btn" onclick="lockApp()">🔒 Lock</button>
-    </header>
-
-    <div class="content-pad">
-      <div id="dashboard" class="section active">
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-top">
-              <div class="stat-icon" style="background:#ede9fe; color:#635bff;">👥</div>
-              <span style="font-size:13px; color:var(--text-muted); font-weight:600;">Total Patients</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-val" id="dashTotalPatients">0</div>
-              <div class="stat-badge">↑ Live Record</div>
-            </div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-top">
-              <div class="stat-icon" style="background:#fce7f3; color:#ec4899;">💰</div>
-              <span style="font-size:13px; color:var(--text-muted); font-weight:600;">Total Billing</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-val" id="dashTotalBilling">Rs. 0</div>
-              <div class="stat-badge">↑ Approved</div>
-            </div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-top">
-              <div class="stat-icon" style="background:#e0f2fe; color:#0ea5e9;">🩺</div>
-              <span style="font-size:13px; color:var(--text-muted); font-weight:600;">Surgeries Done</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-val" id="dashConsents">0</div>
-              <div class="stat-badge">Signed</div>
-            </div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-top">
-              <div class="stat-icon" style="background:#f3e8ff; color:#8b5cf6;">🛏️</div>
-              <span style="font-size:13px; color:var(--text-muted); font-weight:600;">Available Beds</span>
-            </div>
-            <div class="stat-bottom">
-              <div class="stat-val" id="dashBeds">24 / 30</div>
-              <div class="stat-badge">80% Free</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="mid-grid">
-          <div class="card">
-            <h4>Bed Occupancy</h4>
-            <div class="donut-wrap">
-              <div class="donut" id="bedDonut">
-                <div class="donut-inner" id="bedPercent">20%</div>
-              </div>
-              <div style="font-size:14px; line-height:2;">
-                <div><span style="color:var(--purple);">●</span> Occupied: <b id="occBeds">6</b></div>
-                <div><span style="color:#38bdf8;">●</span> Available: <b id="availBeds">24</b></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <h4>Patients by Department (13 Departments)</h4>
-            <div id="deptBarsContainer" style="max-height: 220px; overflow-y: auto; padding-right: 6px;"></div>
-          </div>
-        </div>
-
-        <div class="mid-grid">
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <h4 style="margin:0;">Recent Patients</h4>
-              <span style="color:var(--purple); font-size:13px; cursor:pointer; font-weight:600;" onclick="switchTab('patientsList')">View All →</span>
-            </div>
-            <div style="overflow-x:auto;">
-              <table>
-                <thead><tr><th>Patient</th><th>Department</th><th>Fee</th><th>Status</th></tr></thead>
-                <tbody id="recentTableBody">
-                  <tr><td colspan="4" style="text-align:center; color:#94a3b8;">No patients added yet</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h4>Quick Actions</h4>
-            <div class="qa-grid">
-              <button class="qa-tile qa-purple" onclick="switchTab('addPatient')">➕<br><br>Add Patient</button>
-              <button class="qa-tile qa-blue" onclick="switchTab('patientsList')">📋<br><br>All Records</button>
-              <button class="qa-tile qa-green" onclick="switchTab('wards')">🛏️<br><br>Manage Beds</button>
-              <button class="qa-tile qa-pink" onclick="exportCSV()">📥<br><br>Download Excel</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="addPatient" class="section">
-        <div class="card" style="max-width:650px; margin:auto;">
-          <h4>New Patient, Procedure & Surgery Consent</h4>
-          
-          <div class="form-group">
-            <label>1. Select Department *</label>
-            <select id="deptSelect" onchange="updateProcedures()">
-              <option value="DENTAL">1. DENTAL</option>
-              <option value="ENT">2. ENT (Ear, Nose & Throat)</option>
-              <option value="GENERAL SURGERY">3. GENERAL SURGERY</option>
-              <option value="GYNAECOLOGY">4. GYNAECOLOGY</option>
-              <option value="ENDOSCOPIC PROCEDURE">5. ENDOSCOPIC PROCEDURE</option>
-              <option value="NEUROSURGERY">6. NEUROSURGERY</option>
-              <option value="OPHTHALMOLOGY">7. OPHTHALMOLOGY</option>
-              <option value="ORTHOPEDIC">8. ORTHOPEDIC</option>
-              <option value="PAEDIATRIC">9. PAEDIATRIC</option>
-              <option value="UROLOGY">10. UROLOGY</option>
-              <option value="MEDICAL">11. MEDICAL</option>
-              <option value="NEPHROLOGY">12. NEPHROLOGY</option>
-              <option value="THORACIC SURGERY">13. THORACIC SURGERY</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label>2. Select Operation / Procedure *</label>
-            <select id="procSelect" onchange="setOfficialRate()"></select>
-          </div>
-
-          <div style="background:#eef2ff; color:#4f46e5; padding:12px; border-radius:10px; font-weight:700; text-align:center; margin-bottom:15px;" id="officialRateBanner">
-            Official Rate: Rs. 0
-          </div>
-
-          <div class="form-group">
-            <label>Final Fee / Charges (Rs.) *</label>
-            <input type="number" id="finalFee" value="0">
-          </div>
-
-          <div class="form-group">
-            <label>Patient Name *</label>
-            <input type="text" id="pName" placeholder="Full Name">
-          </div>
-
-          <div class="form-group">
-            <label>S/O or W/O *</label>
-            <input type="text" id="pFather" placeholder="Father / Husband Name">
-          </div>
-
-          <div class="form-group">
-            <label>Age (Years) *</label>
-            <input type="number" id="pAge" placeholder="Age">
-          </div>
-
-          <div class="form-group">
-            <label>Patient Mobile *</label>
-            <input type="tel" id="pMobile" placeholder="03XX-XXXXXXX">
-          </div>
-
-          <div style="background:#f8fafc; padding:15px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:15px;">
-            <label style="display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:12px;">
-              <input type="checkbox" id="consentCheck" style="width:18px; height:18px;"> Surgery Consent Approved
-            </label>
-            <div class="form-group">
-              <label>Attendant CNIC</label>
-              <input type="text" id="attCnic" placeholder="XXXXX-XXXXXXX-X">
-            </div>
-            <div class="form-group">
-              <label>Attendant Mobile</label>
-              <input type="tel" id="attMobile" placeholder="03XX-XXXXXXX">
-            </div>
-            <label style="font-size:13px; font-weight:600; display:block; margin-bottom:6px;">Thumb / Signature (Use Finger)</label>
-            <canvas id="sigPad"></canvas>
-            <button type="button" onclick="clearSig()" style="margin-top:6px; padding:6px 12px; border:none; background:#64748b; color:white; border-radius:6px; font-size:12px;">Clear Sign</button>
-          </div>
-
-          <button class="btn-grad" onclick="savePatient()">💾 Save Permanently</button>
-        </div>
-      </div>
-
-      <div id="patientsList" class="section">
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-            <h4 style="margin:0;">Saved Patients Record</h4>
-            <button onclick="exportCSV()" style="background:#10b981; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:600; cursor:pointer;">📥 Download Excel/CSV</button>
-          </div>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr><th>Date</th><th>Name</th><th>S/O or W/O</th><th>Dept</th><th>Procedure</th><th>Fee</th><th>Consent</th><th>Action</th></tr>
-              </thead>
-              <tbody id="fullTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div id="departments" class="section">
-        <div class="card">
-          <h4>Hospital Departments (13 Active Departments)</h4>
-          <p style="font-size:13px; color:var(--text-muted); margin-bottom:15px;">Configured departments for Doctor Hospital Timergara:</p>
-          <div id="deptRatesList" style="line-height:1.8; font-size:14px;"></div>
-        </div>
-      </div>
-
-      <div id="wards" class="section">
-        <div class="card" style="max-width:450px;">
-          <h4>Ward & Bed Management</h4>
-          <p style="font-size:13px; color:var(--text-muted); margin-bottom:15px;">Total Hospital Beds: <b>30</b></p>
-          <div class="form-group">
-            <label>Currently Occupied Beds:</label>
-            <input type="number" id="occupiedInput" value="6" min="0" max="30" onchange="updateBeds()">
-          </div>
-          <button class="btn-grad" onclick="updateBeds()">Update Bed Status</button>
-        </div>
-      </div>
-
-      <div id="billing" class="section">
-        <div class="card">
-          <h4>Billing Summary & Data Backup</h4>
-          <p style="margin:10px 0;">Total Revenue Collected: <b id="billTabTotal" style="color:var(--green); font-size:18px;">Rs. 0</b></p>
-          <button onclick="exportCSV()" style="background:#10b981; color:white; border:none; padding:12px 20px; border-radius:8px; font-weight:600; cursor:pointer;">📥 Export All Records to Excel (CSV)</button>
-        </div>
-      </div>
-
     </div>
   </div>
 </div>
@@ -457,37 +31,183 @@
   }
 
   const departmentsList = [
-    "DENTAL",
-    "ENT",
-    "GENERAL SURGERY",
-    "GYNAECOLOGY",
-    "ENDOSCOPIC PROCEDURE",
-    "NEUROSURGERY",
-    "OPHTHALMOLOGY",
-    "ORTHOPEDIC",
-    "PAEDIATRIC",
-    "UROLOGY",
-    "MEDICAL",
-    "NEPHROLOGY",
-    "THORACIC SURGERY"
+    "DENTAL", "ENT", "GENERAL SURGERY", "GYNAECOLOGY",
+    "ENDOSCOPIC PROCEDURE", "NEUROSURGERY", "OPHTHALMOLOGY",
+    "ORTHOPEDIC", "PAEDIATRIC", "UROLOGY",
+    "MEDICAL", "NEPHROLOGY", "THORACIC SURGERY"
   ];
 
   const proceduresData = {
-    "DENTAL": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "ENT": [{ name: "Select Procedure (Ear / Nose / Throat - To be added)", rate: 0 }],
-    "GENERAL SURGERY": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "GYNAECOLOGY": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "ENDOSCOPIC PROCEDURE": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "NEUROSURGERY": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "OPHTHALMOLOGY": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "ORTHOPEDIC": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "PAEDIATRIC": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "UROLOGY": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "MEDICAL": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "NEPHROLOGY": [{ name: "Select Procedure (To be added)", rate: 0 }],
-    "THORACIC SURGERY": [{ name: "Select Procedure (To be added)", rate: 0 }]
-  };
+    "DENTAL": [
+      { name: "Cyst Removal (Small) (Under LA)", rate: 0 },
+      { name: "Disimpaction (Under LA)", rate: 0 },
+      { name: "Surgical Extraction (Under LA)", rate: 0 },
+      { name: "Tooth Extraction", rate: 0 }
+    ],
+    "ENT": [
+      { name: "EAR: Exploration of Middle Ear / Stapedectomy", rate: 0 },
+      { name: "EAR: Foreign Body Removal Ear", rate: 0 },
+      { name: "EAR: Mastoidectomy", rate: 0 },
+      { name: "EAR: Myringoplasty / Tympanoplasty", rate: 0 },
+      { name: "EAR: Myringotomy / Grommet Insertion", rate: 0 },
+      { name: "EAR: Polypectomy (Aural)", rate: 0 },
+      { name: "NOSE: Antrostomy", rate: 0 },
+      { name: "NOSE: Septoplasty", rate: 0 },
+      { name: "NOSE: FESS (Functional Endoscopic Sinus Surgery)", rate: 0 },
+      { name: "NOSE: Foreign Body Removal Nose", rate: 0 },
+      { name: "NOSE: Nasal Bone Fracture Reduction", rate: 0 },
+      { name: "NOSE: Nasal Polypectomy", rate: 0 },
+      { name: "NOSE: Rhinoplasty / Septorhinoplasty", rate: 0 },
+      { name: "NOSE: Submucous Resection (SMR)", rate: 0 },
+      { name: "THROAT: Adenoidectomy", rate: 0 },
+      { name: "THROAT: Direct Laryngoscopy / Biopsy", rate: 0 },
+      { name: "THROAT: Esophagoscopy / Foreign Body Removal", rate: 0 },
+      { name: "THROAT: Peritonsillar Abscess Drainage", rate: 0 },
+      { name: "THROAT: Submandibular Gland Excision", rate: 0 },
+      { name: "THROAT: Thyroidectomy (Hemi / Total)", rate: 0 },
+      { name: "THROAT: Tonsillectomy / Adenotonsillectomy", rate: 0 },
+      { name: "THROAT: Tracheostomy", rate: 0 }
+    ],
+    "GENERAL SURGERY": [
+      { name: "Abscess Drainage (I & D)", rate: 0 },
+      { name: "Appendicectomy (Open / Laparoscopic)", rate: 0 },
+      { name: "Cholecystectomy (Open / Laparoscopic)", rate: 0 },
+      { name: "Circumcision", rate: 0 },
+      { name: "Colostomy / Ileostomy & Closure", rate: 0 },
+      { name: "Debridement of Wound", rate: 0 },
+      { name: "Excision of Lipoma / Sebaceous Cyst / Lump", rate: 0 },
+      { name: "Exploratory Laparotomy", rate: 0 },
+      { name: "Fissurectomy / Lateral Internal Sphincterotomy", rate: 0 },
+      { name: "Fistulectomy", rate: 0 },
+      { name: "Hemorrhoidectomy", rate: 0 },
+      { name: "Hernioplasty / Herniorrhaphy (Inguinal / Umbilical / Incisional)", rate: 0 },
+      { name: "Hydrocelectomy", rate: 0 },
+      { name: "Mastectomy (Simple / Modified Radical)", rate: 0 },
+      { name: "Mesh Repair", rate: 0 },
+      { name: "Pilonidal Sinus Excision", rate: 0 },
+      { name: "Varicocelectomy", rate: 0 }
+    ],
+    "GYNAECOLOGY": [
+      { name: "Bartholin Cyst Excision / Marsupialization", rate: 0 },
+      { name: "Caesarean Section (C-Section)", rate: 0 },
+      { name: "Cervical Cerclage (McDonald Stitch)", rate: 0 },
+      { name: "D & C / D & E (Dilatation & Curettage / Evacuation)", rate: 0 },
+      { name: "Diagnostic Laparoscopy", rate: 0 },
+      { name: "Ectopic Pregnancy (Laparotomy / Salpingectomy)", rate: 0 },
+      { name: "Hysterectomy (Abdominal / Vaginal)", rate: 0 },
+      { name: "Manual Vacuum Aspiration (MVA)", rate: 0 },
+      { name: "Myomectomy", rate: 0 },
+      { name: "Normal Vaginal Delivery (NVD) / Episiotomy", rate: 0 },
+      { name: "Ovarian Cystectomy", rate: 0 },
+      { name: "Perineal Tear Repair", rate: 0 },
+      { name: "Tubal Ligation (BTL)", rate: 0 },
+      { name: "Vaginal Repair (Anterior / Posterior Colporrhaphy)", rate: 0 }
+    ],
+    "ENDOSCOPIC PROCEDURE": [
+      { name: "Colonoscopy (Diagnostic / Therapeutic)", rate: 0 },
+      { name: "Endoscopic Band Ligation (EVL)", rate: 0 },
+      { name: "ERCP (Endoscopic Retrograde Cholangiopancreatography)", rate: 0 },
+      { name: "Flexible Sigmoidoscopy", rate: 0 },
+      { name: "Foreign Body Removal (GI)", rate: 0 },
+      { name: "Polypectomy (GI)", rate: 0 },
+      { name: "Upper GI Endoscopy (OGD)", rate: 0 }
+    ],
+    "NEUROSURGERY": [
+      { name: "Burr Hole Evacuation (Chronic Subdural Hematoma)", rate: 0 },
+      { name: "Carpal Tunnel Release", rate: 0 },
+      { name: "Craniotomy (Tumor / Hematoma / Trauma)", rate: 0 },
+      { name: "Decompressive Craniectomy", rate: 0 },
+      { name: "Discectomy / Microdiscectomy", rate: 0 },
+      { name: "Elevation of Depressed Skull Fracture", rate: 0 },
+      { name: "Laminectomy / Spinal Decompression", rate: 0 },
+      { name: "Meningomyelocele / Encephalocele Repair", rate: 0 },
+      { name: "Spinal Fixation / Pedicle Screw Fixation", rate: 0 },
+      { name: "VP Shunt (Ventriculoperitoneal Shunt)", rate: 0 }
+    ],
+    "OPHTHALMOLOGY": [
+      { name: "Cataract Surgery (Phacoemulsification + IOL)", rate: 0 },
+      { name: "Cataract Surgery (SICS / ECCE + IOL)", rate: 0 },
+      { name: "Chalazion Incision & Curettage", rate: 0 },
+      { name: "Corneal / Scleral Tear Repair", rate: 0 },
+      { name: "DCR (Dacryocystorhinostomy)", rate: 0 },
+      { name: "Evisceration / Enucleation", rate: 0 },
+      { name: "Intravitreal Injection (Anti-VEGF)", rate: 0 },
+      { name: "Lid Repair / Ptosis / Entropion / Ectropion", rate: 0 },
+      { name: "Pterygium Excision with Conjunctival Autograft", rate: 0 },
+      { name: "Squint Surgery", rate: 0 },
+      { name: "Trabeculectomy (Glaucoma)", rate: 0 }
+    ],
+    "ORTHOPEDIC": [
+      { name: "Amputation (Major / Minor)", rate: 0 },
+      { name: "Arthroscopy (Knee / Shoulder)", rate: 0 },
+      { name: "Biopsy (Bone / Soft Tissue)", rate: 0 },
+      { name: "Closed Reduction & POP Cast / Slab", rate: 0 },
+      { name: "Dynamic Hip Screw (DHS) / PFN Fixation", rate: 0 },
+      { name: "External Fixator Application / Removal", rate: 0 },
+      { name: "Fasciotomy", rate: 0 },
+      { name: "Hemiarthroplasty (Austin Moore / Bipolar)", rate: 0 },
+      { name: "Implant Removal", rate: 0 },
+      { name: "Intramedullary Nailing (Femur / Tibia / Humerus)", rate: 0 },
+      { name: "K-Wire Fixation", rate: 0 },
+      { name: "ORIF with Plate & Screws (Radius / Ulna / Ankle / Clavicle / Femur / Tibia)", rate: 0 },
+      { name: "Sequestrectomy / Saucerization", rate: 0 },
+      { name: "Tendon / Nerve Repair", rate: 0 },
+      { name: "Total Hip Replacement (THR)", rate: 0 },
+      { name: "Total Knee Replacement (TKR)", rate: 0 }
+    ],
+    "PAEDIATRIC": [
+      { name: "Anorectoplasty / PSARP", rate: 0 },
+      { name: "Circumcision (Paediatric)", rate: 0 },
+      { name: "Cleft Lip / Cleft Palate Repair", rate: 0 },
+      { name: "Herniotomy (Inguinal / Umbilical)", rate: 0 },
+      { name: "Hypospadias Repair", rate: 0 },
+      { name: "Intussusception Reduction / Resection", rate: 0 },
+      { name: "Orchidopexy (Undescended Testis)", rate: 0 },
+      { name: "Paediatric Appendicectomy", rate: 0 },
+      { name: "Pyloromyotomy", rate: 0 },
+      { name: "Tongue Tie Release", rate: 0 }
+    ],
 
+    "UROLOGY": [
+      { name: "Cystolitholapaxy / Cystolithotomy", rate: 0 },
+      { name: "Cystoscopy (Diagnostic / DJ Stent Insertion & Removal)", rate: 0 },
+      { name: "Nephrectomy (Simple / Radical)", rate: 0 },
+      { name: "Nephrolithotomy / Pyelolithotomy", rate: 0 },
+      { name: "Optical Internal Urethrotomy (OIU)", rate: 0 },
+      { name: "Orchidectomy", rate: 0 },
+      { name: "PCNL (Percutaneous Nephrolithotomy)", rate: 0 },
+      { name: "Prostatectomy (TURP / Open)", rate: 0 },
+      { name: "Pyeloplasty", rate: 0 },
+      { name: "TURBT (Bladder Tumor Resection)", rate: 0 },
+      { name: "Urethroplasty", rate: 0 },
+      { name: "URS (Ureterorenoscopy) + Lithotripsy", rate: 0 }
+    ],
+    "MEDICAL": [
+      { name: "Ascitic Tap (Paracentesis)", rate: 0 },
+      { name: "Bone Marrow Aspiration / Biopsy", rate: 0 },
+      { name: "Central Venous Line (CVP) Insertion", rate: 0 },
+      { name: "Endotracheal Intubation / Ventilator Support", rate: 0 },
+      { name: "ICU / CCU Admission & Management", rate: 0 },
+      { name: "Lumbar Puncture (LP)", rate: 0 },
+      { name: "Pleural Tap (Thoracentesis)", rate: 0 }
+    ],
+    "NEPHROLOGY": [
+      { name: "AV Fistula Creation", rate: 0 },
+      { name: "Double Lumen Catheter Insertion", rate: 0 },
+      { name: "Hemodialysis Session", rate: 0 },
+      { name: "Permacath Insertion / Removal", rate: 0 },
+      { name: "Peritoneal Dialysis Catheter Insertion", rate: 0 },
+      { name: "Renal Biopsy", rate: 0 }
+    ],
+    "THORACIC SURGERY": [
+      { name: "Bronchoscopy (Diagnostic / Foreign Body Removal)", rate: 0 },
+      { name: "Chest Tube Intubation (Thoracostomy)", rate: 0 },
+      { name: "Decortication", rate: 0 },
+      { name: "Lobectomy / Pneumonectomy", rate: 0 },
+      { name: "Thoracotomy", rate: 0 },
+      { name: "VATS (Video-Assisted Thoracoscopic Surgery)", rate: 0 }
+    ]
+  };
   function updateProcedures() {
     const dept = document.getElementById('deptSelect').value;
     const procSelect = document.getElementById('procSelect');
@@ -515,10 +235,11 @@
   function renderDeptRates() {
     let html = '<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">';
     departmentsList.forEach((dept, idx) => {
+      const count = (proceduresData[dept] || []).length;
       html += `
         <div style="background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0;">
           <b style="color:#635bff;">${idx + 1}. ${dept}</b>
-          <div style="font-size:12px; color:#64748b; margin-top:4px;">Department Active • Ready for Rate List</div>
+          <div style="font-size:12px; color:#64748b; margin-top:4px;">${count} Procedures Loaded</div>
         </div>
       `;
     });
