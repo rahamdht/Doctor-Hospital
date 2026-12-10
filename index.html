@@ -1,3 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doctor Hospital Timergara - HMS</title>
+  <style>
+    :root {
+      --bg-main: #f4f7fe;
+      --bg-card: #ffffff;
+      --primary: #635bff;
+      --primary-grad: linear-gradient(135deg, #635bff 0%, #8b5cf6 100%);
+      --pink: #ec4899;
+      --blue: #0ea5e9;
+      --orange: #f59e0b;
+      --green: #10b981;
+      --text-dark: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg-main); color: var(--text-dark); overflow-x: hidden; }
+
+    #lockScreen {
+      position: fixed; inset: 0; z-index: 9999;
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .lock-box {
+      background: rgba(255, 255, 255, 0.96); padding: 36px 28px; border-radius: 20px;
+      width: 100%; max-width: 380px; text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .lock-logo {
+      width: 64px; height: 64px; border-radius: 16px; background: var(--primary-grad);
+      color: white; font-size: 28px; font-weight: bold; display: flex;
+      align-items: center; justify-content: center; margin: 0 auto 16px;
+    }
+    .lock-box h2 { font-size: 20px; color: #0f172a; margin-bottom: 4px; }
+    .lock-box p { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
+    .lock-input {
+      width: 100%; padding: 14px; border: 2px solid var(--border); border-radius: 12px;
+      font-size: 16px; text-align: center; margin-bottom: 14px; outline: none;
+    }
+    .lock-input:focus { border-color: var(--primary); }
+    .btn-grad {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      background: var(--primary-grad); color: white; font-size: 15px;
+      font-weight: 600; cursor: pointer;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 250px; background: var(--bg-card); border-right: 1px solid var(--border);
+      padding: 24px 16px; display: flex; flex-direction: column; transition: 0.3s;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; padding: 0 8px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; background: var(--primary-grad);
+      color: white; display: flex; align-items: center; justify-content: center; font-weight: bold;
+    }
+    .brand-text h3 { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .brand-text span { font-size: 11px; color: var(--text-muted); }
+    .nav-item {
+      padding: 12px 14px; border-radius: 12px; color: var(--text-muted); font-size: 14px;
+      font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px;
+      margin-bottom: 6px; transition: 0.2s;
+    }
+    .nav-item:hover { background: #f1f5f9; color: var(--text-dark); }
+    .nav-item.active { background: var(--primary-grad); color: white; box-shadow: 0 8px 16px -4px rgba(99, 91, 255, 0.4); }
+
+    .main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      background: var(--bg-card); height: 68px; padding: 0 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .menu-btn { display: none; background: none; border: none; font-size: 22px; cursor: pointer; }
+    .search-box {
+      background: var(--bg-main); border-radius: 12px; padding: 8px 14px;
+      display: flex; align-items: center; gap: 8px; flex: 1; max-width: 360px;
+    }
+    .search-box input { border: none; background: none; outline: none; width: 100%; font-size: 14px; }
+    .lock-btn {
+      background: #fee2e2; color: #dc2626; border: none; padding: 8px 14px;
+      border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    .content { padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 24px; }
+    .kpi-card {
+      background: var(--bg-card); padding: 20px; border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.03); display: flex; align-items: center; gap: 16px;
+    }
+    .kpi-icon {
+      width: 50px; height: 50px; border-radius: 14px; display: flex;
+      align-items: center; justify-content: center; font-size: 22px; color: white;
+    }
+    .kpi-info span { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .kpi-info h3 { font-size: 22px; font-weight: 700; margin-top: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 24px; }
+    .card {
+      background: var(--bg-card); padding: 22px; border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.03); margin-bottom: 20px;
+    }
+    .card h4 { font-size: 16px; margin-bottom: 16px; color: var(--text-dark); }
+
+    .bar-row { margin-bottom: 12px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: #f1f5f9; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s; }
+
+    .donut-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 0; }
+    .donut {
+      width: 150px; height: 150px; border-radius: 50%;
+      background: conic-gradient(#635bff 0% 20%, #38bdf8 20% 100%);
+      display: flex; align-items: center; justify-content: center; position: relative;
+    }
+    .donut::after {
+      content: ""; width: 105px; height: 105px; background: white; border-radius: 50%; position: absolute;
+    }
+    .donut-text { position: relative; z-index: 2; text-align: center; }
+    .donut-text b { font-size: 20px; display: block; }
+    .donut-text span { font-size: 11px; color: var(--text-muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 12px 10px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+    td { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; }
+    .pill { padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .pill-green { background: #dcfce7; color: #15803d; }
+    .pill-blue { background: #e0f2fe; color: #0369a1; }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px; outline: none; background: white;
+    }
+    #sigPad { border: 2px dashed #cbd5e1; border-radius: 12px; width: 100%; height: 120px; touch-action: none; background: #f8fafc; }
+
+    @media (max-width: 768px) {
+      .sidebar { position: fixed; left: -260px; top: 0; bottom: 0; z-index: 1000; }
+      .sidebar.open { left: 0; }
+      .menu-btn { display: block; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-logo">DH</div>
+    <h2>Doctor Hospital Timergara</h2>
+    <p>Authorized Staff Portal • Protected Access</p>
+    <input type="password" id="passInput" class="lock-input" placeholder="Enter Password" />
+    <button class="btn-grad" onclick="unlockApp()">Unlock System</button>
+  </div>
+</div>
 
 </div>
   </div>
