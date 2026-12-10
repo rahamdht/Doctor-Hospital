@@ -4595,6 +4595,63 @@
 
   refreshDoctorDropdown();
   renderDoctorsAndStaff();
+</script><!-- ====== DEPARTMENT-WISE AUTO-FILTER FOR CONSULTANTS & DOCTORS ====== -->
+<script>
+  window.refreshDoctorDropdown = function() {
+    const sel = document.getElementById('doctorSelect');
+    const selectedDept = (document.getElementById('deptSelect')?.value || '').toUpperCase().trim();
+    if (!sel) return;
+
+    // Filter doctors belonging to the currently selected department
+    const matchingDocs = (doctorsList || []).filter(d =>
+      (d.dept || '').toUpperCase().trim() === selectedDept
+    );
+
+    const otherDocs = (doctorsList || []).filter(d =>
+      (d.dept || '').toUpperCase().trim() !== selectedDept
+    );
+
+    sel.innerHTML = '';
+
+    if (matchingDocs.length > 0) {
+      matchingDocs.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.name; // Only Doctor Name saved & printed on file
+        opt.textContent = `${d.name} (${d.type} - ${d.dept})`;
+        sel.appendChild(opt);
+      });
+    }
+
+    // Also keep On-Duty Doctor & Other Consultants available below if needed
+    const dutyOpt = document.createElement('option');
+    dutyOpt.value = 'On-Duty Doctor';
+    dutyOpt.textContent = 'On-Duty Doctor';
+    sel.appendChild(dutyOpt);
+
+    if (otherDocs.length > 0) {
+      const grp = document.createElement('optgroup');
+      grp.label = '--- Other Departments Consultants ---';
+      otherDocs.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.name;
+        opt.textContent = `${d.name} (${d.dept})`;
+        grp.appendChild(opt);
+      });
+      sel.appendChild(grp);
+    }
+  };
+
+  // Automatically filter doctors whenever Department dropdown changes
+  const deptSelEl = document.getElementById('deptSelect');
+  if (deptSelEl) {
+    deptSelEl.addEventListener('change', function() {
+      refreshDoctorDropdown();
+    });
+  }
+
+  // Run once on load for initial department (DENTAL)
+  refreshDoctorDropdown();
 </script>
+
 </body>
 </html>
