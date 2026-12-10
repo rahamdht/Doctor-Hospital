@@ -1878,3 +1878,267 @@
 </script>
 </body>
 </html>
+<!-- ====== ADMISSION LOCATION (MALE/FEMALE WARD, ROOMS 1-30, NICU) MODULE PART 1 ====== -->
+<style>
+  .loc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .loc-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+  .loc-box h5 { font-size: 14px; color: #4f46e5; margin-bottom: 6px; }
+  .bed-chip-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .bed-chip { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+  .bed-free { background: #dcfce7; color: #15803d; }
+  .bed-busy { background: #fee2e2; color: #dc2626; }
+</style>
+
+<script>
+  (function() {
+    // 1. Insert Admission Location, Bed/Room Number & Custom Bed Charges inside Add Patient Form
+    const feeGroup = document.getElementById('finalFee')?.closest('.form-group');
+    if (feeGroup) {
+      const locWrapper = document.createElement('div');
+      locWrapper.style.cssText = 'background:#f8fafc; padding:14px; border-radius:12px; border:1px solid #cbd5e1; margin-bottom:14px;';
+      locWrapper.innerHTML = `
+        <h5 style="font-size:14px; color:#4f46e5; margin-bottom:10px;">🛏️ Admission Location & Bed / Room Allotment</h5>
+        <div class="form-group">
+          <label>Select Ward / Room / NICU *</label>
+          <select id="admLocation" onchange="updateBedNumbers()">
+            <option value="MALE WARD">1. MALE WARD (Beds 01 - 30)</option>
+            <option value="FEMALE WARD">2. FEMALE WARD (Beds 01 - 30)</option>
+            <option value="ROOM">3. PRIVATE ROOM (Room 01 - 30)</option>
+            <option value="NICU">4. NICU (Beds 01 - 15)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Select Bed / Room Number *</label>
+          <select id="admBedNo"></select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Ward / Room / NICU Charges (Rs.) — Enter Custom Price</label>
+          <input type="number" id="roomCharges" value="0" placeholder="Enter Room/Bed Price (Rs.)" oninput="recalcTotalFee()">
+        </div>
+      `;
+      feeGroup.insertAdjacentElement('beforebegin', locWrapper);
+    }
+
+    // 2. Upgrade Wards & Beds Section to show Live Status of Male Ward, Female Ward, Rooms 1-30 & NICU
+    const wardsSec = document.getElementById('wards');
+    if (wardsSec) {
+      wardsSec.innerHTML = `
+        <div class="card">
+          <h4>🛏️ Live Hospital Wards, Rooms (1-30) & NICU Status</h4>
+          <p style="font-size:13px; color:#64748b; margin-bottom:16px;">Green = Available | Red = Occupied (Click Discharge in Patient List to free a bed)</p>
+          <div class="loc-grid" id="wardSummaryCards"></div>
+          <div id="wardDetailedMap"></div>
+        </div>
+      `;
+    }
+  })();
+</script>
+<!-- ====== ADMISSION LOCATION (MALE/FEMALE WARD, ROOMS 1-30, NICU) MODULE PART 2 ====== -->
+<script>
+  const wardCapacities = {
+    "MALE WARD": { prefix: "Bed ", count: 30 },
+    "FEMALE WARD": { prefix: "Bed ", count: 30 },
+    "ROOM": { prefix: "Room ", count: 30 },
+    "NICU": { prefix: "NICU-", count: 15 }
+  };
+
+  function getOccupiedMap() {
+    const map = {};
+    (patients || []).forEach(p => {
+      if (p.location && p.bedNo && p.status !== 'Discharged') {
+        map[`${p.location}|${p.bedNo}`] = p.name;
+      }
+    });
+    return map;
+  }
+
+  function updateBedNumbers() {
+    const loc = document.getElementById('admLocation')?.value || 'MALE WARD';
+    const bedSel = document.getElementById('admBedNo');
+    if (!bedSel) return;
+
+    const cfg = wardCapacities[loc] || { prefix: "Bed ", count: 30 };
+    const occupied = getOccupiedMap();
+    bedSel.innerHTML = '';
+
+    for (let i = 1; i <= cfg.count; i++) {
+      const numStr = String(i).padStart(2, '0');
+      const label = `${cfg.prefix}${numStr}`;
+      const occBy = occupied[`${loc}|${label}`];
+      const opt = document.createElement('option');
+      opt.value = label;
+      opt.textContent = occBy ? `${label} — (Occupied: ${occBy})` : `${label} — Available`;
+      bedSel.appendChild(opt);
+    }
+  }
+
+  function recalcTotalFee() {
+    const procSelect = document.getElementById('procSelect');
+    const selected = procSelect?.options[procSelect.selectedIndex];
+    const procRate = Number(selected?.dataset.rate || 0);
+    const roomFee = Number(document.getElementById('roomCharges')?.value || 0);
+    const finalEl = document.getElementById('finalFee');
+    if (finalEl) {
+      finalEl.value = procRate + roomFee;
+    }
+  }
+
+  // Wrap savePatient to attach Location, Bed/Room No., Room Charges & Admitted Status
+  const prevSaveFn = window.savePatient;
+  window.savePatient = function() {
+    const loc = document.getElementById('admLocation')?.value || 'MALE WARD';
+    const bedNo = document.getElementById('admBedNo')?.value || 'Bed 01';
+    const roomFee = Number(document.getElementById('roomCharges')?.value || 0);
+    const occupied = getOccupiedMap();
+
+    if (occupied[`${loc}|${bedNo}`]) {
+      if (!confirm(`${loc} (${bedNo}) is currently occupied by ${occupied[`${loc}|${bedNo}`]}. Do you still want to assign it?`)) {
+        return;
+      }
+    }
+
+    const beforeLen = patients.length;
+    prevSaveFn();
+
+    if (patients.length > beforeLen) {
+      patients[0].location = loc;
+      patients[0].bedNo = bedNo;
+      patients[0].roomCharges = roomFee;
+      patients[0].status = 'Admitted';
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+
+      document.getElementById('roomCharges').value = '0';
+      updateBedNumbers();
+      refreshDashboard();
+    }
+  };
+
+  function dischargePatient(id) {
+    const p = patients.find(x => x.id === id);
+    if (!p) return;
+    if (confirm(`Discharge ${p.name} from ${p.location || 'Ward'} (${p.bedNo || ''})?`)) {
+      p.status = 'Discharged';
+      p.dischargeDate = new Date().toLocaleDateString();
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+      updateBedNumbers();
+      refreshDashboard();
+    }
+  }
+
+  // Enhance refreshDashboard to show Ward/Room/NICU & Discharge Button
+  const prevRefreshFn = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    prevRefreshFn(filterText);
+
+    const occupied = getOccupiedMap();
+    const totalBedsCount = 30 + 30 + 30 + 15; // 105 total beds/rooms
+    const occCount = Object.keys(occupied).length;
+    const availCount = totalBedsCount - occCount;
+    const pct = Math.round((occCount / totalBedsCount) * 100);
+
+    const dashBedsEl = document.getElementById('dashBeds');
+    if (dashBedsEl) dashBedsEl.textContent = `${availCount} / ${totalBedsCount}`;
+    if (document.getElementById('occBeds')) document.getElementById('occBeds').textContent = occCount;
+    if (document.getElementById('availBeds')) document.getElementById('availBeds').textContent = availCount;
+    if (document.getElementById('bedPercent')) document.getElementById('bedPercent').textContent = pct + '%';
+    if (document.getElementById('bedDonut')) {
+      document.getElementById('bedDonut').style.background = `conic-gradient(#635bff 0% ${pct}%, #38bdf8 ${pct}% 100%)`;
+    }
+
+    // Update Full Patients Table with Location & Discharge Action
+    const filtered = patients.filter(p =>
+      String(p.mrNo || '').includes(filterText) ||
+      (p.visitId || '').toLowerCase().includes(filterText) ||
+      p.name.toLowerCase().includes(filterText) ||
+      p.dept.toLowerCase().includes(filterText) ||
+      (p.location || '').toLowerCase().includes(filterText) ||
+      p.mobile.includes(filterText)
+    );
+
+    const fullBody = document.getElementById('fullTableBody');
+    if (fullBody) {
+      fullBody.innerHTML = filtered.map(p => `
+        <tr>
+          <td><b>#${p.mrNo || '-'}</b></td>
+          <td>${p.date}</td>
+          <td>
+            <span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+            ${p.category === 'Sehat Card' ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}
+            ${p.location ? `<br><span class="pill pill-blue" style="display:inline-block; margin-top:3px;">${p.location} • ${p.bedNo}</span>` : ''}
+          </td>
+          <td><b>${p.name}</b><br><small>${p.mobile}</small></td>
+          <td>${p.father}</td>
+          <td>${p.dept}<br><small style="color:#64748b;">${p.doctor || ''}</small></td>
+          <td>${p.proc}</td>
+          <td>Rs. ${p.fee}${p.roomCharges ? `<br><small style="color:#64748b;">(Bed/Room: Rs.${p.roomCharges})</small>` : ''}</td>
+          <td><span class="pill ${p.status === 'Discharged' ? 'pill-blue' : 'pill-green'}">${p.status || 'Admitted'}</span></td>
+          <td>
+            ${p.status !== 'Discharged' ? `<button onclick="dischargePatient(${p.id})" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block;">Discharge</button>` : ''}
+            <button onclick="deletePatient(${p.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    renderLiveWardsMap(occupied);
+  };
+
+  function renderLiveWardsMap(occupied) {
+    const sumBox = document.getElementById('wardSummaryCards');
+    const mapBox = document.getElementById('wardDetailedMap');
+    if (!sumBox || !mapBox) return;
+
+    let sumHtml = '';
+    let mapHtml = '';
+
+    Object.keys(wardCapacities).forEach(loc => {
+      const cfg = wardCapacities[loc];
+      let busy = 0;
+      let chipsHtml = '';
+
+      for (let i = 1; i <= cfg.count; i++) {
+        const label = `${cfg.prefix}${String(i).padStart(2, '0')}`;
+        const occBy = occupied[`${loc}|${label}`];
+        if (occBy) busy++;
+        chipsHtml += `<span class="bed-chip ${occBy ? 'bed-busy' : 'bed-free'}" title="${occBy ? 'Occupied by ' + occBy : 'Available'}">${label}${occBy ? ' (' + occBy + ')' : ''}</span>`;
+      }
+
+      const free = cfg.count - busy;
+      sumHtml += `
+        <div class="loc-box">
+          <h5>${loc}</h5>
+          <div style="font-size:12px;">Total: <b>${cfg.count}</b> | <span style="color:#15803d;">Free: <b>${free}</b></span> | <span style="color:#dc2626;">Busy: <b>${busy}</b></span></div>
+        </div>
+      `;
+
+      mapHtml += `
+        <div class="loc-box" style="margin-bottom:14px;">
+          <h5>${loc} — Bed / Room Map</h5>
+          <div class="bed-chip-grid">${chipsHtml}</div>
+        </div>
+      `;
+    });
+
+    sumBox.innerHTML = sumHtml;
+    mapBox.innerHTML = mapHtml;
+  }
+
+  // Upgrade Excel Export to include Location, Bed/Room No., Room Charges & Doctor
+  window.exportCSV = function() {
+    if (patients.length === 0) { alert('No records available to export.'); return; }
+    let csv = 'MR No,Date,Category,Visit ID,Location,Bed/Room No,Patient Name,Father/Husband,Age,Mobile,Department,Doctor,Procedure,Room Charges,Total Fee,Status\n';
+    patients.forEach(p => {
+      csv += `"${p.mrNo || ''}","${p.date}","${p.category || 'Private'}","${p.visitId || 'N/A'}","${p.location || ''}","${p.bedNo || ''}","${p.name}","${p.father}","${p.age}","${p.mobile}","${p.dept}","${p.doctor || ''}","${p.proc}","${p.roomCharges || 0}","${p.fee}","${p.status || 'Admitted'}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Doctor_Hospital_Timergara_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  };
+
+  updateBedNumbers();
+  refreshDashboard();
+</script>
+</body>
+</html>
