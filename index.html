@@ -4467,5 +4467,134 @@
     }
   }
 </script>
+<!-- ====== PRELOADED 32 DOCTORS & CONSULTANTS (PMDC & MOBILE IN SYSTEM, ONLY NAME ON FILE) ====== -->
+<script>
+  const hospitalDoctorsCatalog = [
+    { name: "Dr. Aziz ul Wahab", type: "Consultant", dept: "UROLOGY", qual: "MBBS, FCPS", pmdc: "N20939", mobile: "03002959567" },
+    { name: "Dr. Shahab uddin", type: "PG Trainee", dept: "MEDICAL CASES", qual: "MBBS, FCPS", pmdc: "N16550", mobile: "03468000341" },
+    { name: "Dr. Muhammad Jamil", type: "Consultant", dept: "ORTHOPAEDIC", qual: "MBBS, FCPS 2", pmdc: "N18293", mobile: "03434582890" },
+    { name: "Dr. Naeem Shah", type: "Consultant", dept: "ORTHOPAEDIC", qual: "MBBS, FCPS 2", pmdc: "N14440", mobile: "03045271093" },
+    { name: "Dr. Waheed Ullah", type: "Consultant", dept: "GASTROENTROLOGY", qual: "MBBS, FCPS 2", pmdc: "N13236", mobile: "" },
+    { name: "Dr. Farhan ur Rehman", type: "Consultant", dept: "GENERAL SURGERY", qual: "FCPS PART 2", pmdc: "N22358", mobile: "03409002004" },
+    { name: "Dr. Bahar Ali", type: "Assistant Professor", dept: "MEDICAL CASES", qual: "FCPS (Pulmonology)", pmdc: "N21812", mobile: "03129085985" },
+    { name: "Dr. Najeebullah", type: "Consultant", dept: "UROLOGY", qual: "FCPS", pmdc: "N23126", mobile: "03459224733" },
+    { name: "Dr. Abubakar Sadiq", type: "Consultant", dept: "DENTAL", qual: "MBBS, FCPS", pmdc: "D23747", mobile: "03469399810" },
+    { name: "Dr. Hanifullah", type: "Consultant", dept: "NEPHROLOGY", qual: "MBBS, MCPS, FCPS", pmdc: "N25282", mobile: "03018094100" },
+    { name: "Dr. Javed Khan", type: "Assistant Professor", dept: "GENERAL SURGERY", qual: "MBBS, FCPS", pmdc: "15054", mobile: "03219814966" },
+    { name: "Dr. Muhammad Amin", type: "Consultant", dept: "GENERAL SURGERY", qual: "MBBS, FCPS 2", pmdc: "N9215", mobile: "03018917775" },
+    { name: "Dr. Samiul Haq", type: "Consultant", dept: "UROLOGY", qual: "MBBS, FCPS 2", pmdc: "N14631", mobile: "03449772224" },
+    { name: "Dr. Sadaf Gul", type: "PG Trainee", dept: "GYNAECOLOGY", qual: "MBBS, MCPS", pmdc: "N12481", mobile: "03429799464" },
+    { name: "Dr. Hanna Qasim Khan", type: "Consultant", dept: "GYNAECOLOGY", qual: "MBBS, DGO", pmdc: "N18819", mobile: "03441897355" },
+    { name: "Dr. Yad Zamin Khan", type: "Consultant", dept: "ORTHOPAEDIC", qual: "FCPS", pmdc: "17029", mobile: "03018703608" },
+    { name: "Dr. Arshad Iqbal", type: "Consultant", dept: "NEUROSURGERY", qual: "MBBS, FCPS", pmdc: "N18515", mobile: "03466888613" },
+    { name: "Dr. Masood Shah", type: "Consultant", dept: "PAEDIATRIC", qual: "MBBS, MS", pmdc: "N15883", mobile: "" },
+    { name: "Dr. Irshad Khan", type: "Consultant", dept: "UROLOGY", qual: "MBBS, FCPS", pmdc: "17944", mobile: "03333435698" },
+    { name: "Dr. Hidyat Ullah", type: "Consultant", dept: "DENTAL", qual: "MBBS, FCPS", pmdc: "9193", mobile: "03444893282" },
+    { name: "Dr. Muhammad Javeed Khan", type: "Consultant", dept: "PAEDIATRIC", qual: "MBBS, FCPS", pmdc: "N15054", mobile: "" },
+    { name: "Dr. Zia ul Haq", type: "Consultant", dept: "PAEDIATRIC", qual: "MBBS, FCPS", pmdc: "P78896", mobile: "03459210603" },
+    { name: "Dr. Javaid Khan", type: "Consultant", dept: "GENERAL SURGERY", qual: "MBBS, FCPS", pmdc: "N15506", mobile: "03469386217" },
+    { name: "Dr. Jamal Hussain", type: "Consultant", dept: "OPHTHALMOLOGY", qual: "MBBS, FCPS 2", pmdc: "N16859", mobile: "03339974357" },
+    { name: "Dr. M Haleem Khan", type: "Consultant", dept: "DENTAL", qual: "MBBS, FCPS", pmdc: "D10413", mobile: "03455127937" },
+    { name: "Dr. Islam Hussain", type: "Consultant", dept: "ORTHOPAEDIC", qual: "MBBS, FCPS 2", pmdc: "N13534", mobile: "03459072456" },
+    { name: "Dr. Anwar Ullah", type: "Consultant", dept: "NEUROSURGERY", qual: "MBBS, FCPS 2", pmdc: "N16809", mobile: "03335093253" },
+    { name: "Dr. Khalid Shahzad", type: "Consultant", dept: "MEDICAL CASES", qual: "MBBS, FCPS", pmdc: "N1176", mobile: "03085777888" },
+    { name: "Dr. Gouhar Amin", type: "Consultant", dept: "ENT", qual: "MBBS, FCPS 2", pmdc: "N12487", mobile: "03005849194" },
+    { name: "Dr. Nawab Ali", type: "Consultant", dept: "OPHTHALMOLOGY", qual: "MBBS, FCPS 2", pmdc: "N15209", mobile: "03209186288" },
+    { name: "Dr. Hayat Muhammad", type: "Consultant", dept: "NEUROSURGERY", qual: "MBBS, FCPS", pmdc: "12961", mobile: "03339405262" },
+    { name: "Dr. Rahim Shah", type: "Consultant", dept: "ORTHOPAEDIC", qual: "MBBS, FCPS", pmdc: "16578", mobile: "03452824441" }
+  ];
+
+  // Auto-load all 32 Doctors into System Storage (without duplicating if already present)
+  (function() {
+    let existingDocs = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+    let addedAny = false;
+    hospitalDoctorsCatalog.forEach((doc, i) => {
+      if (!existingDocs.some(d => d.name.toLowerCase() === doc.name.toLowerCase())) {
+        existingDocs.push({
+          id: 1700000000000 + i,
+          name: doc.name,
+          type: doc.type,
+          dept: doc.dept,
+          qual: doc.qual,
+          pmdc: doc.pmdc,
+          mobile: doc.mobile
+        });
+        addedAny = true;
+      }
+    });
+    if (addedAny) {
+      doctorsList = existingDocs;
+      localStorage.setItem('dh_doctors', JSON.stringify(doctorsList));
+    }
+
+    // Add PMDC input field inside Add Doctor form for future entries
+    const docMobileGroup = document.getElementById('docMobile')?.closest('.form-group');
+    if (docMobileGroup && !document.getElementById('docPmdc')) {
+      const pmdcDiv = document.createElement('div');
+      pmdcDiv.className = 'form-group';
+      pmdcDiv.innerHTML = `
+        <label>PMDC / PMC Number (System Record Only)</label>
+        <input type="text" id="docPmdc" placeholder="e.g. N20939">
+      `;
+      docMobileGroup.insertAdjacentElement('beforebegin', pmdcDiv);
+    }
+  })();
+
+  // Override Dropdown so ONLY Doctor Name is saved & printed on patient files
+  window.refreshDoctorDropdown = function() {
+    const sel = document.getElementById('doctorSelect');
+    if (!sel) return;
+    sel.innerHTML = '<option value="On-Duty Doctor">On-Duty Doctor</option>';
+    (doctorsList || []).forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.name; // Only Doctor Name saved for file printing!
+      opt.textContent = `${d.name} (${d.dept})`; // Dept shown in dropdown for easy selection
+      sel.appendChild(opt);
+    });
+  };
+
+  // Override addDoctor to also save PMDC in system record
+  window.addDoctor = function() {
+    const name = document.getElementById('docName').value.trim();
+    const type = document.getElementById('docType').value;
+    const dept = document.getElementById('docDept').value;
+    const pmdc = (document.getElementById('docPmdc')?.value || '').trim();
+    const mobile = document.getElementById('docMobile').value.trim();
+
+    if (!name) { alert('Please enter Doctor / Consultant Name.'); return; }
+
+    doctorsList.push({ id: Date.now(), name, type, dept, pmdc, mobile });
+    localStorage.setItem('dh_doctors', JSON.stringify(doctorsList));
+
+    document.getElementById('docName').value = '';
+    if (document.getElementById('docPmdc')) document.getElementById('docPmdc').value = '';
+    document.getElementById('docMobile').value = '';
+    renderDoctorsAndStaff();
+    refreshDoctorDropdown();
+    alert('Doctor / Consultant saved in system!');
+  };
+
+  // Show full Doctor details (PMDC & Mobile) inside Doctors & Staff System tab
+  const origRenderDocsStaff = window.renderDoctorsAndStaff;
+  window.renderDoctorsAndStaff = function() {
+    if (origRenderDocsStaff) origRenderDocsStaff();
+    const docBox = document.getElementById('doctorsListContainer');
+    if (docBox && doctorsList.length > 0) {
+      docBox.innerHTML = doctorsList.map(d => `
+        <div class="sub-list-item">
+          <div>
+            <b>${d.name}</b> <span class="pill pill-blue">${d.type}</span>
+            <br><small><b>Dept:</b> ${d.dept} ${d.qual ? '• ' + d.qual : ''}</small>
+            <br><small style="color:#4f46e5;"><b>PMDC:</b> ${d.pmdc || 'N/A'} &nbsp;|&nbsp; <b>Mobile:</b> ${d.mobile || 'N/A'}</small>
+          </div>
+          <button onclick="deleteDoctor(${d.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+        </div>
+      `).join('');
+    }
+  };
+
+  refreshDoctorDropdown();
+  renderDoctorsAndStaff();
+</script>
 </body>
 </html>
