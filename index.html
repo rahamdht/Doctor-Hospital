@@ -4077,5 +4077,395 @@
 
   renderLabTable();
 </script>
+<!-- ====== COMPLETE HOSPITAL LAB INVESTIGATIONS & MALE/FEMALE REFERENCE RANGES (PART 1) ====== -->
+<script>
+  const completeHospitalLabCatalog = [
+    // 1. HEMATOLOGY
+    "CBC (Complete Blood Count)",
+    "Hemoglobin (Hb%)",
+    "ESR (Erythrocyte Sedimentation Rate)",
+    "Platelet Count",
+    "Reticulocyte Count",
+    "Peripheral Blood Film (PBF)",
+    "Blood Group & Rh Factor",
+    "Cross Match (Blood Compatibility)",
+    "Malaria Parasite (MP / ICT)",
+    "G6PD Screening",
+
+    // 2. COAGULATION PROFILE
+    "PT / INR (Prothrombin Time)",
+    "APTT (Activated Partial Thromboplastin Time)",
+    "Bleeding Time (BT) & Clotting Time (CT)",
+    "D-Dimer",
+    "Fibrinogen Level",
+
+    // 3. DIABETES & GLUCOSE
+    "Blood Sugar Random (RBS)",
+    "Blood Sugar Fasting (FBS)",
+    "Blood Sugar 2-Hrs Post Prandial (BS-PP)",
+    "HbA1c (Glycosylated Hemoglobin)",
+    "OGTT (Oral Glucose Tolerance Test)",
+
+    // 4. RENAL FUNCTION TESTS (RFTs) & ELECTROLYTES
+    "RFTs (Urea, Creatinine, Uric Acid)",
+    "Blood Urea",
+    "Serum Creatinine",
+    "Serum Uric Acid",
+    "Serum Electrolytes (Na, K, Cl, HCO3)",
+    "Serum Calcium (Total & Ionized)",
+    "Serum Phosphorus / Phosphate",
+    "Serum Magnesium",
+    "24-Hour Urinary Protein & Creatinine Clearance",
+
+    // 5. LIVER FUNCTION TESTS (LFTs)
+    "LFTs (Bilirubin, ALT, AST, ALP, Albumin)",
+    "Serum Bilirubin (Total, Direct, Indirect)",
+    "ALT (SGPT)",
+    "AST (SGOT)",
+    "Alkaline Phosphatase (ALP)",
+    "Gamma GT (GGT)",
+    "Serum Total Protein & Albumin / Globulin Ratio",
+    "Serum Ammonia",
+
+    // 6. LIPID PROFILE & CARDIAC MARKERS
+    "Lipid Profile (Cholesterol, TG, HDL, LDL, VLDL)",
+    "Troponin-I (Quantitative / Qualitative)",
+    "Troponin-T",
+    "CK-MB & Total CPK",
+    "LDH (Lactate Dehydrogenase)",
+    "BNP / NT-proBNP",
+
+    // 7. PANCREATIC & INFLAMMATORY MARKERS
+    "Serum Amylase",
+    "Serum Lipase",
+    "CRP (C-Reactive Protein)",
+    "Procalcitonin (PCT)",
+    "RA Factor (Rheumatoid Factor)",
+    "ASO Titer",
+    "ANA (Antinuclear Antibody)",
+    "Anti-CCP",
+    "Serum Ferritin",
+    "Serum Iron & TIBC",
+
+    // 8. SEROLOGY & INFECTIOUS DISEASES
+    "HBsAg (Hepatitis B Surface Antigen)",
+    "Anti-HCV (Hepatitis C Antibody)",
+    "HIV 1 & 2 Screening",
+    "HCV RNA PCR (Quantitative)",
+    "HBV DNA PCR (Quantitative)",
+    "Dengue Profile (NS1, IgG, IgM)",
+    "Typhoid (Typhidot IgM/IgG & Widal)",
+    "Brucella Antibodies (Abortus / Melitensis)",
+    "H. Pylori (Stool Antigen / Blood Antibody)",
+    "VDRL / TPHA (Syphilis)",
+    "Toxoplasma / TORCH Profile",
+
+    // 9. THYROID & HORMONES
+    "Thyroid Profile (Free T3, Free T4, TSH)",
+    "TSH (Thyroid Stimulating Hormone)",
+    "Beta-hCG (Serum Pregnancy Quantitative)",
+    "Urine Pregnancy Test (UPT)",
+    "Prolactin",
+    "FSH & LH",
+    "Testosterone (Total)",
+    "Estradiol (E2) & Progesterone",
+    "Serum Cortisol (Morning / Evening)",
+    "Vitamin D3 (25-OH)",
+    "Vitamin B12",
+
+    // 10. URINE, STOOL & BODY FLUIDS
+    "Urine R/E (Routine Examination)",
+    "Urine Culture & Sensitivity (C/S)",
+    "Stool R/E (Routine Examination)",
+    "Stool Occult Blood",
+    "Stool Culture & Sensitivity (C/S)",
+    "Blood Culture & Sensitivity (C/S)",
+    "Pus / Wound Swab Culture & Sensitivity",
+    "Sputum AFB (3 Samples) & GeneXpert",
+    "CSF Analysis (Routine & Biochemistry)",
+    "Pleural / Ascitic Fluid Analysis",
+    "Semen Analysis",
+    "ABGs (Arterial Blood Gases)"
+  ];
+
+  // Refresh checkboxes inside Add Patient Admission Form with all 80+ Hospital Tests
+  (function() {
+    const grid = document.querySelector('#labTestsBox .lab-grid');
+    if (grid) {
+      grid.style.maxHeight = '280px';
+      grid.innerHTML = completeHospitalLabCatalog.map(t => `
+        <label class="lab-chk-item">
+          <input type="checkbox" class="adm-lab-chk" value="${t}" onchange="updateSelectedLabCount()">
+          <span>${t}</span>
+        </label>
+      `).join('');
+    }
+  })();
+</script>
+<!-- ====== COMPLETE HOSPITAL LAB INVESTIGATIONS & MALE/FEMALE REFERENCE RANGES (PART 2) ====== -->
+<script>
+  const fullLabReferenceDatabase = {
+    // 1. HEMATOLOGY
+    "CBC (Complete Blood Count)": [
+      { test: "Hemoglobin (Hb)", range: "Male: 13.0–17.0 | Female: 12.0–15.5 g/dL" },
+      { test: "Total Leukocyte Count (TLC / WBC)", range: "4,000 – 11,000 /µL" },
+      { test: "RBC Count", range: "Male: 4.5–5.9 | Female: 4.1–5.1 million/µL" },
+      { test: "Hematocrit (HCT / PCV)", range: "Male: 40–52% | Female: 36–48%" },
+      { test: "MCV", range: "80 – 100 fL" },
+      { test: "MCH", range: "27 – 32 pg" },
+      { test: "MCHC", range: "32 – 36 g/dL" },
+      { test: "Platelet Count", range: "150,000 – 450,000 /µL" },
+      { test: "Neutrophils", range: "40 – 75 %" },
+      { test: "Lymphocytes", range: "20 – 45 %" },
+      { test: "Monocytes", range: "2 – 10 %" },
+      { test: "Eosinophils", range: "1 – 6 %" }
+    ],
+    "Hemoglobin (Hb%)": [{ test: "Hemoglobin (Hb%)", range: "Male: 13.0–17.0 | Female: 12.0–15.5 g/dL" }],
+    "ESR (Erythrocyte Sedimentation Rate)": [{ test: "ESR (1st Hour)", range: "Male: 0–15 mm/hr | Female: 0–20 mm/hr" }],
+    "Platelet Count": [{ test: "Platelet Count", range: "150,000 – 450,000 /µL" }],
+    "Reticulocyte Count": [{ test: "Reticulocyte Count", range: "0.5 – 2.5 %" }],
+    "Peripheral Blood Film (PBF)": [{ test: "RBC / WBC / Platelet Morphology", range: "Normocytic Normochromic" }],
+    "Blood Group & Rh Factor": [
+      { test: "ABO Blood Group", range: "A / B / AB / O" },
+      { test: "Rh (D) Factor", range: "Positive (+) / Negative (-)" }
+    ],
+    "Cross Match (Blood Compatibility)": [{ test: "Major & Minor Cross Match", range: "Compatible" }],
+    "Malaria Parasite (MP / ICT)": [{ test: "Malaria Parasite (MP / ICT)", range: "Not Seen / Negative" }],
+    "G6PD Screening": [{ test: "G6PD Enzyme Activity", range: "Normal (Present)" }],
+
+    // 2. COAGULATION
+    "PT / INR (Prothrombin Time)": [
+      { test: "Patient PT", range: "11.0 – 13.5 sec" },
+      { test: "Control PT", range: "12.0 sec" },
+      { test: "INR", range: "0.8 – 1.2" }
+    ],
+    "APTT (Activated Partial Thromboplastin Time)": [
+      { test: "Patient APTT", range: "25 – 35 sec" },
+      { test: "Control APTT", range: "28 sec" }
+    ],
+    "Bleeding Time (BT) & Clotting Time (CT)": [
+      { test: "Bleeding Time (BT)", range: "2 – 7 minutes" },
+      { test: "Clotting Time (CT)", range: "4 – 10 minutes" }
+    ],
+    "D-Dimer": [{ test: "D-Dimer (Quantitative)", range: "< 500 ng/mL (< 0.50 µg/mL)" }],
+    "Fibrinogen Level": [{ test: "Serum Fibrinogen", range: "200 – 400 mg/dL" }],
+
+    // 3. DIABETES
+    "Blood Sugar Random (RBS)": [{ test: "Blood Glucose Random (RBS)", range: "70 – 140 mg/dL" }],
+    "Blood Sugar Fasting (FBS)": [{ test: "Blood Glucose Fasting (FBS)", range: "70 – 100 mg/dL" }],
+    "Blood Sugar 2-Hrs Post Prandial (BS-PP)": [{ test: "Blood Glucose 2-Hrs PP", range: "< 140 mg/dL" }],
+    "HbA1c (Glycosylated Hemoglobin)": [{ test: "HbA1c", range: "Non-Diabetic: 4.0–5.6% | Controlled: < 7.0%" }],
+    "OGTT (Oral Glucose Tolerance Test)": [
+      { test: "Fasting Glucose", range: "< 95 mg/dL" },
+      { test: "1-Hour Glucose", range: "< 180 mg/dL" },
+      { test: "2-Hour Glucose", range: "< 155 mg/dL" }
+    ],
+
+    // 4. RFTs & ELECTROLYTES
+    "RFTs (Urea, Creatinine, Uric Acid)": [
+      { test: "Blood Urea", range: "15 – 45 mg/dL" },
+      { test: "Serum Creatinine", range: "Male: 0.7–1.3 | Female: 0.6–1.1 mg/dL" },
+      { test: "Serum Uric Acid", range: "Male: 3.5–7.2 | Female: 2.6–6.0 mg/dL" }
+    ],
+    "Blood Urea": [{ test: "Blood Urea", range: "15 – 45 mg/dL" }],
+    "Serum Creatinine": [{ test: "Serum Creatinine", range: "Male: 0.7–1.3 | Female: 0.6–1.1 mg/dL" }],
+    "Serum Uric Acid": [{ test: "Serum Uric Acid", range: "Male: 3.5–7.2 | Female: 2.6–6.0 mg/dL" }],
+    "Serum Electrolytes (Na, K, Cl, HCO3)": [
+      { test: "Serum Sodium (Na+)", range: "135 – 145 mmol/L" },
+      { test: "Serum Potassium (K+)", range: "3.5 – 5.1 mmol/L" },
+      { test: "Serum Chloride (Cl-)", range: "98 – 107 mmol/L" },
+      { test: "Bicarbonate (HCO3-)", range: "22 – 29 mmol/L" }
+    ],
+    "Serum Calcium (Total & Ionized)": [
+      { test: "Total Calcium", range: "8.5 – 10.5 mg/dL" },
+      { test: "Ionized Calcium", range: "4.5 – 5.3 mg/dL" }
+    ],
+    "Serum Phosphorus / Phosphate": [{ test: "Serum Phosphorus", range: "2.5 – 4.5 mg/dL" }],
+    "Serum Magnesium": [{ test: "Serum Magnesium", range: "1.7 – 2.4 mg/dL" }],
+    "24-Hour Urinary Protein & Creatinine Clearance": [
+      { test: "24-Hr Urinary Protein", range: "< 150 mg / 24 hrs" },
+      { test: "Creatinine Clearance", range: "Male: 97–137 | Female: 88–128 mL/min" }
+    ],
+
+    // 5. LFTs
+    "LFTs (Bilirubin, ALT, AST, ALP, Albumin)": [
+      { test: "Total Bilirubin", range: "0.2 – 1.2 mg/dL" },
+      { test: "Direct Bilirubin", range: "0.0 – 0.3 mg/dL" },
+      { test: "ALT (SGPT)", range: "Male: Up to 41 | Female: Up to 33 U/L" },
+      { test: "AST (SGOT)", range: "Male: Up to 40 | Female: Up to 32 U/L" },
+      { test: "Alkaline Phosphatase (ALP)", range: "40 – 130 U/L" },
+      { test: "Serum Albumin", range: "3.5 – 5.2 g/dL" }
+    ],
+    "Serum Bilirubin (Total, Direct, Indirect)": [
+      { test: "Total Bilirubin", range: "0.2 – 1.2 mg/dL" },
+      { test: "Direct Bilirubin", range: "0.0 – 0.3 mg/dL" },
+      { test: "Indirect Bilirubin", range: "0.2 – 0.9 mg/dL" }
+    ],
+    "ALT (SGPT)": [{ test: "ALT (SGPT)", range: "Male: Up to 41 | Female: Up to 33 U/L" }],
+    "AST (SGOT)": [{ test: "AST (SGOT)", range: "Male: Up to 40 | Female: Up to 32 U/L" }],
+    "Alkaline Phosphatase (ALP)": [{ test: "Alkaline Phosphatase (ALP)", range: "40 – 130 U/L" }],
+    "Gamma GT (GGT)": [{ test: "Gamma GT (GGT)", range: "Male: 10–71 | Female: 6–42 U/L" }],
+    "Serum Total Protein & Albumin / Globulin Ratio": [
+      { test: "Total Protein", range: "6.0 – 8.3 g/dL" },
+      { test: "Serum Albumin", range: "3.5 – 5.2 g/dL" },
+      { test: "Serum Globulin", range: "2.0 – 3.5 g/dL" },
+      { test: "A/G Ratio", range: "1.1 – 2.2" }
+    ],
+    "Serum Ammonia": [{ test: "Plasma Ammonia", range: "15 – 45 µmol/L" }],
+
+    // 6. LIPID & CARDIAC
+    "Lipid Profile (Cholesterol, TG, HDL, LDL, VLDL)": [
+      { test: "Total Cholesterol", range: "Desirable: < 200 mg/dL" },
+      { test: "Triglycerides (TG)", range: "Normal: < 150 mg/dL" },
+      { test: "HDL Cholesterol", range: "Male: > 40 | Female: > 50 mg/dL" },
+      { test: "LDL Cholesterol", range: "Optimal: < 100 mg/dL" },
+      { test: "VLDL Cholesterol", range: "5 – 30 mg/dL" }
+    ],
+    "Troponin-I (Quantitative / Qualitative)": [{ test: "Troponin-I", range: "< 0.04 ng/mL (Negative)" }],
+    "Troponin-T": [{ test: "Troponin-T (hs-cTnT)", range: "< 14 ng/L" }],
+    "CK-MB & Total CPK": [
+      { test: "Total CPK", range: "Male: 39–308 | Female: 26–192 U/L" },
+      { test: "CK-MB", range: "< 25 U/L" }
+    ],
+    "LDH (Lactate Dehydrogenase)": [{ test: "Serum LDH", range: "140 – 280 U/L" }],
+    "BNP / NT-proBNP": [{ test: "NT-proBNP", range: "< 125 pg/mL" }],
+
+    // 7. PANCREATIC & INFLAMMATORY
+    "Serum Amylase": [{ test: "Serum Amylase", range: "28 – 100 U/L" }],
+    "Serum Lipase": [{ test: "Serum Lipase", range: "13 – 60 U/L" }],
+    "CRP (C-Reactive Protein)": [{ test: "CRP (Quantitative)", range: "< 6.0 mg/L" }],
+    "Procalcitonin (PCT)": [{ test: "Procalcitonin (PCT)", range: "< 0.05 ng/mL (Low Sepsis Risk)" }],
+    "RA Factor (Rheumatoid Factor)": [{ test: "RA Factor", range: "< 14 IU/mL (Negative)" }],
+    "ASO Titer": [{ test: "ASO Titer", range: "< 200 IU/mL" }],
+    "ANA (Antinuclear Antibody)": [{ test: "ANA Screening", range: "Negative (< 1:40)" }],
+    "Anti-CCP": [{ test: "Anti-CCP Antibody", range: "< 20 U/mL (Negative)" }],
+    "Serum Ferritin": [{ test: "Serum Ferritin", range: "Male: 30–400 | Female: 15–150 ng/mL" }],
+    "Serum Iron & TIBC": [
+      { test: "Serum Iron", range: "Male: 65–175 | Female: 50–170 µg/dL" },
+      { test: "TIBC", range: "250 – 450 µg/dL" }
+    ],
+
+    // 8. SEROLOGY
+    "HBsAg (Hepatitis B Surface Antigen)": [{ test: "HBsAg (ELISA / ICT)", range: "Non-Reactive" }],
+    "Anti-HCV (Hepatitis C Antibody)": [{ test: "Anti-HCV (ELISA / ICT)", range: "Non-Reactive" }],
+    "HIV 1 & 2 Screening": [{ test: "HIV 1 & 2 Antibodies", range: "Non-Reactive" }],
+    "HCV RNA PCR (Quantitative)": [{ test: "HCV RNA Viral Load", range: "Not Detected (< 15 IU/mL)" }],
+    "HBV DNA PCR (Quantitative)": [{ test: "HBV DNA Viral Load", range: "Not Detected (< 20 IU/mL)" }],
+    "Dengue Profile (NS1, IgG, IgM)": [
+      { test: "Dengue NS1 Antigen", range: "Negative" },
+      { test: "Dengue IgM Antibody", range: "Negative" },
+      { test: "Dengue IgG Antibody", range: "Negative" }
+    ],
+    "Typhoid (Typhidot IgM/IgG & Widal)": [
+      { test: "Typhidot IgM", range: "Negative" },
+      { test: "Typhidot IgG", range: "Negative" }
+    ],
+    "Brucella Antibodies (Abortus / Melitensis)": [
+      { test: "Brucella Abortus", range: "< 1:80 (Negative)" },
+      { test: "Brucella Melitensis", range: "< 1:80 (Negative)" }
+    ],
+    "H. Pylori (Stool Antigen / Blood Antibody)": [{ test: "H. Pylori Antigen", range: "Negative" }],
+    "VDRL / TPHA (Syphilis)": [{ test: "VDRL / TPHA", range: "Non-Reactive" }],
+    "Toxoplasma / TORCH Profile": [
+      { test: "Toxoplasma IgM / IgG", range: "Negative" },
+      { test: "Rubella / CMV / HSV IgM", range: "Negative" }
+    ],
+
+    // 9. THYROID & HORMONES
+    "Thyroid Profile (Free T3, Free T4, TSH)": [
+      { test: "Free T3 (FT3)", range: "2.0 – 4.4 pg/mL" },
+      { test: "Free T4 (FT4)", range: "0.93 – 1.70 ng/dL" },
+      { test: "TSH", range: "0.27 – 4.20 µIU/mL" }
+    ],
+    "TSH (Thyroid Stimulating Hormone)": [{ test: "Serum TSH", range: "0.27 – 4.20 µIU/mL" }],
+    "Beta-hCG (Serum Pregnancy Quantitative)": [{ test: "Serum Beta-hCG", range: "Non-Pregnant Female: < 5.0 mIU/mL" }],
+    "Urine Pregnancy Test (UPT)": [{ test: "Urine Pregnancy Test", range: "Negative / Positive" }],
+    "Prolactin": [{ test: "Serum Prolactin", range: "Male: 4.0–15.2 | Female: 4.8–23.3 ng/mL" }],
+    "FSH & LH": [
+      { test: "Serum FSH", range: "Male: 1.5–12.4 | Female (Follicular): 3.5–12.5 mIU/mL" },
+      { test: "Serum LH", range: "Male: 1.7–8.6 | Female (Follicular): 2.4–12.6 mIU/mL" }
+    ],
+    "Testosterone (Total)": [{ test: "Total Testosterone", range: "Male: 280–800 | Female: 15–70 ng/dL" }],
+    "Estradiol (E2) & Progesterone": [
+      { test: "Estradiol (E2)", range: "Male: 10–40 | Female (Follicular): 12–166 pg/mL" },
+      { test: "Progesterone", range: "Male: < 0.2 | Female (Luteal): 1.7–27 ng/mL" }
+    ],
+    "Serum Cortisol (Morning / Evening)": [{ test: "Serum Cortisol (8 AM)", range: "6.2 – 19.4 µg/dL" }],
+    "Vitamin D3 (25-OH)": [{ test: "25-OH Vitamin D3", range: "Sufficient: 30 – 100 ng/mL" }],
+    "Vitamin B12": [{ test: "Serum Vitamin B12", range: "200 – 900 pg/mL" }],
+
+    // 10. URINE, STOOL & FLUIDS
+    "Urine R/E (Routine Examination)": [
+      { test: "Color & Appearance", range: "Pale Yellow / Clear" },
+      { test: "pH & Specific Gravity", range: "pH: 4.5–8.0 | SG: 1.005–1.030" },
+      { test: "Albumin / Glucose / Ketones", range: "Nil / Negative" },
+      { test: "Pus Cells (WBCs)", range: "Male: 0–2 | Female: 0–5 /HPF" },
+      { test: "RBCs", range: "0 – 2 /HPF" },
+      { test: "Epithelial Cells & Casts", range: "Few / Nil" }
+    ],
+    "Urine Culture & Sensitivity (C/S)": [{ test: "Organism Isolated & Sensitivity", range: "No Bacterial Growth after 48 hrs" }],
+    "Stool R/E (Routine Examination)": [
+      { test: "Consistency & Mucus/Blood", range: "Formed / Nil" },
+      { test: "Pus Cells & RBCs", range: "Nil / Occasional" },
+      { test: "Ova / Cysts / Parasites", range: "Not Seen" }
+    ],
+    "Stool Occult Blood": [{ test: "Fecal Occult Blood", range: "Negative" }],
+    "Stool Culture & Sensitivity (C/S)": [{ test: "Enteric Pathogen Culture", range: "No Salmonella / Shigella Isolated" }],
+    "Blood Culture & Sensitivity (C/S)": [{ test: "Blood Culture (Aerobic/Anaerobic)", range: "Sterile / No Growth after 5 Days" }],
+    "Pus / Wound Swab Culture & Sensitivity": [{ test: "Swab Culture & Antibiotic Sensitivity", range: "Specify Organism & Sensitive Drugs" }],
+    "Sputum AFB (3 Samples) & GeneXpert": [
+      { test: "Sputum AFB Smear", range: "No Acid Fast Bacilli Seen" },
+      { test: "MTB / RIF GeneXpert", range: "MTB Not Detected" }
+    ],
+    "CSF Analysis (Routine & Biochemistry)": [
+      { test: "CSF Appearance & Cell Count", range: "Clear | WBC: 0–5 cells/µL" },
+      { test: "CSF Protein", range: "15 – 45 mg/dL" },
+      { test: "CSF Glucose", range: "40 – 70 mg/dL" }
+    ],
+    "Pleural / Ascitic Fluid Analysis": [
+      { test: "Fluid Protein & LDH", range: "Transudate vs Exudate" },
+      { test: "Fluid Cell Count (TLC / DLC)", range: "Specify Cells /µL" }
+    ],
+    "Semen Analysis": [
+      { test: "Volume & Liquefaction", range: "1.5 – 5.0 mL (< 30 mins)" },
+      { test: "Sperm Concentration", range: ">= 15 million/mL" },
+      { test: "Total Motility", range: ">= 40 %" },
+      { test: "Normal Morphology", range: ">= 4 %" }
+    ],
+    "ABGs (Arterial Blood Gases)": [
+      { test: "Blood pH", range: "7.35 – 7.45" },
+      { test: "pCO2", range: "35 – 45 mmHg" },
+      { test: "pO2", range: "80 – 100 mmHg" },
+      { test: "HCO3-", range: "22 – 26 mmol/L" },
+      { test: "Lactate", range: "0.5 – 2.2 mmol/L" }
+    ]
+  };
+
+  Object.assign(defaultLabRanges, fullLabReferenceDatabase);
+
+  (function() {
+    const modalCard = document.querySelector('#labEntryModal .lab-modal-card');
+    const tableWrap = modalCard?.querySelector('div[style*="overflow-x:auto"]');
+    if (modalCard && tableWrap && !document.getElementById('quickAddLabCatalogSelect')) {
+      const quickBar = document.createElement('div');
+      quickBar.style.cssText = 'display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;';
+      const opts = completeHospitalLabCatalog.map(t => `<option value="${t}">${t}</option>`).join('');
+      quickBar.innerHTML = `<select id="quickAddLabCatalogSelect" style="flex:1; min-width:200px; padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px;">${opts}</select><button type="button" onclick="appendCatalogTestToModal()" style="background:#0284c7; color:white; border:none; padding:8px 14px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">➕ Load Test & Ranges</button>`;
+      tableWrap.insertAdjacentElement('beforebegin', quickBar);
+    }
+  })();
+
+  function appendCatalogTestToModal() {
+    const sel = document.getElementById('quickAddLabCatalogSelect');
+    if (!sel) return;
+    const testName = sel.value;
+    const items = fullLabReferenceDatabase[testName];
+    if (items) {
+      items.forEach(sub => addLabModalRow(sub.test, '', sub.range));
+    } else {
+      addLabModalRow(testName, '', '');
+    }
+  }
+</script>
 </body>
 </html>
