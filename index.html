@@ -160,8 +160,212 @@
     <button class="btn-grad" onclick="unlockApp()">Unlock System</button>
   </div>
 </div>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon">DH</div>
+      <div class="brand-text">
+        <h3>Doctor Hospital</h3>
+        <span>Timergara</span>
+      </div>
+    </div>
+    <div class="nav-item active" onclick="switchTab('dashboard', this)">📊 Dashboard</div>
+    <div class="nav-item" onclick="switchTab('addPatient', this)">➕ Add Patient & Consent</div>
+    <div class="nav-item" onclick="switchTab('patientsList', this)">👥 Patients Record</div>
+    <div class="nav-item" onclick="switchTab('departments', this)">🏥 Departments (13)</div>
+    <div class="nav-item" onclick="switchTab('wards', this)">🛏️ Wards & Beds</div>
+    <div class="nav-item" onclick="switchTab('billing', this)">💳 Billing & Export</div>
+  </aside>
 
-</div>
+  <div class="main-area">
+    <header class="topbar">
+      <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="text" id="globalSearch" placeholder="Search patient, dept or mobile..." onkeyup="filterPatients()">
+      </div>
+      <button class="lock-btn" onclick="lockApp()">🔒 Lock</button>
+    </header>
+
+    <div class="content">
+      <div id="dashboard" class="section active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:var(--pink);">👥</div>
+            <div class="kpi-info"><span>Total Patients</span><h3 id="dashTotalPatients">0</h3></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:var(--blue);">💰</div>
+            <div class="kpi-info"><span>Total Billing</span><h3 id="dashTotalBilling">Rs. 0</h3></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:var(--orange);">🛏️</div>
+            <div class="kpi-info"><span>Available Beds</span><h3 id="dashBeds">24 / 30</h3></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:var(--green);">✍️</div>
+            <div class="kpi-info"><span>Consents Signed</span><h3 id="dashConsents">0</h3></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Department-Wise Patient Load (13 Departments)</h4>
+            <div id="deptBarsContainer"></div>
+          </div>
+          <div class="card">
+            <h4>Ward Bed Occupancy</h4>
+            <div class="donut-wrap">
+              <div class="donut" id="bedDonut">
+                <div class="donut-text"><b id="bedPercent">20%</b><span>Occupied</span></div>
+              </div>
+              <p style="font-size:12px; color:var(--text-muted); margin-top:14px;">
+                <b style="color:#635bff;">● Occupied:</b> <span id="occBeds">6</span> &nbsp;|&nbsp;
+                <b style="color:#38bdf8;">● Available:</b> <span id="availBeds">24</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Recent Admissions & Procedures</h4>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Patient</th><th>Department</th><th>Fee</th><th>Consent</th></tr>
+              </thead>
+              <tbody id="recentTableBody">
+                <tr><td colspan="4" style="text-align:center; color:#94a3b8;">No patient records yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="addPatient" class="section">
+        <div class="card" style="max-width:650px; margin:auto;">
+          <h4>New Patient, Procedure & Surgery Consent</h4>
+          
+          <div class="form-group">
+            <label>1. Select Department *</label>
+            <select id="deptSelect" onchange="updateProcedures()">
+              <option value="DENTAL">1. DENTAL</option>
+              <option value="ENT">2. ENT (Ear, Nose & Throat)</option>
+              <option value="GENERAL SURGERY">3. GENERAL SURGERY</option>
+              <option value="GYNAECOLOGY">4. GYNAECOLOGY</option>
+              <option value="ENDOSCOPIC PROCEDURE">5. ENDOSCOPIC PROCEDURE</option>
+              <option value="NEUROSURGERY">6. NEUROSURGERY</option>
+              <option value="OPHTHALMOLOGY">7. OPHTHALMOLOGY</option>
+              <option value="ORTHOPEDIC">8. ORTHOPEDIC</option>
+              <option value="PAEDIATRIC">9. PAEDIATRIC</option>
+              <option value="UROLOGY">10. UROLOGY</option>
+              <option value="MEDICAL">11. MEDICAL</option>
+              <option value="NEPHROLOGY">12. NEPHROLOGY</option>
+              <option value="THORACIC SURGERY">13. THORACIC SURGERY</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>2. Select Operation / Procedure *</label>
+            <select id="procSelect" onchange="setOfficialRate()"></select>
+          </div>
+
+          <div style="background:#eef2ff; color:#4f46e5; padding:12px; border-radius:10px; font-weight:700; text-align:center; margin-bottom:15px;" id="officialRateBanner">
+            Official Rate: Rs. 0
+          </div>
+
+          <div class="form-group">
+            <label>Final Fee / Charges (Rs.) *</label>
+            <input type="number" id="finalFee" value="0">
+          </div>
+
+          <div class="form-group">
+            <label>Patient Name *</label>
+            <input type="text" id="pName" placeholder="Full Name">
+          </div>
+
+          <div class="form-group">
+            <label>S/O or W/O *</label>
+            <input type="text" id="pFather" placeholder="Father / Husband Name">
+          </div>
+
+          <div class="form-group">
+            <label>Age (Years) *</label>
+            <input type="number" id="pAge" placeholder="Age">
+          </div>
+
+          <div class="form-group">
+            <label>Patient Mobile *</label>
+            <input type="tel" id="pMobile" placeholder="03XX-XXXXXXX">
+          </div>
+
+          <div style="background:#f8fafc; padding:15px; border-radius:12px; border:1px solid #e2e8f0; margin-bottom:15px;">
+            <label style="display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:12px;">
+              <input type="checkbox" id="consentCheck" style="width:18px; height:18px;"> Surgery Consent Approved
+            </label>
+            <div class="form-group">
+              <label>Attendant CNIC</label>
+              <input type="text" id="attCnic" placeholder="XXXXX-XXXXXXX-X">
+            </div>
+            <div class="form-group">
+              <label>Attendant Mobile</label>
+              <input type="tel" id="attMobile" placeholder="03XX-XXXXXXX">
+            </div>
+            <label style="font-size:13px; font-weight:600; display:block; margin-bottom:6px;">Thumb / Signature (Use Finger)</label>
+            <canvas id="sigPad"></canvas>
+            <button type="button" onclick="clearSig()" style="margin-top:6px; padding:6px 12px; border:none; background:#64748b; color:white; border-radius:6px; font-size:12px;">Clear Sign</button>
+          </div>
+
+          <button class="btn-grad" onclick="savePatient()">💾 Save Permanently</button>
+        </div>
+      </div>
+
+      <div id="patientsList" class="section">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h4 style="margin:0;">Saved Patients Record</h4>
+            <button onclick="exportCSV()" style="background:#10b981; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:600; cursor:pointer;">📥 Download Excel/CSV</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Name</th><th>S/O or W/O</th><th>Dept</th><th>Procedure</th><th>Fee</th><th>Consent</th><th>Action</th></tr>
+              </thead>
+              <tbody id="fullTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="departments" class="section">
+        <div class="card">
+          <h4>Hospital Departments (13 Active Departments)</h4>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:15px;">Configured departments for Doctor Hospital Timergara:</p>
+          <div id="deptRatesList" style="line-height:1.8; font-size:14px;"></div>
+        </div>
+      </div>
+
+      <div id="wards" class="section">
+        <div class="card" style="max-width:450px;">
+          <h4>Ward & Bed Management</h4>
+          <p style="font-size:13px; color:var(--text-muted); margin-bottom:15px;">Total Hospital Beds: <b>30</b></p>
+          <div class="form-group">
+            <label>Currently Occupied Beds:</label>
+            <input type="number" id="occupiedInput" value="6" min="0" max="30" onchange="updateBeds()">
+          </div>
+          <button class="btn-grad" onclick="updateBeds()">Update Bed Status</button>
+        </div>
+      </div>
+
+      <div id="billing" class="section">
+        <div class="card">
+          <h4>Billing Summary & Data Backup</h4>
+          <p style="margin:10px 0;">Total Revenue Collected: <b id="billTabTotal" style="color:var(--green); font-size:18px;">Rs. 0</b></p>
+          <button onclick="exportCSV()" style="background:#10b981; color:white; border:none; padding:12px 20px; border-radius:8px; font-weight:600; cursor:pointer;">📥 Export All Records to Excel (CSV)</button>
+        </div>
+      </div>
+
+    </div>
   </div>
 </div>
 <script>
@@ -330,7 +534,6 @@
       { name: "Pyloromyotomy", rate: 0 },
       { name: "Tongue Tie Release", rate: 0 }
     ],
-
     "UROLOGY": [
       { name: "Cystolitholapaxy / Cystolithotomy", rate: 0 },
       { name: "Cystoscopy (Diagnostic / DJ Stent Insertion & Removal)", rate: 0 },
@@ -436,6 +639,7 @@
   canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
   canvas.addEventListener('touchend', () => drawing = false);
   function clearSig() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
   let patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
 
   function savePatient() {
