@@ -3124,5 +3124,192 @@
     window.refreshDashboard();
   })();
 </script>
+<!-- ====== 8-PAGE PRINT FIX (ALL PAGES PRINT + WORKING CLOSE + PAGE 8 DISCHARGE SUMMARY) ====== -->
+<style>
+  @media print {
+    html, body {
+      height: auto !important;
+      overflow: visible !important;
+      background: white !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+    .app-shell, #lockScreen {
+      display: none !important;
+    }
+    #a4PrintContainer {
+      position: static !important;
+      display: block !important;
+      width: 100% !important;
+      height: auto !important;
+      overflow: visible !important;
+      background: white !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .no-print-bar {
+      display: none !important;
+    }
+    .a4-page {
+      page-break-after: always !important;
+      break-after: page !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+      width: 100% !important;
+      min-height: 275mm !important;
+      padding: 10mm 12mm !important;
+    }
+    .a4-page:last-child {
+      page-break-after: auto !important;
+      break-after: auto !important;
+    }
+  }
+</style>
+
+<script>
+  window.closeA4Print = function() {
+    const c = document.getElementById('a4PrintContainer');
+    if (c) c.style.display = 'none';
+  };
+
+  function generatePage8Discharge(p) {
+    return `
+      <div class="a4-page">
+        <div class="hosp-header">
+          <div>${hospitalLogoSVG}</div>
+          <div class="hosp-header-center">
+            <div class="hosp-arabic">وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ</div>
+            <div class="hosp-title">DOCTORS HOSPITAL TIMERGARA</div>
+            <div class="hosp-sub">Main Timergara, District Dir Lower • Patient Discharge Summary</div>
+          </div>
+          <div class="page-badge">PAGE 8 / 8<br><span style="font-weight:400; font-size:10px;">DISCHARGE SUMMARY</span></div>
+        </div>
+
+        <table class="a4-table" style="margin-bottom:8px;">
+          <tr>
+            <th style="width:22%;">Hospital MR No.</th>
+            <td style="width:28%; font-weight:800; color:#1d4ed8;">#${p.mrNo || '-'}</td>
+            <th style="width:22%;">Admission Type</th>
+            <td style="width:28%;"><b>${p.category || 'Private'}</b> ${p.category === 'Sehat Card' ? `(Visit ID: <b>${p.visitId}</b>)` : ''}</td>
+          </tr>
+          <tr>
+            <th>Patient Name</th>
+            <td><b>${p.name}</b> (${p.age} Yrs)</td>
+            <th>Father / Husband</th>
+            <td>${p.father}</td>
+          </tr>
+          <tr>
+            <th>Mobile & Address</th>
+            <td colspan="3">${p.mobile} ${p.address ? '— ' + p.address : ''}</td>
+          </tr>
+          <tr>
+            <th>Ward / Room / NICU</th>
+            <td>${p.location || '-'} (${p.bedNo || '-'})</td>
+            <th>Consultant / Surgeon</th>
+            <td><b>${p.doctor || 'On-Duty Doctor'}</b></td>
+          </tr>
+          <tr>
+            <th>Date of Admission</th>
+            <td>${p.date}</td>
+            <th>Date of Discharge</th>
+            <td>${p.dischargeDate || '____ / ____ / 2026'}</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">1. Final Diagnosis & Procedure / Operation Performed</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:26%;">Final Diagnosis</th>
+            <td style="height:36px;">${p.proc}</td>
+          </tr>
+          <tr>
+            <th>Operation / Procedure</th>
+            <td style="height:36px;"><b>${p.proc}</b> (${p.dept})</td>
+          </tr>
+          <tr>
+            <th>Brief Clinical Summary & Hospital Course</th>
+            <td style="height:85px; vertical-align:top;"><b>Presenting Complaints, Examination, Investigations & Treatment Given:</b></td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">2. Condition at Discharge</div>
+        <table class="a4-table">
+          <tr>
+            <td>
+              [ &nbsp; ] <b>Improved / Stable</b> &nbsp;&nbsp;&nbsp;&nbsp;
+              [ &nbsp; ] <b>Cured</b> &nbsp;&nbsp;&nbsp;&nbsp;
+              [ &nbsp; ] <b>Referred</b> &nbsp;&nbsp;&nbsp;&nbsp;
+              [ &nbsp; ] <b>LAMA (Left Against Medical Advice)</b>
+            </td>
+          </tr>
+          <tr>
+            <td><b>Discharge Vitals:</b> &nbsp; BP: _________ mmHg &nbsp;&nbsp;|&nbsp;&nbsp; Pulse: ______ /min &nbsp;&nbsp;|&nbsp;&nbsp; Temp: ______ °F &nbsp;&nbsp;|&nbsp;&nbsp; SpO2: ______ %</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">3. Discharge Medications & Follow-Up Advice (گھر کے لیے ادویات اور ہدایات)</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:6%;">S#</th>
+              <th style="width:42%;">Medicine Name (Tablet / Syrup / Capsule)</th>
+              <th style="width:18%;">Dose</th>
+              <th style="width:17%;">Timing</th>
+              <th style="width:17%;">Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td style="height:22px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>2</td><td style="height:22px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>3</td><td style="height:22px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>4</td><td style="height:22px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>5</td><td style="height:22px;"></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+
+        <table class="a4-table">
+          <tr>
+            <th style="width:26%;">Follow-Up Visit Date</th>
+            <td style="width:24%;">____ / ____ / 2026</td>
+            <th style="width:26%;">Emergency Contact</th>
+            <td style="width:24%;">Doctors Hospital Timergara</td>
+          </tr>
+          <tr>
+            <th>Diet & Home Instructions</th>
+            <td colspan="3" style="height:36px;"></td>
+          </tr>
+        </table>
+
+        <div class="sign-row" style="margin-top:24px;">
+          <div class="sign-box">Patient / Attendant Receiving Sign</div>
+          <div class="sign-box">Medical Officer (MO) Signature</div>
+          <div class="sign-box">Consultant Signature & Stamp</div>
+        </div>
+      </div>
+    `;
+  }
+
+  const prevPrint7 = window.printPatient7Pages;
+  window.printPatient7Pages = function(id) {
+    prevPrint7(id);
+    const p = (patients || []).find(x => x.id === id);
+    const mount = document.getElementById('a4PagesMount');
+    const bar = document.querySelector('#a4PrintContainer .no-print-bar');
+
+    if (bar) {
+      bar.innerHTML = `
+        <span><b>📄 8-Page A4 Hospital Indoor File (Complete)</b></span>
+        <div style="display:flex; gap:10px;">
+          <button type="button" onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print All 8 Pages</button>
+          <button type="button" onclick="closeA4Print()" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+        </div>
+      `;
+    }
+
+    if (mount && p) {
+      mount.innerHTML = mount.innerHTML.replace(/\/ 7/g, '/ 8') + generatePage8Discharge(p);
+    }
+  };
+</script>
 </body>
 </html>
