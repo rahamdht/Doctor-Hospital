@@ -132,6 +132,7 @@
     .pill { padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; }
     .pill-green { background: #dcfce7; color: #15803d; }
     .pill-blue { background: #e0f2fe; color: #0369a1; }
+    .pill-purple { background: #eef2ff; color: #4f46e5; }
 
     .form-group { margin-bottom: 14px; }
     .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
@@ -182,7 +183,7 @@
       <button class="menu-btn" onclick="toggleSidebar()">☰</button>
       <div class="search-box">
         <span>🔍</span>
-        <input type="text" id="globalSearch" placeholder="Search patient, dept or mobile..." onkeyup="filterPatients()">
+        <input type="text" id="globalSearch" placeholder="Search MR#, Visit ID, Name or Dept..." onkeyup="filterPatients()">
       </div>
       <button class="lock-btn" onclick="lockApp()">🔒 Lock</button>
     </header>
@@ -195,16 +196,16 @@
             <div class="kpi-info"><span>Total Patients</span><h3 id="dashTotalPatients">0</h3></div>
           </div>
           <div class="kpi-card">
+            <div class="kpi-icon" style="background:var(--green);">💳</div>
+            <div class="kpi-info"><span>Sehat Card / Private</span><h3 id="dashSplitCounts">0 / 0</h3></div>
+          </div>
+          <div class="kpi-card">
             <div class="kpi-icon" style="background:var(--blue);">💰</div>
             <div class="kpi-info"><span>Total Billing</span><h3 id="dashTotalBilling">Rs. 0</h3></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-icon" style="background:var(--orange);">🛏️</div>
             <div class="kpi-info"><span>Available Beds</span><h3 id="dashBeds">24 / 30</h3></div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-icon" style="background:var(--green);">✍️</div>
-            <div class="kpi-info"><span>Consents Signed</span><h3 id="dashConsents">0</h3></div>
           </div>
         </div>
 
@@ -232,10 +233,10 @@
           <div style="overflow-x:auto;">
             <table>
               <thead>
-                <tr><th>Patient</th><th>Department</th><th>Fee</th><th>Consent</th></tr>
+                <tr><th>MR #</th><th>Patient</th><th>Category / Visit ID</th><th>Department</th><th>Fee</th></tr>
               </thead>
               <tbody id="recentTableBody">
-                <tr><td colspan="4" style="text-align:center; color:#94a3b8;">No patient records yet</td></tr>
+                <tr><td colspan="5" style="text-align:center; color:#94a3b8;">No patient records yet</td></tr>
               </tbody>
             </table>
           </div>
@@ -244,7 +245,26 @@
 
       <div id="addPatient" class="section">
         <div class="card" style="max-width:650px; margin:auto;">
-          <h4>New Patient, Procedure & Surgery Consent</h4>
+          <h4>New Patient Admission, Procedure & Consent</h4>
+
+          <div class="form-group">
+            <label>Hospital MR No. (Auto Serial)</label>
+            <input type="text" id="mrNumber" readonly style="background:#eef2ff; font-weight:800; color:#4f46e5; font-size:16px;">
+          </div>
+
+          <div class="form-group">
+            <label>Patient Category (Admission Type) *</label>
+            <select id="patientCategory" onchange="toggleAdmissionType()">
+              <option value="Sehat Card">💳 Sehat Card Patient</option>
+              <option value="Private">🏥 Private Patient</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="sehatCardBox">
+            <label>Sehat Card Visit ID (8 Characters) *</label>
+            <input type="text" id="visitId" maxlength="8" placeholder="e.g. 38167326" style="text-transform:uppercase; font-weight:700; letter-spacing:1px;">
+            <small style="color:#64748b; font-size:11px;">Must be exact 8 characters (e.g. 38167326)</small>
+          </div>
           
           <div class="form-group">
             <label>1. Select Department *</label>
@@ -334,7 +354,7 @@
           <div style="overflow-x:auto;">
             <table>
               <thead>
-                <tr><th>Date</th><th>Name</th><th>S/O or W/O</th><th>Dept</th><th>Procedure</th><th>Fee</th><th>Consent</th><th>Action</th></tr>
+                <tr><th>MR #</th><th>Date</th><th>Category / Visit ID</th><th>Name</th><th>S/O or W/O</th><th>Dept</th><th>Procedure</th><th>Fee</th><th>Consent</th><th>Action</th></tr>
               </thead>
               <tbody id="fullTableBody"></tbody>
             </table>
@@ -399,6 +419,9 @@
     }
     if (window.innerWidth <= 768) {
       document.getElementById('sidebar').classList.remove('open');
+    }
+    if (tabId === 'addPatient') {
+      updateNextMrPreview();
     }
   }
 
@@ -1240,6 +1263,26 @@
       { name: "Thoracic Outlet Syndrome", rate: 0 }
     ]
   };
+  let patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+  let lastMrNo = parseInt(localStorage.getItem('dh_last_mr') || '0', 10);
+
+  function updateNextMrPreview() {
+    const nextMr = lastMrNo + 1;
+    const mrField = document.getElementById('mrNumber');
+    if (mrField) mrField.value = nextMr;
+  }
+
+  function toggleAdmissionType() {
+    const cat = document.getElementById('patientCategory').value;
+    const sehatBox = document.getElementById('sehatCardBox');
+    if (cat === 'Sehat Card') {
+      sehatBox.style.display = 'block';
+    } else {
+      sehatBox.style.display = 'none';
+      document.getElementById('visitId').value = '';
+    }
+  }
+
   function updateProcedures() {
     const dept = document.getElementById('deptSelect').value;
     const procSelect = document.getElementById('procSelect');
@@ -1306,9 +1349,9 @@
   canvas.addEventListener('touchend', () => drawing = false);
   function clearSig() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
 
-  let patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
-
   function savePatient() {
+    const category = document.getElementById('patientCategory').value;
+    const visitId = document.getElementById('visitId').value.trim().toUpperCase();
     const name = document.getElementById('pName').value.trim();
     const father = document.getElementById('pFather').value.trim();
     const age = document.getElementById('pAge').value.trim();
@@ -1320,14 +1363,25 @@
     const attCnic = document.getElementById('attCnic').value.trim();
     const attMobile = document.getElementById('attMobile').value.trim();
 
+    if (category === 'Sehat Card' && visitId.length !== 8) {
+      alert('Sehat Card Visit ID must be exactly 8 characters (e.g. 38167326).');
+      return;
+    }
+
     if (!name || !father || !age || !mobile) {
       alert('Please fill in all required (*) fields.');
       return;
     }
 
+    lastMrNo += 1;
+    localStorage.setItem('dh_last_mr', String(lastMrNo));
+
     const record = {
       id: Date.now(),
+      mrNo: lastMrNo,
       date: new Date().toLocaleDateString(),
+      category,
+      visitId: category === 'Sehat Card' ? visitId : 'N/A',
       name, father, age, mobile, dept, proc, fee,
       consent: consent ? 'Approved' : 'Pending',
       attCnic, attMobile
@@ -1336,14 +1390,16 @@
     patients.unshift(record);
     localStorage.setItem('dh_patients', JSON.stringify(patients));
     
+    document.getElementById('visitId').value = '';
     document.getElementById('pName').value = '';
     document.getElementById('pFather').value = '';
     document.getElementById('pAge').value = '';
     document.getElementById('pMobile').value = '';
     document.getElementById('consentCheck').checked = false;
     clearSig();
+    updateNextMrPreview();
 
-    alert('Patient record saved successfully!');
+    alert(`Patient Saved! Hospital MR No: ${lastMrNo}`);
     refreshDashboard();
     switchTab('dashboard');
   }
@@ -1358,13 +1414,14 @@
 
   function refreshDashboard(filterText = '') {
     const total = patients.length;
+    const sehatCount = patients.filter(p => p.category === 'Sehat Card').length;
+    const privateCount = patients.filter(p => p.category === 'Private').length;
     const billing = patients.reduce((sum, p) => sum + p.fee, 0);
-    const approvedCount = patients.filter(p => p.consent === 'Approved').length;
 
     document.getElementById('dashTotalPatients').textContent = total;
+    document.getElementById('dashSplitCounts').textContent = `${sehatCount} / ${privateCount}`;
     document.getElementById('dashTotalBilling').textContent = 'Rs. ' + billing.toLocaleString();
     document.getElementById('billTabTotal').textContent = 'Rs. ' + billing.toLocaleString();
-    document.getElementById('dashConsents').textContent = approvedCount;
 
     const colors = ['#635bff', '#ec4899', '#0ea5e9', '#f59e0b', '#10b981', '#8b5cf6'];
     const maxVal = Math.max(total, 1);
@@ -1383,6 +1440,8 @@
     document.getElementById('deptBarsContainer').innerHTML = barsHtml;
 
     const filtered = patients.filter(p =>
+      String(p.mrNo || '').includes(filterText) ||
+      (p.visitId || '').toLowerCase().includes(filterText) ||
       p.name.toLowerCase().includes(filterText) ||
       p.dept.toLowerCase().includes(filterText) ||
       p.mobile.includes(filterText)
@@ -1390,14 +1449,15 @@
 
     const recentBody = document.getElementById('recentTableBody');
     if (filtered.length === 0) {
-      recentBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#94a3b8;">No matching records</td></tr>';
+      recentBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No matching records</td></tr>';
     } else {
       recentBody.innerHTML = filtered.slice(0, 5).map(p => `
         <tr>
+          <td><b>#${p.mrNo || '-'}</b></td>
           <td><b>${p.name}</b></td>
+          <td><span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span> ${p.category === 'Sehat Card' ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}</td>
           <td>${p.dept}</td>
           <td>Rs. ${p.fee}</td>
-          <td><span class="pill ${p.consent === 'Approved' ? 'pill-green' : 'pill-blue'}">${p.consent}</span></td>
         </tr>
       `).join('');
     }
@@ -1405,7 +1465,9 @@
     const fullBody = document.getElementById('fullTableBody');
     fullBody.innerHTML = filtered.map(p => `
       <tr>
+        <td><b>#${p.mrNo || '-'}</b></td>
         <td>${p.date}</td>
+        <td><span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span> ${p.category === 'Sehat Card' ? `<br><small>Visit ID: <b>${p.visitId}</b></small>` : ''}</td>
         <td><b>${p.name}</b><br><small>${p.mobile}</small></td>
         <td>${p.father}</td>
         <td>${p.dept}</td>
@@ -1437,9 +1499,9 @@
 
   function exportCSV() {
     if (patients.length === 0) { alert('No records available to export.'); return; }
-    let csv = 'Date,Patient Name,Father/Husband,Age,Mobile,Department,Procedure,Fee,Consent,Attendant CNIC,Attendant Mobile\n';
+    let csv = 'MR No,Date,Category,Sehat Card Visit ID,Patient Name,Father/Husband,Age,Mobile,Department,Procedure,Fee,Consent,Attendant CNIC,Attendant Mobile\n';
     patients.forEach(p => {
-      csv += `"${p.date}","${p.name}","${p.father}","${p.age}","${p.mobile}","${p.dept}","${p.proc}","${p.fee}","${p.consent}","${p.attCnic}","${p.attMobile}"\n`;
+      csv += `"${p.mrNo || ''}","${p.date}","${p.category || 'Private'}","${p.visitId || 'N/A'}","${p.name}","${p.father}","${p.age}","${p.mobile}","${p.dept}","${p.proc}","${p.fee}","${p.consent}","${p.attCnic}","${p.attMobile}"\n`;
     });
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a');
@@ -1448,6 +1510,8 @@
     a.click();
   }
 
+  updateNextMrPreview();
+  toggleAdmissionType();
   updateProcedures();
   renderDeptRates();
   refreshDashboard();
