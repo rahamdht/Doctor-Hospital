@@ -2749,5 +2749,203 @@
 
   refreshDashboard();
 </script>
+<!-- ====== CLEAN FIX FOR PAGES 1-4 (7-PAGE A4 PRINT) ====== -->
+<script>
+  window.generatePages1To4 = function(p) {
+    const page1 = `
+      <div class="a4-page">
+        ${buildPageHeader(1, 'ADMISSION SLIP')}
+        <div class="doc-sec-title">1. Patient Admission & Identification Details</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:24%;">Hospital MR No.</th>
+            <td style="width:26%; font-size:15px; font-weight:800; color:#1d4ed8;">#${p.mrNo || '-'}</td>
+            <th style="width:24%;">Admission Date</th>
+            <td style="width:26%;">${p.date}</td>
+          </tr>
+          <tr>
+            <th>Admission Category</th>
+            <td><b>${p.category || 'Private'}</b></td>
+            <th>Sehat Card Visit ID</th>
+            <td style="font-weight:800; letter-spacing:1px;">${p.category === 'Sehat Card' ? p.visitId : 'N/A (Private)'}</td>
+          </tr>
+          <tr>
+            <th>Patient Full Name</th>
+            <td><b>${p.name}</b></td>
+            <th>Father / Husband Name</th>
+            <td>${p.father}</td>
+          </tr>
+          <tr>
+            <th>Age</th>
+            <td>${p.age} Years</td>
+            <th>Mobile Number</th>
+            <td>${p.mobile}</td>
+          </tr>
+          <tr>
+            <th>Full Address</th>
+            <td colspan="3">${p.address || 'Not Specified'}</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">2. Clinical, Ward / Room / NICU & Consultant Information</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:26%;">Admitted Location</th>
+            <td style="width:24%; font-weight:700; color:#15803d;">${p.location || 'N/A'}</td>
+            <th style="width:24%;">Bed / Room No.</th>
+            <td style="width:26%; font-weight:700;">${p.bedNo || 'N/A'}</td>
+          </tr>
+          <tr>
+            <th>Department</th>
+            <td>${p.dept}</td>
+            <th>Consultant / Doctor</th>
+            <td><b>${p.doctor || 'On-Duty Doctor'}</b></td>
+          </tr>
+          <tr>
+            <th>Operation / Diagnosis</th>
+            <td colspan="3" style="font-weight:700; font-size:13px;">${p.proc}</td>
+          </tr>
+          <tr>
+            <th>Procedure / Package Fee</th>
+            <td>Rs. ${(p.fee || 0) - (p.roomCharges || 0)}</td>
+            <th>Ward / Room Charges</th>
+            <td>Rs. ${p.roomCharges || 0}</td>
+          </tr>
+          <tr>
+            <th>Total Estimated Charges</th>
+            <td colspan="3" style="font-weight:800; font-size:14px;">Rs. ${p.fee || 0}</td>
+          </tr>
+        </table>
+
+        <div class="doc-sec-title">3. General Admission & Surgery Consent</div>
+        <div class="urdu-box">
+          میں مسمی/مسماتہ <b>${p.name}</b> ولد/زوجہ <b>${p.father}</b> پورے ہوش و حواس کے ساتھ اقرار کرتا/کرتی ہوں کہ مجھے/میرے مریض کو ڈاکٹر ہسپتال تیمرگرہ میں داخل کر کے معالج ڈاکٹر <b>${p.doctor || 'متعلقہ ڈاکٹر'}</b> کی زیرِ نگرانی علاج اور آپریشن <b>(${p.proc})</b> کرنے کی مکمل اجازت ہے۔ آپریشن اور علاج کے دوران ہونے والی کسی بھی قدرتی پیچیدگی کی صورت میں ہسپتال انتظامیہ یا عملہ ذمہ دار نہ ہوگا۔
+        </div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:24%;">Attendant CNIC</th>
+            <td style="width:26%;">${p.attCnic || '____________________'}</td>
+            <th style="width:24%;">Attendant Mobile</th>
+            <td style="width:26%;">${p.attMobile || '____________________'}</td>
+          </tr>
+          <tr>
+            <th>Consent Status</th>
+            <td><b>${p.consent || 'Approved'}</b></td>
+            <th>Entered By Staff</th>
+            <td>${p.enteredBy || 'Admin / Reception'}</td>
+          </tr>
+        </table>
+
+        <div class="sign-row" style="margin-top:36px;">
+          <div class="sign-box">Patient / Attendant Signature & Thumb</div>
+          <div class="sign-box">Medical Officer (MO) Signature</div>
+          <div class="sign-box">Reception / Admission Stamp</div>
+        </div>
+      </div>
+    `;
+
+    const page2 = `
+      <div class="a4-page">
+        ${buildPageHeader(2, 'ANESTHESIA CONSENT')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Anesthesia Consent & Bayan-e-Halfi (بے ہوشی کا رضامندی نامہ اور بیانِ حلفی)</div>
+        <div class="urdu-box" style="font-size:14px; line-height:2.1;">
+          <b>بیانِ حلفی برائے انستھیزیا (بے ہوشی):</b><br>
+          منکہ <b>${p.name}</b> ولد/زوجہ <b>${p.father}</b> ساکن <b>${p.address || '________________'}</b> شناختی کارڈ نمبر <b>${p.attCnic || '____________________'}</b> بقائمی ہوش و حواس بلا جبر و اکراہ یہ بیانِ حلفی دیتا/دیتی ہوں کہ:<br>
+          1. انستھیزیا (بے ہوشی) کے ماہر ڈاکٹر صاحب نے مجھے/ہمیں مریض کو دی جانے والی بے ہوشی (General / Spinal / Local Anesthesia) کے طریقے، فوائد اور اس سے منسلک ممکنہ خطرات و پیچیدگیوں کے بارے میں تفصیل سے آگاہ کر دیا ہے۔<br>
+          2. میں نے مریض کی تمام سابقہ بیماریوں (شوگر، بلڈ پریشر، دل، سانس یا کسی دوائی سے الرجی) کے بارے میں ڈاکٹر صاحب کو سچ سچ بتا دیا ہے اور کوئی بات پوشیدہ نہیں رکھی۔<br>
+          3. دورانِ بے ہوشی یا آپریشن کے بعد اگر مریض کی جان بچانے کے لیے کسی ہنگامی اقدام، خون کی منتقلی (Blood Transfusion) یا آئی سی یو (ICU/Ventilator) کی ضرورت پیش آئے تو میں اس کی مکمل اجازت دیتا/دیتی ہوں۔<br>
+          4. کسی بھی ناگہانی یا قدرتی پیچیدگی کی صورت میں میں یا میرا کوئی وارث انستھیزیا ڈاکٹر، سرجن یا ڈاکٹر ہسپتال تیمرگرہ کی انتظامیہ کے خلاف کوئی قانونی چارہ جوئی یا دعویٰ دائر نہیں کرے گا۔
+        </div>
+        <div style="border:1px solid #94a3b8; padding:10px; border-radius:8px; margin:10px 0; font-size:12px;">
+          <b>ENGLISH DECLARATION (ANESTHESIA INFORMED CONSENT):</b><br>
+          I hereby authorize the Anesthesiologist at <b>Doctors Hospital Timergara</b> to administer General / Regional / Local Anesthesia as deemed necessary for the procedure <b>(${p.proc})</b>. The nature, risks, and potential complications of anesthesia have been fully explained to me in my own language, and I accept them voluntarily.
+        </div>
+        <table class="a4-table" style="margin-top:10px;">
+          <tr>
+            <th style="width:25%;">Name of Deponent (حلف دہندہ)</th><td style="width:25%;"></td>
+            <th style="width:25%;">Relation with Patient</th><td style="width:25%;"></td>
+          </tr>
+          <tr>
+            <th>CNIC Number</th><td>${p.attCnic || ''}</td>
+            <th>Contact Number</th><td>${p.attMobile || p.mobile}</td>
+          </tr>
+          <tr>
+            <th style="height:50px;">Thumb Impression (انگوٹھے کا نشان)</th><td></td>
+            <th>Signature (دستخط)</th><td></td>
+          </tr>
+          <tr>
+            <th>Witness 1 (گواہ نمبر 1)</th><td>Name & Sign:</td>
+            <th>Witness 2 (گواہ نمبر 2)</th><td>Name & Sign:</td>
+          </tr>
+        </table>
+        <div class="sign-row" style="margin-top:28px;">
+          <div class="sign-box">Consultant Anesthesiologist Signature & Stamp</div>
+          <div class="sign-box">Operating Surgeon Signature</div>
+        </div>
+      </div>
+    `;
+
+    const page3 = `
+      <div class="a4-page">
+        ${buildPageHeader(3, 'OPERATION NOTES')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Operation Notes (سرجری / آپریشن نوٹس)</div>
+        <table class="a4-table">
+          <tr>
+            <th style="width:22%;">Surgeon Name</th><td style="width:28%;"><b>${p.doctor || ''}</b></td>
+            <th style="width:22%;">Assistant Surgeon</th><td style="width:28%;"></td>
+          </tr>
+          <tr>
+            <th>Anesthetist</th><td></td>
+            <th>Anesthesia Type</th><td>GA / Spinal / Local / Block</td>
+          </tr>
+          <tr>
+            <th>Date of Operation</th><td>${p.date}</td>
+            <th>Start / End Time</th><td>______ : ______ to ______ : ______</td>
+          </tr>
+          <tr><th>Pre-Op Diagnosis</th><td colspan="3">${p.proc}</td></tr>
+          <tr><th>Post-Op Diagnosis</th><td colspan="3"></td></tr>
+          <tr>
+            <th>Operative Procedure & Findings</th>
+            <td colspan="3" style="height:155px; vertical-align:top;"><b>Incision, Intra-Operative Findings, Steps & Closure:</b></td>
+          </tr>
+          <tr>
+            <th>Biopsy / Specimen Sent</th><td>Yes [ &nbsp; ] &nbsp;&nbsp; No [ &nbsp; ]</td>
+            <th>Estimated Blood Loss</th><td>____________ ml</td>
+          </tr>
+        </table>
+        <div class="doc-sec-title">Post-Operative Orders & Medication (آپریشن کے بعد کی ادویات اور ہدایات)</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:7%;">S#</th><th style="width:38%;">Post-Op Medicine / IV Fluids</th>
+              <th style="width:15%;">Dose</th><th style="width:15%;">Route</th><th style="width:25%;">Frequency / Instructions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>2</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>3</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>4</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>5</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>6</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+            <tr><td>7</td><td style="height:23px;"></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
+        <div style="border:1px solid #94a3b8; padding:8px; min-height:40px; font-size:12px;">
+          <b>Special Post-Op Instructions (NPO / Diet / Drain / Mobilization):</b>
+        </div>
+        <div class="sign-row" style="margin-top:22px;">
+          <div class="sign-box">Operating Surgeon Signature & Stamp</div>
+          <div class="sign-box">Duty Medical Officer Signature</div>
+        </div>
+      </div>
+    `;
+    return page1 + page2 + page3;
+  };
+</script>
+
+
 </body>
 </html>
