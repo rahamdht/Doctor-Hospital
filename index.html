@@ -2945,7 +2945,184 @@
     return page1 + page2 + page3;
   };
 </script>
+<!-- ====== INDEPENDENT 7-PAGE A4 PRINT TRIGGER (100% WORKING) ====== -->
+<script>
+  window.printPatient7Pages = function(id) {
+    const p = (patients || []).find(x => x.id === id);
+    if (!p) { alert('Patient record not found!'); return; }
 
+    let mount = document.getElementById('a4PagesMount');
+    let container = document.getElementById('a4PrintContainer');
 
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'a4PrintContainer';
+      container.innerHTML = `
+        <div class="no-print-bar">
+          <span><b>📄 7-Page A4 Hospital Indoor File Preview</b></span>
+          <div style="display:flex; gap:10px;">
+            <button onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print / Save PDF</button>
+            <button onclick="document.getElementById('a4PrintContainer').style.display='none'" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+          </div>
+        </div>
+        <div id="a4PagesMount"></div>
+      `;
+      document.body.appendChild(container);
+      mount = document.getElementById('a4PagesMount');
+    }
+
+    const p123 = window.generatePages1To4 ? window.generatePages1To4(p) : '';
+
+    // Page 4: Medicine File (Up to 6 Circles)
+    let medRows = '';
+    for (let r = 1; r <= 14; r++) {
+      medRows += `<tr>
+        <td>${r}</td><td style="height:23px;"></td><td></td><td></td><td></td>
+        <td class="circle-cell">◯</td><td class="circle-cell">◯</td><td class="circle-cell">◯</td>
+        <td class="circle-cell">◯</td><td class="circle-cell">◯</td><td class="circle-cell">◯</td>
+      </tr>`;
+    }
+    const page4 = `
+      <div class="a4-page">
+        ${buildPageHeader(4, 'MEDICINE FILE')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Indoor Medication Administration Chart (Up to 6 Circles / Doses)</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:5%;">#</th><th style="width:33%;">Medicine / Injection Name</th>
+              <th style="width:12%;">Dose</th><th style="width:10%;">Route</th><th style="width:10%;">Freq.</th>
+              <th class="circle-cell">C-1</th><th class="circle-cell">C-2</th><th class="circle-cell">C-3</th>
+              <th class="circle-cell">C-4</th><th class="circle-cell">C-5</th><th class="circle-cell">C-6</th>
+            </tr>
+          </thead>
+          <tbody>${medRows}</tbody>
+        </table>
+        <div class="sign-row" style="margin-top:24px;">
+          <div class="sign-box">Prescribing Doctor Signature</div>
+          <div class="sign-box">Staff Nurse In-Charge Signature</div>
+        </div>
+      </div>
+    `;
+
+    // Page 5: Vitals & Urine Output
+    let vitalRows = '';
+    for (let v = 1; v <= 14; v++) {
+      vitalRows += `<tr><td style="height:22px;"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+    }
+    const page5 = `
+      <div class="a4-page">
+        ${buildPageHeader(5, 'VITALS & OUTPUT')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Vital Signs & Intake / Urine Output Monitoring Chart</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:12%;">Date/Time</th><th style="width:11%;">BP</th><th style="width:9%;">Pulse</th>
+              <th style="width:9%;">Temp</th><th style="width:8%;">R/R</th><th style="width:9%;">SpO2%</th>
+              <th style="width:11%;">IV Intake</th><th style="width:11%;">Oral</th><th style="width:11%;">Urine Out</th><th style="width:9%;">Sign</th>
+            </tr>
+          </thead>
+          <tbody>${vitalRows}</tbody>
+        </table>
+        <div class="sign-row" style="margin-top:24px;">
+          <div class="sign-box">Morning Nurse</div><div class="sign-box">Evening Nurse</div><div class="sign-box">Night Nurse</div>
+        </div>
+      </div>
+    `;
+
+    // Page 6: Nursing & Physician Notes
+    let noteRows = '';
+    for (let n = 1; n <= 15; n++) {
+      noteRows += `<tr><td style="height:26px; width:15%;"></td><td style="width:42.5%;"></td><td style="width:42.5%;"></td></tr>`;
+    }
+    const page6 = `
+      <div class="a4-page">
+        ${buildPageHeader(6, 'PROGRESS NOTES')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Physician & Nursing Clinical Progress Notes</div>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:15%;">Date & Time</th>
+              <th style="width:42.5%;">Physician / Doctor Clinical Notes</th>
+              <th style="width:42.5%;">Nursing Care Notes & Observations</th>
+            </tr>
+          </thead>
+          <tbody>${noteRows}</tbody>
+        </table>
+        <div class="sign-row" style="margin-top:22px;">
+          <div class="sign-box">Consultant / Physician</div><div class="sign-box">Duty MO</div><div class="sign-box">Charge Nurse</div>
+        </div>
+      </div>
+    `;
+
+    // Page 7: Anesthesia Notes
+    const page7 = `
+      <div class="a4-page">
+        ${buildPageHeader(7, 'ANESTHESIA NOTES')}
+        ${buildPatientMiniStrip(p)}
+        <div class="doc-sec-title">Pre-Anesthesia Assessment & Intra-Operative Anesthesia Record</div>
+        <table class="a4-table">
+          <tr><th style="width:22%;">Anesthetist Name</th><td style="width:28%;"></td><th style="width:22%;">ASA Grade</th><td style="width:28%;">I | II | III | IV | E</td></tr>
+          <tr><th>NPO Status</th><td>Yes [ ] No [ ]</td><th>Allergies</th><td>None / ______________</td></tr>
+          <tr><th>Pre-Op Vitals</th><td colspan="3">BP: ______ | Pulse: ____ | SpO2: ____% | Weight: ____ kg</td></tr>
+          <tr><th>Anesthesia Type</th><td colspan="3">[ ] GA &nbsp; [ ] Spinal &nbsp; [ ] Epidural &nbsp; [ ] Block &nbsp; [ ] Local</td></tr>
+          <tr><th>Anesthetic Drugs & Fluids</th><td colspan="3" style="height:125px; vertical-align:top;"><b>Induction, Relaxants, Analgesics & IV Fluids:</b></td></tr>
+          <tr><th>Intra-Op Vitals & Events</th><td colspan="3" style="height:110px; vertical-align:top;"><b>Monitoring (BP / HR / ECG / SpO2):</b></td></tr>
+          <tr><th>Recovery & Shifted To</th><td colspan="3">[ ] ${p.location || 'Ward'} (${p.bedNo || 'Bed'}) &nbsp; [ ] ICU/HDU &nbsp; [ ] NICU</td></tr>
+        </table>
+        <div class="sign-row" style="margin-top:28px;">
+          <div class="sign-box">Consultant Anesthesiologist Signature & Stamp</div>
+          <div class="sign-box">OT / Recovery Nurse Signature</div>
+        </div>
+      </div>
+    `;
+
+    mount.innerHTML = p123 + page4 + page5 + page6 + page7;
+    container.style.display = 'block';
+  };
+
+  // Add Print 7-Page button directly to Patients Record Table
+  (function() {
+    const origRef = window.refreshDashboard;
+    window.refreshDashboard = function(filterText = '') {
+      if (origRef) origRef(filterText);
+      const fullBody = document.getElementById('fullTableBody');
+      if (!fullBody) return;
+      const filtered = (patients || []).filter(p =>
+        String(p.mrNo || '').includes(filterText) ||
+        (p.visitId || '').toLowerCase().includes(filterText) ||
+        p.name.toLowerCase().includes(filterText) ||
+        p.dept.toLowerCase().includes(filterText) ||
+        (p.location || '').toLowerCase().includes(filterText) ||
+        p.mobile.includes(filterText)
+      );
+      fullBody.innerHTML = filtered.map(p => `
+        <tr>
+          <td><b>#${p.mrNo || '-'}</b></td>
+          <td>${p.date}</td>
+          <td>
+            <span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+            ${p.category === 'Sehat Card' ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}
+            ${p.location ? `<br><span class="pill pill-blue" style="display:inline-block; margin-top:3px;">${p.location} • ${p.bedNo}</span>` : ''}
+          </td>
+          <td><b>${p.name}</b><br><small>${p.mobile}</small>${p.address ? `<br><small style="color:#64748b;">${p.address}</small>` : ''}</td>
+          <td>${p.father}</td>
+          <td>${p.dept}<br><small style="color:#64748b;">${p.doctor || ''}</small></td>
+          <td>${p.proc}</td>
+          <td>Rs. ${p.fee}${p.roomCharges ? `<br><small style="color:#64748b;">(Bed/Room: Rs.${p.roomCharges})</small>` : ''}</td>
+          <td><span class="pill ${p.status === 'Discharged' ? 'pill-blue' : 'pill-green'}">${p.status || 'Admitted'}</span></td>
+          <td>
+            <button onclick="printPatient7Pages(${p.id})" style="background:#16a34a; color:white; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;">🖨️ Print 7-Page</button>
+            ${p.status !== 'Discharged' ? `<button onclick="dischargePatient(${p.id})" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block;">Discharge</button>` : ''}
+            <button onclick="deletePatient(${p.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    };
+    window.refreshDashboard();
+  })();
+</script>
 </body>
 </html>
