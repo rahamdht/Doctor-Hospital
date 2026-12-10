@@ -3704,5 +3704,378 @@
 
   renderLabTable();
 </script>
+<!-- ====== SEPARATE LAB LOGIN & DETAILED TEST RESULT ENTRY MODULE (PART 1) ====== -->
+<style>
+  #labEntryModal {
+    display: none; position: fixed; inset: 0; z-index: 15000;
+    background: rgba(15, 23, 42, 0.75); align-items: center; justify-content: center; padding: 14px;
+  }
+  .lab-modal-card {
+    background: #ffffff; width: 100%; max-width: 720px; max-height: 90vh;
+    border-radius: 16px; padding: 20px; overflow-y: auto;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45);
+  }
+  .lab-res-input {
+    width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1;
+    border-radius: 7px; font-size: 13px; font-weight: 600;
+  }
+</style>
+
+<div id="labEntryModal">
+  <div class="lab-modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
+      <div>
+        <h4 style="margin:0; color:#0369a1;">🧪 Enter Laboratory Test Results</h4>
+        <small id="labModalPatientInfo" style="color:#64748b; font-weight:600;"></small>
+      </div>
+      <button type="button" onclick="closeLabModal()" style="background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:8px; text-align:left; width:36%;">Test / Parameter Name</th>
+            <th style="padding:8px; text-align:left; width:32%;">Observed Result & Unit *</th>
+            <th style="padding:8px; text-align:left; width:26%;">Normal Reference Range</th>
+            <th style="padding:8px; text-align:center; width:6%;">Del</th>
+          </tr>
+        </thead>
+        <tbody id="labModalRows"></tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" onclick="addLabModalRow('', '', '')" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; padding:7px 12px; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer;">➕ Add Parameter (e.g. Hb, WBC, CRP)</button>
+    </div>
+
+    <div class="form-group" style="margin-top:12px;">
+      <label style="font-size:12.5px;">Pathologist / Lab Technician Remarks (Optional)</label>
+      <input type="text" id="labModalRemarks" placeholder="e.g. Sample hemolyzed / Repeat after 24 hrs / Normal study">
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:14px;">
+      <button type="button" class="btn-grad" onclick="saveDetailedLabResults()">💾 Save All Results</button>
+      <button type="button" onclick="saveDetailedLabResults(true)" style="background:#16a34a; color:white; border:none; padding:12px 18px; border-radius:12px; font-weight:700; cursor:pointer; white-space:nowrap;">🖨️ Save & Print Report</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // 1. Add Laboratory Portal option to Login Screen Role Dropdown
+    const loginSel = document.getElementById('loginRoleSelect');
+    if (loginSel && !Array.from(loginSel.options).some(o => o.value === 'Lab')) {
+      const opt = document.createElement('option');
+      opt.value = 'Lab';
+      opt.textContent = '🧪 Laboratory Portal';
+      loginSel.appendChild(opt);
+    }
+
+    // 2. Add Laboratory Technician option to Staff Creation Role Dropdown
+    const stRoleSel = document.getElementById('stRole');
+    if (stRoleSel && !Array.from(stRoleSel.options).some(o => o.value === 'Lab')) {
+      const opt = document.createElement('option');
+      opt.value = 'Lab';
+      opt.textContent = 'Lab Technician (Laboratory Portal Only)';
+      stRoleSel.appendChild(opt);
+    }
+  })();
+
+  // Smart Reference Ranges for Common Tests
+  const defaultLabRanges = {
+    "CBC (Complete Blood Count)": [
+      { test: "Hemoglobin (Hb)", range: "M: 13.0–17.0 | F: 12.0–15.5 g/dL" },
+      { test: "Total Leukocyte Count (WBC)", range: "4,000 – 11,000 /µL" },
+      { test: "Platelet Count", range: "150,000 – 450,000 /µL" }
+    ],
+    "CRP (C-Reactive Protein)": [{ test: "CRP (Quantitative)", range: "< 6.0 mg/L" }],
+    "Blood Sugar Random (RBS)": [{ test: "Blood Sugar Random (RBS)", range: "70 – 140 mg/dL" }],
+    "Blood Sugar Fasting (FBS)": [{ test: "Blood Sugar Fasting (FBS)", range: "70 – 100 mg/dL" }],
+    "HbA1c": [{ test: "HbA1c", range: "4.0 – 5.6 %" }],
+    "RFTs (Urea & Creatinine)": [
+      { test: "Blood Urea", range: "15 – 45 mg/dL" },
+      { test: "Serum Creatinine", range: "0.6 – 1.2 mg/dL" }
+    ],
+    "LFTs (Liver Function Tests)": [
+      { test: "Total Bilirubin", range: "0.2 – 1.2 mg/dL" },
+      { test: "ALT (SGPT)", range: "Up to 40 U/L" },
+      { test: "Alkaline Phosphatase", range: "40 – 130 U/L" }
+    ],
+    "Serum Electrolytes (Na, K, Cl)": [
+      { test: "Serum Sodium (Na+)", range: "135 – 145 mmol/L" },
+      { test: "Serum Potassium (K+)", range: "3.5 – 5.1 mmol/L" },
+      { test: "Serum Chloride (Cl-)", range: "98 – 107 mmol/L" }
+    ],
+    "PT / INR & APTT (Coagulation)": [
+      { test: "Prothrombin Time (PT)", range: "11 – 13.5 sec" },
+      { test: "INR", range: "0.8 – 1.2" }
+    ],
+    "HBsAg (Hepatitis B)": [{ test: "HBsAg (Screening)", range: "Non-Reactive" }],
+    "Anti-HCV (Hepatitis C)": [{ test: "Anti-HCV (Screening)", range: "Non-Reactive" }],
+    "HIV Screening": [{ test: "HIV 1 & 2", range: "Non-Reactive" }],
+    "Blood Group & Rh Factor": [{ test: "ABO & Rh Type", range: "A / B / AB / O (+ / -)" }],
+    "Urine R/E (Routine Exam)": [{ test: "Urine Routine Exam", range: "Pus Cells: 0-2 /HPF, Protein: Nil" }],
+    "Troponin-I / Cardiac Enzymes": [{ test: "Troponin-I", range: "< 0.04 ng/mL (Negative)" }],
+    "D-Dimer": [{ test: "D-Dimer", range: "< 500 ng/mL" }],
+    "Dengue NS1 / IgG / IgM": [{ test: "Dengue NS1 / IgG / IgM", range: "Negative" }],
+    "Malaria Parasite (MP / ICT)": [{ test: "Malaria Parasite (MP)", range: "Not Seen / Negative" }],
+    "Typhoid (Typhidot / Widal)": [{ test: "Typhidot IgM / IgG", range: "Negative" }]
+  };
+</script>
+<!-- ====== SEPARATE LAB LOGIN & DETAILED TEST RESULT ENTRY MODULE (PART 2) ====== -->
+<script>
+  let activeLabPatientId = null;
+
+  // Enforce Separate Portal for Lab Login (Only Laboratory Tab Visible)
+  const prevPermBeforeLab = window.applyRolePermissions;
+  window.applyRolePermissions = function(role, name) {
+    if (role === 'Lab') {
+      const badge = document.getElementById('activeUserBadge');
+      if (badge) badge.textContent = `🧪 Lab: ${name}`;
+
+      document.querySelectorAll('.sidebar .nav-item').forEach(nav => {
+        const oc = nav.getAttribute('onclick') || '';
+        nav.style.display = oc.includes("'labSection'") ? 'flex' : 'none';
+      });
+
+      const labNav = document.getElementById('navLab');
+      if (typeof switchTab === 'function') {
+        switchTab('labSection', labNav);
+      }
+      renderLabTable();
+      return;
+    }
+    if (prevPermBeforeLab) prevPermBeforeLab(role, name);
+  };
+
+  function openLabEntryModal(id) {
+    const p = (patients || []).find(x => x.id === id);
+    if (!p) return;
+    activeLabPatientId = id;
+
+    document.getElementById('labModalPatientInfo').textContent =
+      `MR #${p.mrNo || '-'} • ${p.name} (${p.age} Yrs) • ${p.location || ''} ${p.bedNo || ''}`;
+    document.getElementById('labModalRemarks').value = p.labResult || '';
+
+    const tbody = document.getElementById('labModalRows');
+    tbody.innerHTML = '';
+
+    if (p.labDetailedResults && p.labDetailedResults.length > 0) {
+      p.labDetailedResults.forEach(item => {
+        addLabModalRow(item.test, item.value, item.range);
+      });
+    } else if (p.labTests && p.labTests.length > 0) {
+      p.labTests.forEach(t => {
+        const expanded = defaultLabRanges[t];
+        if (expanded) {
+          expanded.forEach(sub => addLabModalRow(sub.test, '', sub.range));
+        } else {
+          addLabModalRow(t, '', '');
+        }
+      });
+    } else {
+      addLabModalRow('Hemoglobin (Hb)', '', 'M: 13.0–17.0 | F: 12.0–15.5 g/dL');
+      addLabModalRow('CRP (Quantitative)', '', '< 6.0 mg/L');
+    }
+
+    document.getElementById('labEntryModal').style.display = 'flex';
+  }
+
+  function closeLabModal() {
+    document.getElementById('labEntryModal').style.display = 'none';
+    activeLabPatientId = null;
+  }
+
+  function addLabModalRow(testName = '', val = '', range = '') {
+    const tbody = document.getElementById('labModalRows');
+    if (!tbody) return;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="padding:6px;"><input type="text" class="lab-res-input lab-m-test" value="${testName.replace(/"/g, '&quot;')}" placeholder="Test Name (e.g. Hb, CRP)"></td>
+      <td style="padding:6px;"><input type="text" class="lab-res-input lab-m-val" value="${val.replace(/"/g, '&quot;')}" placeholder="e.g. 12.5 g/dL or 18 mg/L" style="border-color:#0284c7; background:#f0f9ff;"></td>
+      <td style="padding:6px;"><input type="text" class="lab-res-input lab-m-range" value="${range.replace(/"/g, '&quot;')}" placeholder="Normal Range"></td>
+      <td style="padding:6px; text-align:center;"><button type="button" onclick="this.closest('tr').remove()" style="background:#fee2e2; color:#dc2626; border:none; padding:4px 8px; border-radius:6px; font-weight:700; cursor:pointer;">✖</button></td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  function saveDetailedLabResults(printAfter = false) {
+    if (!activeLabPatientId) return;
+    const p = (patients || []).find(x => x.id === activeLabPatientId);
+    if (!p) return;
+
+    const rows = Array.from(document.querySelectorAll('#labModalRows tr'));
+    const results = [];
+    rows.forEach(r => {
+      const test = r.querySelector('.lab-m-test')?.value.trim() || '';
+      const value = r.querySelector('.lab-m-val')?.value.trim() || '';
+      const range = r.querySelector('.lab-m-range')?.value.trim() || '';
+      if (test) results.push({ test, value, range });
+    });
+
+    p.labDetailedResults = results;
+    p.labResult = document.getElementById('labModalRemarks')?.value.trim() || '';
+    p.labStatus = results.some(x => x.value) ? 'Completed' : (p.labStatus || 'Pending');
+    p.labReportDate = new Date().toLocaleString();
+
+    localStorage.setItem('dh_patients', JSON.stringify(patients));
+    const savedId = p.id;
+    closeLabModal();
+    renderLabTable();
+
+    if (printAfter) {
+      printSingleLabSlip(savedId);
+    } else {
+      alert(`Laboratory Report saved for MR #${p.mrNo} (${p.name})!`);
+    }
+  }
+
+  // Upgrade Laboratory Table to show Entered Hb/CRP Values & "Enter Test Values" Button
+  window.renderLabTable = function() {
+    const tbody = document.getElementById('labTableBody');
+    if (!tbody) return;
+    const q = (document.getElementById('labSearchInput')?.value || '').toLowerCase();
+
+    const list = (patients || []).filter(p =>
+      String(p.mrNo || '').includes(q) ||
+      p.name.toLowerCase().includes(q) ||
+      (p.labTests || []).some(t => t.toLowerCase().includes(q))
+    );
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">No patient records found</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(p => {
+      const tests = p.labTests || [];
+      const tagsHtml = tests.length > 0
+        ? tests.map(t => `<span class="lab-tag">${t}</span>`).join('')
+        : '<span style="color:#94a3b8; font-size:12px;">No tests advised</span>';
+
+      const enteredSummary = (p.labDetailedResults && p.labDetailedResults.length > 0)
+        ? p.labDetailedResults.filter(x => x.value).map(x => `<div><b>${x.test}:</b> <span style="color:#0369a1; font-weight:700;">${x.value}</span></div>`).join('')
+        : '<span style="color:#94a3b8; font-size:11.5px;">Not entered yet</span>';
+
+      return `
+        <tr>
+          <td><b>#${p.mrNo || '-'}</b><br><small>${p.date}</small></td>
+          <td><b>${p.name}</b> (${p.age}y)<br><small>${p.location || ''} ${p.bedNo ? '• ' + p.bedNo : ''}</small></td>
+          <td style="max-width:230px;">${tagsHtml}</td>
+          <td>Rs. ${p.labCharges || 0}</td>
+          <td>
+            <select onchange="updateLabStatus(${p.id}, this.value)" style="padding:5px; border-radius:6px; border:1px solid #cbd5e1; font-size:12px; font-weight:600;">
+              <option value="Pending" ${p.labStatus === 'Pending' ? 'selected' : ''}>⏳ Pending</option>
+              <option value="Sample Collected" ${p.labStatus === 'Sample Collected' ? 'selected' : ''}>🩸 Sample Collected</option>
+              <option value="Completed" ${p.labStatus === 'Completed' ? 'selected' : ''}>✅ Completed</option>
+            </select>
+          </td>
+          <td style="font-size:12px; max-width:210px;">${enteredSummary}</td>
+          <td>
+            <button onclick="openLabEntryModal(${p.id})" style="background:#0284c7; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer; margin-bottom:4px; display:block; width:100%;">🧪 Enter Hb / CRP / Values</button>
+            <button onclick="printSingleLabSlip(${p.id})" style="background:#16a34a; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer; display:block; width:100%;">🖨️ Print Lab Report</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  // Upgrade Official A4 Lab Report Printout with Exact Hb, CRP & Normal Ranges
+  window.printSingleLabSlip = function(id) {
+    const p = (patients || []).find(x => x.id === id);
+    if (!p) return;
+
+    let rowsHtml = '';
+    if (p.labDetailedResults && p.labDetailedResults.length > 0) {
+      rowsHtml = p.labDetailedResults.map((item, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td><b>${item.test}</b></td>
+          <td style="font-weight:800; font-size:13px; color:#0f172a;">${item.value || '—'}</td>
+          <td style="color:#475569;">${item.range || '—'}</td>
+        </tr>
+      `).join('');
+    } else if (p.labTests && p.labTests.length > 0) {
+      rowsHtml = p.labTests.map((t, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td><b>${t}</b></td>
+          <td></td>
+          <td></td>
+        </tr>
+      `).join('');
+    } else {
+      rowsHtml = '<tr><td colspan="4" style="text-align:center;">No laboratory tests recorded</td></tr>';
+    }
+
+    const container = document.getElementById('a4PrintContainer');
+    const mount = document.getElementById('a4PagesMount');
+    const bar = document.querySelector('#a4PrintContainer .no-print-bar');
+
+    if (bar) {
+      bar.innerHTML = `
+        <span><b>🧪 Official Laboratory Report (MR #${p.mrNo})</b></span>
+        <div style="display:flex; gap:10px;">
+          <button type="button" onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print Lab Report</button>
+          <button type="button" onclick="closeA4Print()" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+        </div>
+      `;
+    }
+
+    if (mount && container) {
+      mount.innerHTML = `
+        <div class="a4-page">
+          <div class="hosp-header">
+            <div>${hospitalLogoSVG}</div>
+            <div class="hosp-header-center">
+              <div class="hosp-arabic">وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ</div>
+              <div class="hosp-title">DOCTORS HOSPITAL TIMERGARA</div>
+              <div class="hosp-sub">Main Timergara, District Dir Lower • Department of Pathology & Clinical Laboratory</div>
+            </div>
+            <div class="page-badge">LAB REPORT<br><span style="font-weight:400; font-size:10px;">MR #${p.mrNo || '-'}</span></div>
+          </div>
+
+          ${buildPatientMiniStrip(p)}
+
+          <table class="a4-table" style="margin-bottom:8px; font-size:11.5px;">
+            <tr>
+              <th style="width:22%;">Referred By Doctor</th>              <td>${p.doctor || 'On-Duty Doctor'}</td>
+              <th style="width:22%;">Report Date & Time</th>
+              <td>${p.labReportDate || new Date().toLocaleString()}</td>
+            </tr>
+          </table>
+
+          <div class="doc-sec-title">Laboratory Investigation Report</div>
+          <table class="a4-table">
+            <thead>
+              <tr>
+                <th style="width:8%; text-align:center;">S#</th>
+                <th style="width:36%;">Test / Parameter Name</th>
+                <th style="width:28%;">Result / Observed Value</th>
+                <th style="width:28%;">Normal Reference Range</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <div style="border:1px solid #94a3b8; padding:10px; border-radius:8px; min-height:60px; margin:10px 0;">
+            <b>Pathologist / Lab Technologist Remarks:</b><br>
+            <div style="margin-top:5px; font-size:12.5px; white-space:pre-wrap;">${p.labResult || 'Electronically verified clinical laboratory report.'}</div>
+          </div>
+
+          <div class="sign-row" style="margin-top:38px;">
+            <div class="sign-box">Sample Collected By</div>
+            <div class="sign-box">Medical Lab Technologist</div>
+            <div class="sign-box">Consultant Pathologist Stamp</div>
+          </div>
+        </div>
+      `;
+      container.style.display = 'block';
+    }
+  };
+
+  renderLabTable();
+</script>
 </body>
 </html>
