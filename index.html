@@ -7113,5 +7113,241 @@
     });
   }
 </script>
+<!-- ====== PATIENTS RECORD: DATE-WISE, DOCTOR-WISE SEARCH + EXCEL & MS WORD EXPORT ====== -->
+<script>
+  (function() {
+    const patCard = document.querySelector('#patientsList .card');
+    if (!patCard) return;
+
+    // 1. Add MS Word Download Button next to Excel Button in Patients Record Header
+    const headerFlex = patCard.querySelector('div[style*="justify-content:space-between"]');
+    if (headerFlex && !document.getElementById('btnPatWordExport')) {
+      const oldBtn = headerFlex.querySelector('button');
+      const btnWrap = document.createElement('div');
+      btnWrap.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap;';
+      if (oldBtn) {
+        oldBtn.textContent = '📥 Download Excel (.csv)';
+        btnWrap.appendChild(oldBtn);
+      }
+      const wordBtn = document.createElement('button');
+      wordBtn.id = 'btnPatWordExport';
+      wordBtn.type = 'button';
+      wordBtn.onclick = function() { exportPatientsWord(); };
+      wordBtn.style.cssText = 'background:#2563eb; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;';
+      wordBtn.textContent = '📄 Download MS Word (.doc)';
+      btnWrap.appendChild(wordBtn);
+      headerFlex.appendChild(btnWrap);
+    }
+
+    // 2. Add Date Filter, Month Filter & Doctor Dropdown inside Patients Record Search Strip
+    const strip = patCard.querySelector('.tab-search-strip') || document.createElement('div');
+    if (!strip.parentElement) {
+      strip.className = 'tab-search-strip';
+      const tblWrap = patCard.querySelector('div[style*="overflow-x:auto"]');
+      if (tblWrap) tblWrap.insertAdjacentElement('beforebegin', strip);
+    }
+
+    if (!document.getElementById('patTabDocFilter')) {
+      const docSel = document.createElement('select');
+      docSel.id = 'patTabDocFilter';
+      docSel.onchange = function() { runPatTabFilter(); };
+      docSel.innerHTML = '<option value="ALL">👨‍⚕️ All Doctors / Consultants</option>';
+      strip.appendChild(docSel);
+    }
+
+    if (!document.getElementById('patTabDateFilter')) {
+      const dateInp = document.createElement('input');
+      dateInp.type = 'date';
+      dateInp.id = 'patTabDateFilter';
+      dateInp.title = 'Filter by Exact Date';
+      dateInp.style.maxWidth = '155px';
+      dateInp.onchange = function() { runPatTabFilter(); };
+      strip.appendChild(dateInp);
+    }
+
+    if (!document.getElementById('patTabMonthFilter')) {
+      const monthInp = document.createElement('input');
+      monthInp.type = 'month';
+      monthInp.id = 'patTabMonthFilter';
+      monthInp.title = 'Filter by Month';
+      monthInp.style.maxWidth = '155px';
+      monthInp.onchange = function() { runPatTabFilter(); };
+      strip.appendChild(monthInp);
+    }
+
+    if (!document.getElementById('patTabResetBtn')) {
+      const clrBtn = document.createElement('button');
+      clrBtn.id = 'patTabResetBtn';
+      clrBtn.type = 'button';
+      clrBtn.textContent = '🔄 Reset';
+      clrBtn.style.cssText = 'background:#64748b; color:white; border:none; padding:8px 12px; border-radius:8px; font-weight:700; cursor:pointer;';
+      clrBtn.onclick = function() {
+        if (document.getElementById('patTabSearch')) document.getElementById('patTabSearch').value = '';
+        if (document.getElementById('patTabCatFilter')) document.getElementById('patTabCatFilter').value = 'ALL';
+        if (document.getElementById('patTabStatusFilter')) document.getElementById('patTabStatusFilter').value = 'ALL';
+        if (document.getElementById('patTabDocFilter')) document.getElementById('patTabDocFilter').value = 'ALL';
+        if (document.getElementById('patTabDateFilter')) document.getElementById('patTabDateFilter').value = '';
+        if (document.getElementById('patTabMonthFilter')) document.getElementById('patTabMonthFilter').value = '';
+        runPatTabFilter();
+      };
+      strip.appendChild(clrBtn);
+    }
+  })();
+
+  function getFilteredPatientsForTab() {
+    const q = (document.getElementById('patTabSearch')?.value || '').trim().toLowerCase();
+    const catF = document.getElementById('patTabCatFilter')?.value || 'ALL';
+    const stF = document.getElementById('patTabStatusFilter')?.value || 'ALL';
+    const docF = document.getElementById('patTabDocFilter')?.value || 'ALL';
+    const dateF = document.getElementById('patTabDateFilter')?.value || '';
+    const monthF = document.getElementById('patTabMonthFilter')?.value || '';
+
+    return (patients || []).filter(p => {
+      const pCat = p.category || 'Private';
+      const pSt = p.status || 'Admitted';
+      const pDoc = p.doctor || 'On-Duty Doctor';
+
+      if (catF !== 'ALL' && pCat !== catF) return false;
+      if (stF !== 'ALL' && pSt !== stF) return false;
+      if (docF !== 'ALL' && pDoc !== docF) return false;
+
+      // Normalize patient date to YYYY-MM-DD for exact Date / Month matching
+      let iso = p.isoDate || '';
+      if (!iso && p.date) {
+        const dObj = new Date(p.date);
+        if (!isNaN(dObj)) {
+          const y = dObj.getFullYear();
+          const m = String(dObj.getMonth() + 1).padStart(2, '0');
+          const d = String(dObj.getDate()).padStart(2, '0');
+          iso = `${y}-${m}-${d}`;
+        }
+      }
+      if (dateF && iso !== dateF) return false;
+      if (monthF && !iso.startsWith(monthF)) return false;
+
+      if (q) {
+        const blob = `${p.mrNo || ''} ${p.visitId || ''} ${p.attCnic || ''} ${p.name || ''} ${p.father || ''} ${p.mobile || ''} ${p.dept || ''} ${pDoc} ${p.proc || ''} ${p.location || ''} ${p.bedNo || ''}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  window.runPatTabFilter = function() {
+    // Keep Doctor Dropdown populated
+    const docSel = document.getElementById('patTabDocFilter');
+    if (docSel) {
+      const prev = docSel.value || 'ALL';
+      const names = new Set();
+      (doctorsList || []).forEach(d => names.add(d.name));
+      (patients || []).forEach(p => { if (p.doctor) names.add(p.doctor); });
+      docSel.innerHTML = '<option value="ALL">👨‍⚕️ All Doctors / Consultants</option>';
+      names.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n;
+        opt.textContent = n;
+        docSel.appendChild(opt);
+      });
+      docSel.value = prev;
+    }
+
+    const fullBody = document.getElementById('fullTableBody');
+    if (!fullBody) return;
+    const filtered = getFilteredPatientsForTab();
+
+    if (filtered.length === 0) {
+      fullBody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:16px;">No matching patients found for selected Date / Doctor / Filter.</td></tr>';
+      return;
+    }
+
+    fullBody.innerHTML = filtered.map(p => `
+      <tr>
+        <td><b>#${p.mrNo || '-'}</b></td>
+        <td>${p.date}</td>
+        <td>
+          <span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+          ${p.category === 'Sehat Card' ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}
+          ${p.location ? `<br><span class="pill pill-blue" style="display:inline-block; margin-top:3px;">${p.location} • ${p.bedNo}</span>` : ''}
+        </td>
+        <td><b>${p.name}</b><br><small>${p.mobile}</small>${p.address ? `<br><small style="color:#64748b;">${p.address}</small>` : ''}</td>
+        <td>${p.father}</td>
+        <td>${p.dept}<br><small style="color:#64748b;">${p.doctor || ''}</small></td>
+        <td>${p.proc}</td>
+        <td>Rs. ${p.fee}${p.roomCharges ? `<br><small style="color:#64748b;">(Bed/Room: Rs.${p.roomCharges})</small>` : ''}</td>
+        <td><span class="pill ${p.status === 'Discharged' ? 'pill-blue' : 'pill-green'}">${p.status || 'Admitted'}</span></td>
+        <td>
+          <button onclick="printPatient7Pages(${p.id})" style="background:#16a34a; color:white; border:none; padding:5px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;">🖨️ Print 8-Page</button>
+          ${p.status !== 'Discharged' ? `<button onclick="dischargePatient(${p.id})" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block;">Discharge</button>` : ''}
+          <button onclick="deletePatient(${p.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  };
+
+  // Export Filtered Patients to Excel (.csv)
+  window.exportCSV = function() {
+    const list = getFilteredPatientsForTab();
+    if (list.length === 0) { alert('No patient records to export in Excel.'); return; }
+    let csv = 'MR No,Date,Category,Visit ID,CNIC,Location,Bed/Room,Patient Name,Father/Husband,Age,Mobile,Department,Doctor,Operation/Diagnosis,Room Charges,Lab Charges,Total Fee,Status\n';
+    list.forEach(p => {
+      csv += `"${p.mrNo || ''}","${p.date}","${p.category || 'Private'}","${p.visitId || 'N/A'}","${p.attCnic || ''}","${p.location || ''}","${p.bedNo || ''}","${p.name}","${p.father}","${p.age}","${p.mobile}","${p.dept}","${p.doctor || ''}","${p.proc}","${p.roomCharges || 0}","${p.labCharges || 0}","${p.fee}","${p.status || 'Admitted'}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Patients_Record_Excel_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  };
+
+  // Export Filtered Patients to MS Word (.doc)
+  window.exportPatientsWord = function() {
+    const list = getFilteredPatientsForTab();
+    if (list.length === 0) { alert('No patient records to export in MS Word.'); return; }
+    const stamp = new Date().toISOString().slice(0, 10);
+    const rows = list.map(p => `
+      <tr>
+        <td style="border:1px solid #333; padding:5px;">#${p.mrNo || '-'}</td>
+        <td style="border:1px solid #333; padding:5px;">${p.date}</td>
+        <td style="border:1px solid #333; padding:5px;">${p.category || 'Private'} ${p.category === 'Sehat Card' ? '(' + p.visitId + ')' : ''}</td>
+        <td style="border:1px solid #333; padding:5px;"><b>${p.name}</b><br>S/O: ${p.father}<br>Mob: ${p.mobile}</td>
+        <td style="border:1px solid #333; padding:5px;">${p.location || '-'} ${p.bedNo || ''}</td>
+        <td style="border:1px solid #333; padding:5px;">${p.doctor || 'On-Duty Doctor'}</td>
+        <td style="border:1px solid #333; padding:5px;">${p.proc}</td>
+        <td style="border:1px solid #333; padding:5px;">Rs. ${p.fee || 0}</td>
+      </tr>
+    `).join('');
+
+    const docHtml = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://w3.org'>
+      <head><meta charset='utf-8'><title>Doctors Hospital Patients Report</title></head>
+      <body style="font-family:Arial,sans-serif;">
+        <h2 style="text-align:center; color:#15803d; margin-bottom:2px;">DOCTORS HOSPITAL TIMERGARA</h2>
+        <p style="text-align:center; font-size:12px; color:#475569; margin-top:0;">Admitted & Discharged Patients Record | Date: ${stamp} | Total Patients: ${list.length}</p>
+        <table style="width:100%; border-collapse:collapse; font-size:11px;">
+          <thead>
+            <tr style="background:#e2e8f0;">
+              <th style="border:1px solid #333; padding:6px;">MR#</th>
+              <th style="border:1px solid #333; padding:6px;">Date</th>
+              <th style="border:1px solid #333; padding:6px;">Category / ID</th>
+              <th style="border:1px solid #333; padding:6px;">Patient Details</th>
+              <th style="border:1px solid #333; padding:6px;">Ward/Room</th>
+              <th style="border:1px solid #333; padding:6px;">Doctor</th>
+              <th style="border:1px solid #333; padding:6px;">Surgery / Diagnosis</th>
+              <th style="border:1px solid #333; padding:6px;">Fee</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </body></html>
+    `;
+    const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Patients_Record_Word_${stamp}.doc`;
+    a.click();
+  };
+
+  runPatTabFilter();
+</script>
 </body>
 </html>
