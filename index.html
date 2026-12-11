@@ -6555,7 +6555,7 @@
         if (kw) {
           const blob = `${a.name} ${a.dept} ${a.shift} ${a.status}`.toLowerCase();
           if (!blob.includes(kw)) return false;
-        }
+        }   
         return true;
       });
       if (strip) strip.textContent = `Module: STAFF & NURSING ATTENDANCE | Total Entries: ${att.length}`;
@@ -6565,8 +6565,7 @@
       lastUniversalExportRows = att.map(a => [a.date, a.time, a.name, a.dept, a.shift, a.status]);
     }
 
-    if (lastUniversalExportRows.length === 0) {
-      wrap.innerHTML = '<p style="text-align:center; color:#94a3b8; padding:16px;">No matching records found for selected filters.</p>';
+    if (lastUniversalExportRows.length === 0) { wrap.innerHTML = '<p style="text-align:center; color:#94a3b8; padding:16px;">No matching records found for selected filters.</p>';
       return;
     }
 
