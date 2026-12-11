@@ -7349,5 +7349,75 @@
 
   runPatTabFilter();
 </script>
+<!-- ====== STRICT INDEPENDENT DEPARTMENT LOGIN & LOGOUT (PASSWORD REQUIRED AFTER LOGOUT) ====== -->
+<script>
+  (function() {
+    // 1. Remove any quick-resume box from Lock Screen so password is ALWAYS required after logout
+    const quickBox = document.getElementById('activeDeptSessionsBox');
+    if (quickBox) quickBox.remove();
+
+    // 2. Keep a per-tab/per-role independent session (sessionStorage for current tab + role map)
+    const prevUnlockStrict = window.unlockApp;
+    window.unlockApp = function() {
+      if (prevUnlockStrict) prevUnlockStrict();
+      const lockScreen = document.getElementById('lockScreen');
+      if (lockScreen && lockScreen.style.display === 'none' && typeof currentSession !== 'undefined') {
+        // Save this department's active state independently
+        localStorage.setItem('dh_dept_auth_' + currentSession.role, JSON.stringify(currentSession));
+        sessionStorage.setItem('dh_tab_role', currentSession.role);
+        const lockBtn = document.querySelector('.lock-btn');
+        if (lockBtn) lockBtn.innerHTML = `🚪 Logout (${currentSession.role})`;
+      }
+    };
+
+    // 3. Logout ONLY the current department and require password to login again
+    window.lockApp = function() {
+      const activeRole = (typeof currentSession !== 'undefined' && currentSession.role)
+        ? currentSession.role
+        : sessionStorage.getItem('dh_tab_role');
+
+      // Remove ONLY this department's auth token (other departments stay logged in on their own screens/tabs)
+      if (activeRole) {
+        localStorage.removeItem('dh_dept_auth_' + activeRole);
+      }
+      sessionStorage.removeItem('dh_tab_role');
+      localStorage.removeItem('dh_current_view_role');
+      window.currentSession = undefined;
+
+      // Clear any leftover resume box and reset inputs
+      const qb = document.getElementById('activeDeptSessionsBox');
+      if (qb) qb.remove();
+      if (document.getElementById('staffUserInput')) document.getElementById('staffUserInput').value = '';
+      if (document.getElementById('passInput')) document.getElementById('passInput').value = '';
+
+      const lockScreen = document.getElementById('lockScreen');
+      if (lockScreen) lockScreen.style.display = 'flex';
+    };
+
+    // 4. On Page Refresh: stay logged in ONLY if THIS tab's department has NOT logged out
+    const tabRole = sessionStorage.getItem('dh_tab_role');
+    const deptAuthRaw = tabRole ? localStorage.getItem('dh_dept_auth_' + tabRole) : null;
+
+    if (tabRole && deptAuthRaw) {
+      try {
+        const sess = JSON.parse(deptAuthRaw);
+        window.currentSession = sess;
+        if (typeof applyRolePermissions === 'function') {
+          applyRolePermissions(sess.role, sess.name || sess.role);
+        }
+        const lockBtn = document.querySelector('.lock-btn');
+        if (lockBtn) lockBtn.innerHTML = `🚪 Logout (${sess.role})`;
+        const lockScreen = document.getElementById('lockScreen');
+        if (lockScreen) lockScreen.style.display = 'none';
+      } catch (e) {
+        sessionStorage.removeItem('dh_tab_role');
+      }
+    } else {
+      // Ensure lock screen is shown and requires password
+      const lockScreen = document.getElementById('lockScreen');
+      if (lockScreen) lockScreen.style.display = 'flex';
+    }
+  })();
+</script>
 </body>
 </html>
