@@ -6364,5 +6364,258 @@
 
   refreshPharmacyAll();
 </script>
+<!-- ====== MASTER SEARCH, DATE/MONTH/YEAR REPORTS, ATTENDANCE & WORD/EXCEL EXPORT (PART 2) ====== -->
+<script>
+  let staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+  let lastUniversalExportRows = [];
+  let lastUniversalExportHeaders = [];
+  let lastUniversalReportTitle = 'Hospital_Report';
+
+  // Allow Reports & Attendance tab for Owner, Manager, Accountant & MO
+  (function() {
+    const oldPermRep = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (oldPermRep) oldPermRep(role, name);
+      const repNav = document.getElementById('navMasterReports');
+      if (repNav) {
+        repNav.style.display = ['Owner', 'Manager', 'Accountant', 'MO'].includes(role) ? 'flex' : 'none';
+      }
+    };
+  })();
+
+  // Upgrade Top Global Search Bar to search MR#, Visit ID, CNIC, Patient, Doctor & Surgery across Dashboard & Patients List
+  window.filterPatients = function() {
+    const q = (document.getElementById('globalSearch')?.value || '').trim().toLowerCase();
+    if (typeof refreshDashboard === 'function') refreshDashboard(q);
+
+    // Also sync keyword with Master Reports if user is viewing Reports
+    const repKw = document.getElementById('repKeywordInput');
+    if (repKw && document.getElementById('masterReportsSection')?.classList.contains('active')) {
+      repKw.value = q;
+      runUniversalReport();
+    }
+  };
+
+  function toggleRepPeriodInputs() {
+    const pType = document.getElementById('repPeriodType')?.value || 'ALL';
+    if (document.getElementById('repDateBox')) document.getElementById('repDateBox').style.display = pType === 'DATE' ? 'block' : 'none';
+    if (document.getElementById('repMonthBox')) document.getElementById('repMonthBox').style.display = pType === 'MONTH' ? 'block' : 'none';
+    if (document.getElementById('repYearBox')) document.getElementById('repYearBox').style.display = pType === 'YEAR' ? 'block' : 'none';
+    runUniversalReport();
+  }
+
+  function populateRepDoctorDropdown() {
+    const sel = document.getElementById('repDocFilter');
+    if (!sel) return;
+    const prev = sel.value || 'ALL';
+    sel.innerHTML = '<option value="ALL">All Doctors & Departments</option>';
+    const names = new Set();
+    (doctorsList || []).forEach(d => names.add(d.name));
+    (patients || []).forEach(p => { if (p.doctor) names.add(p.doctor); });
+    names.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = n;
+      opt.textContent = n;
+      sel.appendChild(opt);
+    });
+    sel.value = prev;
+  }
+
+  function matchesPeriodFilter(isoDateStr, localDateStr) {
+    const pType = document.getElementById('repPeriodType')?.value || 'ALL';
+    if (pType === 'ALL') return true;
+
+    let iso = isoDateStr || '';
+    if (!iso && localDateStr) {
+      const parsed = new Date(localDateStr);
+      if (!isNaN(parsed)) iso = parsed.toISOString().slice(0, 10);
+    }
+    if (!iso) return false;
+
+    if (pType === 'DATE') {
+      const target = document.getElementById('repDateVal')?.value || '';
+      return iso === target;
+    }
+    if (pType === 'MONTH') {
+      const targetM = document.getElementById('repMonthVal')?.value || '';
+      return iso.startsWith(targetM);
+    }
+    if (pType === 'YEAR') {
+      const targetY = String(document.getElementById('repYearVal')?.value || '');
+      return iso.startsWith(targetY);
+    }
+    return true;
+  }
+
+  function markStaffAttendance() {
+    const name = (document.getElementById('attStaffName')?.value || '').trim();
+    const dept = document.getElementById('attStaffDept')?.value || 'Nursing';
+    const shift = document.getElementById('attShift')?.value || 'Morning';
+    const status = document.getElementById('attStatus')?.value || 'Present';
+    const isoDate = document.getElementById('attDateInput')?.value || new Date().toISOString().slice(0, 10);
+
+    if (!name) { alert('Please enter Staff / Nurse / MO Name.'); return; }
+
+    staffAttendanceList.unshift({
+      id: Date.now(),
+      name, dept, shift, status, isoDate,
+      date: new Date(isoDate).toLocaleDateString(),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+
+    localStorage.setItem('dh_staff_attendance', JSON.stringify(staffAttendanceList));
+    document.getElementById('attStaffName').value = '';
+    document.getElementById('repModuleSelect').value = 'ATTENDANCE';
+    runUniversalReport();
+    alert(`Attendance saved for ${name} (${status})!`);
+  }
+
+  function deleteAttendanceRow(id) {
+    if (confirm('Delete this attendance entry?')) {
+      staffAttendanceList = staffAttendanceList.filter(a => a.id !== id);
+      localStorage.setItem('dh_staff_attendance', JSON.stringify(staffAttendanceList));
+      runUniversalReport();
+    }
+  }
+
+  function runUniversalReport() {
+    populateRepDoctorDropdown();
+    const mod = document.getElementById('repModuleSelect')?.value || 'PATIENTS';
+    const catF = document.getElementById('repCatFilter')?.value || 'ALL';
+    const docF = document.getElementById('repDocFilter')?.value || 'ALL';
+    const kw = (document.getElementById('repKeywordInput')?.value || '').trim().toLowerCase();
+
+    const wrap = document.getElementById('universalReportTableWrap');
+    const strip = document.getElementById('repSummaryStrip');
+    if (!wrap) return;
+
+    if (mod === 'PATIENTS' || mod === 'LAB' || mod === 'WARDS') {
+      const filtered = (patients || []).filter(p => {
+        if (!matchesPeriodFilter(p.isoDate, p.date)) return false;
+        const pCat = p.category || 'Private';
+        if (catF !== 'ALL' && pCat !== catF) return false;
+        const pDoc = p.doctor || 'On-Duty Doctor';
+        if (docF !== 'ALL' && pDoc !== docF) return false;
+        if (mod === 'LAB' && (!p.labTests || p.labTests.length === 0)) return false;
+
+        if (kw) {
+          const blob = `${p.mrNo || ''} ${p.visitId || ''} ${p.attCnic || ''} ${p.name || ''} ${p.father || ''} ${p.mobile || ''} ${p.dept || ''} ${p.doctor || ''} ${p.proc || ''} ${p.location || ''} ${p.bedNo || ''}`.toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      const totalAmt = filtered.reduce((s, x) => s + Number(mod === 'LAB' ? (x.labCharges || 0) : (x.fee || 0)), 0);
+      if (strip) strip.textContent = `Module: ${mod} | Total Records Found: ${filtered.length} | Total Amount: Rs. ${totalAmt.toLocaleString()}`;
+
+      if (mod === 'PATIENTS') {
+        lastUniversalReportTitle = 'Patients_Surgery_Report';
+        lastUniversalExportHeaders = ['MR#', 'Date', 'Category', 'Visit ID', 'CNIC', 'Patient Name', 'Father/Husband', 'Mobile', 'Ward/Room', 'Doctor', 'Surgery/Diagnosis', 'Total Fee'];
+        lastUniversalExportRows = filtered.map(p => [
+          p.mrNo || '-', p.date, p.category || 'Private', p.visitId || 'N/A', p.attCnic || '-',
+          p.name, p.father, p.mobile, `${p.location || ''} ${p.bedNo || ''}`, p.doctor || 'On-Duty Doctor', p.proc, `Rs. ${p.fee || 0}`
+        ]);
+      } else if (mod === 'LAB') {
+        lastUniversalReportTitle = 'Laboratory_Tests_Report';
+        lastUniversalExportHeaders = ['MR#', 'Date', 'Category', 'Visit ID', 'Patient Name', 'Doctor', 'Advised Lab Tests', 'Status', 'Results', 'Lab Fee'];
+        lastUniversalExportRows = filtered.map(p => [
+          p.mrNo || '-', p.date, p.category || 'Private', p.visitId || 'N/A', p.name, p.doctor || '-',
+          (p.labTests || []).join(', '), p.labStatus || 'Pending', p.labResult || '-', `Rs. ${p.labCharges || 0}`
+        ]);
+      } else {
+        lastUniversalReportTitle = 'Ward_Room_NICU_Report';
+        lastUniversalExportHeaders = ['MR#', 'Date', 'Location', 'Bed/Room No', 'Category', 'Patient Name', 'Doctor', 'Status', 'Room Charges'];
+        lastUniversalExportRows = filtered.map(p => [
+          p.mrNo || '-', p.date, p.location || '-', p.bedNo || '-', p.category || 'Private',
+          p.name, p.doctor || '-', p.status || 'Admitted', `Rs. ${p.roomCharges || 0}`
+        ]);
+      }
+    } else if (mod === 'PHARMACY') {
+      const sales = (typeof pharmSales !== 'undefined' ? pharmSales : []).filter(b => {
+        if (!matchesPeriodFilter(b.isoDate, b.date)) return false;
+        if (catF !== 'ALL' && b.billType !== catF) return false;
+        if (kw) {
+          const blob = `${b.billNo} ${b.patientName} ${b.refId} ${b.billType} ${b.items.map(i => i.name).join(' ')}`.toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+      const netSum = sales.reduce((s, x) => s + Number(x.netTotal || 0), 0);
+      if (strip) strip.textContent = `Module: PHARMACY | Total Bills: ${sales.length} | Net Sales: Rs. ${netSum.toLocaleString()}`;
+
+      lastUniversalReportTitle = 'Pharmacy_Sales_Report';
+      lastUniversalExportHeaders = ['Bill#', 'Date', 'Category', 'MR# / Visit ID', 'Patient Name', 'Medicines Issued', 'Returned', 'Net Bill'];
+      lastUniversalExportRows = sales.map(b => [
+        b.billNo, b.date, b.billType, b.refId, b.patientName,
+        b.items.map(i => `${i.name} (x${i.qty})`).join(', '), `Rs. ${b.returnedAmount || 0}`, `Rs. ${b.netTotal}`
+      ]);
+    } else if (mod === 'ATTENDANCE') {
+      const att = staffAttendanceList.filter(a => {
+        if (!matchesPeriodFilter(a.isoDate, a.date)) return false;
+        if (kw) {
+          const blob = `${a.name} ${a.dept} ${a.shift} ${a.status}`.toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+      if (strip) strip.textContent = `Module: STAFF & NURSING ATTENDANCE | Total Entries: ${att.length}`;
+
+      lastUniversalReportTitle = 'Staff_Nursing_Attendance_Report';
+      lastUniversalExportHeaders = ['Date', 'Time', 'Staff / Nurse / MO Name', 'Department / Role', 'Duty Shift', 'Status'];
+      lastUniversalExportRows = att.map(a => [a.date, a.time, a.name, a.dept, a.shift, a.status]);
+    }
+
+    if (lastUniversalExportRows.length === 0) {
+      wrap.innerHTML = '<p style="text-align:center; color:#94a3b8; padding:16px;">No matching records found for selected filters.</p>';
+      return;
+    }
+
+    const thHtml = lastUniversalExportHeaders.map(h => `<th>${h}</th>`).join('');
+    const trHtml = lastUniversalExportRows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('');
+    wrap.innerHTML = `<table><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table>`;
+  }
+
+  function exportUniversalReport(format) {
+    if (!lastUniversalExportRows || lastUniversalExportRows.length === 0) {
+      alert('No report data available to download.');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+
+    if (format === 'excel') {
+      let csv = lastUniversalExportHeaders.map(h => `"${h}"`).join(',') + '\n';
+      lastUniversalExportRows.forEach(r => {
+        csv += r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Doctors_Hospital_${lastUniversalReportTitle}_${stamp}.csv`;
+      a.click();
+    } else if (format === 'word') {
+      const thHtml = lastUniversalExportHeaders.map(h => `<th style="border:1px solid #333; padding:6px; background:#e2e8f0;">${h}</th>`).join('');
+      const trHtml = lastUniversalExportRows.map(r => `<tr>${r.map(c => `<td style="border:1px solid #333; padding:6px;">${c}</td>`).join('')}</tr>`).join('');
+      const wordHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://w3.org">
+        <head><meta charset="utf-8"><title>${lastUniversalReportTitle}</title></head>
+        <body style="font-family:Arial,sans-serif;">
+          <h2 style="text-align:center; color:#15803d; margin-bottom:2px;">DOCTORS HOSPITAL TIMERGARA</h2>
+          <p style="text-align:center; font-size:12px; color:#475569; margin-top:0;">Official Report: <b>${lastUniversalReportTitle.replace(/_/g, ' ')}</b> | Date: ${stamp}</p>
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead><tr>${thHtml}</tr></thead>
+            <tbody>${trHtml}</tbody>
+          </table>
+        </body></html>
+      `;
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Doctors_Hospital_${lastUniversalReportTitle}_${stamp}.doc`;
+      a.click();
+    }
+  }
+
+  runUniversalReport();
+</script>
 </body>
 </html>
