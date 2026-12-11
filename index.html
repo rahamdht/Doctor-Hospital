@@ -5118,5 +5118,115 @@
 
   renderBillingReports();
 </script>
+<!-- ====== SEHAT CARD 1-CLICK SMART PASTE & VISIT ID AUTO-LOOKUP ====== -->
+<script>
+  (function() {
+    const sehatBox = document.getElementById('sehatCardBox');
+    if (sehatBox && !document.getElementById('smartPasteBox')) {
+      const smartDiv = document.createElement('div');
+      smartDiv.id = 'smartPasteBox';
+      smartDiv.style.cssText = 'background:#ecfdf5; border:1px dashed #10b981; border-radius:10px; padding:10px; margin-top:10px;';
+      smartDiv.innerHTML = `
+        <label style="font-size:12px; color:#065f46; font-weight:700; display:block; margin-bottom:5px;">
+          ⚡ Quick Auto-Fill (Paste Sehat Card Slip / Portal Text Here)
+        </label>
+        <textarea id="sehatRawText" rows="2" placeholder="Sehat Card portal ya slip ka text copy kar ke yahan paste karein..." style="width:100%; padding:8px; border:1px solid #a7f3d0; border-radius:8px; font-size:12px; resize:vertical;"></textarea>
+        <button type="button" onclick="parseSehatCardText()" style="margin-top:6px; background:#059669; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; width:100%;">
+          ✨ Auto-Fill Patient Details
+        </button>
+      `;
+      sehatBox.appendChild(smartDiv);
+    }
+
+    // Auto-Lookup when 8-character Visit ID is typed
+    const visitInp = document.getElementById('visitId');
+    if (visitInp) {
+      visitInp.addEventListener('input', function() {
+        const val = this.value.trim().toUpperCase();
+        if (val.length === 8 && Array.isArray(patients)) {
+          const match = patients.find(p => (p.visitId || '').toUpperCase() === val);
+          if (match) {
+            if (document.getElementById('pName')) document.getElementById('pName').value = match.name || '';
+            if (document.getElementById('pFather')) document.getElementById('pFather').value = match.father || '';
+            if (document.getElementById('pAge')) document.getElementById('pAge').value = match.age || '';
+            if (document.getElementById('pMobile')) document.getElementById('pMobile').value = match.mobile || '';
+            if (document.getElementById('pAddress')) document.getElementById('pAddress').value = match.address || '';
+            if (document.getElementById('attCnic')) document.getElementById('attCnic').value = match.attCnic || '';
+          }
+        }
+      });
+    }
+  })();
+
+  function parseSehatCardText() {
+    const raw = (document.getElementById('sehatRawText')?.value || '').trim();
+    if (!raw) {
+      alert('Pehle Sehat Card portal ya slip ka text copy kar ke box mein paste karein.');
+      return;
+    }
+
+    // 1. Extract 8-character Visit ID (e.g. 38167326 or alphanumeric 8-char code)
+    const visitMatch = raw.match(/(?:Visit\s*(?:ID|No|#)?\s*[:\-]?\s*)?([A-Z0-9]{8})\b/i);
+    if (visitMatch && document.getElementById('visitId')) {
+      document.getElementById('visitId').value = visitMatch[1].toUpperCase();
+    }
+
+    // 2. Extract Patient Name
+    const nameMatch = raw.match(/(?:Patient\s*Name|Name)\s*[:\-]\s*([A-Za-z\s\.]{3,40})/i);
+    if (nameMatch && document.getElementById('pName')) {
+      document.getElementById('pName').value = nameMatch[1].split(/\n|S\/O|W\/O|Father|Husband|CNIC|Age|Mobile/i)[0].trim();
+    }
+
+    // 3. Extract Father / Husband Name
+    const fatherMatch = raw.match(/(?:Father\s*Name|Husband\s*Name|S\/O|W\/O|D\/O)\s*[:\-]?\s*([A-Za-z\s\.]{3,40})/i);
+    if (fatherMatch && document.getElementById('pFather')) {
+      document.getElementById('pFather').value = fatherMatch[1].split(/\n|CNIC|Age|Mobile|Gender|Address/i)[0].trim();
+    }
+
+    // 4. Extract Age
+    const ageMatch = raw.match(/(?:Age)\s*[:\-]?\s*(\d{1,3})/i);
+    if (ageMatch && document.getElementById('pAge')) {
+      document.getElementById('pAge').value = ageMatch[1];
+    }
+
+    // 5. Extract Mobile Number (03XX-XXXXXXX or 03XXXXXXXXX)
+    const mobMatch = raw.match(/(03\d{2}[\-\s]?\d{7})/);
+    if (mobMatch && document.getElementById('pMobile')) {
+      document.getElementById('pMobile').value = mobMatch[1].replace(/\s+/g, '');
+    }
+
+    // 6. Extract CNIC (XXXXX-XXXXXXX-X or 13 digits)
+    const cnicMatch = raw.match(/(\d{5}\-\d{7}\-\d|\b\d{13}\b)/);
+    if (cnicMatch && document.getElementById('attCnic')) {
+      document.getElementById('attCnic').value = cnicMatch[1];
+    }
+
+    // 7. Match Diagnosis / Surgery Procedure automatically if mentioned in text
+    const rawLower = raw.toLowerCase();
+    if (typeof proceduresData !== 'undefined') {
+      for (const dept of Object.keys(proceduresData)) {
+        const foundProc = (proceduresData[dept] || []).find(p =>
+          p.name.length > 4 && rawLower.includes(p.name.toLowerCase())
+        );
+        if (foundProc) {
+          const deptSel = document.getElementById('deptSelect');
+          if (deptSel) {
+            deptSel.value = dept;
+            if (typeof updateProcedures === 'function') updateProcedures();
+            if (typeof refreshDoctorDropdown === 'function') refreshDoctorDropdown();
+          }
+          const procSel = document.getElementById('procSelect');
+          if (procSel) {
+            procSel.value = foundProc.name;
+            if (typeof setOfficialRate === 'function') setOfficialRate();
+          }
+          break;
+        }
+      }
+    }
+
+    alert('✨ Sehat Card details auto-fill ho gayi hain! Check kar ke Save karein.');
+  }
+</script>
 </body>
 </html>
