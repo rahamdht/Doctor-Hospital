@@ -6616,5 +6616,182 @@
 
   runUniversalReport();
 </script>
+<!-- ====== MASTER REPORTS, TOP UNIVERSAL SEARCH & STAFF ATTENDANCE UI (PART 1 FIX) ====== -->
+<style>
+  .rep-filter-box {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px; background: #f8fafc; padding: 14px; border-radius: 12px;
+    border: 1px solid #cbd5e1; margin-bottom: 16px; align-items: end;
+  }
+  .rep-filter-box label { display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+  .rep-filter-box input, .rep-filter-box select {
+    width: 100%; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 13px; background: white;
+  }
+  .att-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px; background: #eff6ff; padding: 14px; border-radius: 12px;
+    border: 1px solid #bfdbfe; margin-bottom: 18px; align-items: end;
+  }
+  .att-bar label { display: block; font-size: 11.5px; font-weight: 700; color: #1e40af; margin-bottom: 4px; }
+  .att-bar input, .att-bar select {
+    width: 100%; padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 8px; font-size: 13px; background: white;
+  }
+</style>
+
+<script>
+  (function() {
+    // 1. Add "Reports & Attendance" Tab in Sidebar
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar && !document.getElementById('navMasterReports')) {
+      const nav = document.createElement('div');
+      nav.className = 'nav-item';
+      nav.id = 'navMasterReports';
+      nav.setAttribute('onclick', "switchTab('masterReportsSection', this); runUniversalReport();");
+      nav.innerHTML = '📑 Reports & Attendance';
+      sidebar.appendChild(nav);
+    }
+
+    // 2. Upgrade Top Search Bar Placeholder & Live Search across CNIC, MR#, Visit ID, Doctor, Surgery
+    const topSearch = document.getElementById('globalSearch');
+    if (topSearch) {
+      topSearch.placeholder = 'Search CNIC, MR#, Visit ID, Patient, Doctor, Surgery...';
+      topSearch.style.maxWidth = '440px';
+    }
+
+    // 3. Create Master Reports & Staff Attendance Section inside .content
+    const contentDiv = document.querySelector('.content');
+    if (contentDiv && !document.getElementById('masterReportsSection')) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const thisMonth = todayIso.slice(0, 7);
+      const thisYear = todayIso.slice(0, 4);
+
+      const sec = document.createElement('div');
+      sec.id = 'masterReportsSection';
+      sec.className = 'section';
+      sec.innerHTML = `
+        <div class="card">
+          <h4 style="margin-bottom:4px; color:#1e40af;">🕒 Staff, Nursing, Lab, Pharmacy & Ward Attendance Entry</h4>
+          <p style="font-size:12px; color:#64748b; margin-bottom:12px;">Mark daily duty attendance for Doctors, MO, Nurses, Lab, Pharmacy & Reception staff</p>
+          <div class="att-bar">
+            <div>
+              <label>Staff / Nurse / MO Name *</label>
+              <input type="text" id="attStaffName" placeholder="e.g. Nurse Sara / Dr. Zaib">
+            </div>
+            <div>
+              <label>Department / Role *</label>
+              <select id="attStaffDept">
+                <option value="Nursing">Nursing Staff</option>
+                <option value="Ward">Ward Staff</option>
+                <option value="Laboratory">Laboratory</option>
+                <option value="Pharmacy">Pharmacy</option>
+                <option value="Medical Officer (MO)">Medical Officer (MO)</option>
+                <option value="Reception / Admin">Reception / Admin</option>
+              </select>
+            </div>
+            <div>
+              <label>Duty Shift</label>
+              <select id="attShift">
+                <option value="Morning">Morning Shift</option>
+                <option value="Evening">Evening Shift</option>
+                <option value="Night">Night Shift</option>
+                <option value="Full Day">Full Day</option>
+              </select>
+            </div>
+            <div>
+              <label>Status</label>
+              <select id="attStatus">
+                <option value="Present">✅ Present</option>
+                <option value="Late">⏰ Late</option>
+                <option value="Leave">📋 On Leave</option>
+                <option value="Absent">❌ Absent</option>
+              </select>
+            </div>
+            <div>
+              <label>Date</label>
+              <input type="date" id="attDateInput" value="${todayIso}">
+            </div>
+            <div>
+              <button type="button" onclick="markStaffAttendance()" style="width:100%; background:#2563eb; color:white; border:none; padding:9px 12px; border-radius:8px; font-weight:700; cursor:pointer;">➕ Save Attendance</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div>
+              <h4 style="margin:0; color:#0f172a;">📑 Universal Hospital Search & Date / Monthly / Yearly Reports</h4>
+              <small style="color:#64748b;">Search any CNIC, MR#, Visit ID, Doctor, Surgery, Pharmacy, Lab, Ward or Attendance</small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" onclick="exportUniversalReport('excel')" style="background:#10b981; color:white; border:none; padding:9px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12.5px;">📥 Download Excel (.csv)</button>
+              <button type="button" onclick="exportUniversalReport('word')" style="background:#2563eb; color:white; border:none; padding:9px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:12.5px;">📄 Download MS Word (.doc)</button>
+            </div>
+          </div>
+
+          <div class="rep-filter-box">
+            <div>
+              <label>Department / Module</label>
+              <select id="repModuleSelect" onchange="runUniversalReport()">
+                <option value="PATIENTS">🏥 Patients & Surgeries</option>
+                <option value="PHARMACY">💊 Pharmacy Sales & Meds</option>
+                <option value="LAB">🧪 Laboratory Tests</option>
+                <option value="WARDS">🛏️ Wards, Rooms & NICU</option>
+                <option value="ATTENDANCE">🕒 Staff & Nursing Attendance</option>
+              </select>
+            </div>
+            <div>
+              <label>Time Period Filter</label>
+              <select id="repPeriodType" onchange="toggleRepPeriodInputs()">
+                <option value="ALL">All Time</option>
+                <option value="DATE">📅 Specific Date</option>
+                <option value="MONTH">🗓️ Monthly Wise</option>
+                <option value="YEAR">📆 Yearly Wise</option>
+              </select>
+            </div>
+            <div id="repDateBox" style="display:none;">
+              <label>Select Date</label>
+              <input type="date" id="repDateVal" value="${todayIso}" onchange="runUniversalReport()">
+            </div>
+            <div id="repMonthBox" style="display:none;">
+              <label>Select Month</label>
+              <input type="month" id="repMonthVal" value="${thisMonth}" onchange="runUniversalReport()">
+            </div>
+            <div id="repYearBox" style="display:none;">
+              <label>Enter Year</label>
+              <input type="number" id="repYearVal" value="${thisYear}" min="2020" max="2035" oninput="runUniversalReport()">
+            </div>
+            <div>
+              <label>Category (Sehat / Private)</label>
+              <select id="repCatFilter" onchange="runUniversalReport()">
+                <option value="ALL">All Categories</option>
+                <option value="Sehat Card">💳 Sehat Card</option>
+                <option value="Private">🏥 Private</option>
+              </select>
+            </div>
+            <div>
+              <label>Consultant / Doctor</label>
+              <select id="repDocFilter" onchange="runUniversalReport()">
+                <option value="ALL">All Doctors</option>
+              </select>
+            </div>
+            <div>
+              <label>Search CNIC / MR# / Visit ID / Name</label>
+              <input type="text" id="repKeywordInput" placeholder="Type CNIC, MR#, Visit ID..." oninput="runUniversalReport()">
+            </div>
+          </div>
+
+          <div id="repSummaryStrip" style="background:#f1f5f9; padding:10px 14px; border-radius:8px; font-size:13px; font-weight:700; color:#1e293b; margin-bottom:12px;">
+            Showing All Records
+          </div>
+
+          <div id="universalReportTableWrap" style="overflow-x:auto;"></div>
+        </div>
+      `;
+      contentDiv.appendChild(sec);
+    }
+
+    if (typeof runUniversalReport === 'function') {
+      runUniversalReport();
+    }
+  })();
+</script>
 </body>
 </html>
