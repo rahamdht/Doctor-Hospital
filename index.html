@@ -7540,5 +7540,181 @@
     setInterval(() => pullFromCloud(false), 6000);
   })();
 </script>
+<!-- ====== DIRECT FIREBASE CLOUD SYNC & MULTI-DEVICE LOGIN FIX ====== -->
+<script>
+  (function() {
+    const REAL_FIREBASE_URL = 'https://firebaseio.com';
+    const SYNC_KEYS = [
+      'dh_patients',
+      'dh_doctors',
+      'dh_staff',
+      'dh_pharm_stock',
+      'dh_pharm_sales',
+      'dh_staff_attendance'
+    ];
+
+    let isCloudPulling = false;
+    let lastHash = '';
+
+    function updateCloudPill(txt, bg, col) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = txt;
+        b.style.background = bg;
+        b.style.color = col;
+      }
+    }
+
+    async function pushAllToFirebase() {
+      if (isCloudPulling) return;
+      try {
+        updateCloudPill('☁️ Syncing...', '#fef3c7', '#b45309');
+        const payload = { updatedAt: Date.now() };
+        SYNC_KEYS.forEach(k => {
+          const raw = localStorage.getItem(k);
+          payload[k] = raw ? JSON.parse(raw) : [];
+        });
+
+        const res = await fetch(REAL_FIREBASE_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          lastHash = JSON.stringify(SYNC_KEYS.map(k => payload[k]));
+          updateCloudPill('☁️ Cloud Connected', '#dcfce7', '#15803d');
+        }
+      } catch (e) {
+        updateCloudPill('⚠️ Offline Mode', '#fee2e2', '#dc2626');
+      }
+    }
+
+    async function pullAllFromFirebase(isFirstLoad = false) {
+      try {
+        const res = await fetch(REAL_FIREBASE_URL);
+        if (!res.ok) return null;
+        const data = await res.json();
+
+        if (!data || Object.keys(data).length === 0) {
+          await pushAllToFirebase();
+          return null;
+        }
+
+        const incomingHash = JSON.stringify(SYNC_KEYS.map(k => data[k] || []));
+        if (!isFirstLoad && incomingHash === lastHash) return data;
+
+        isCloudPulling = true;
+        let needPushBack = false;
+
+        SYNC_KEYS.forEach(k => {
+          const cloudArr = Array.isArray(data[k]) ? data[k] : [];
+          const localArr = JSON.parse(localStorage.getItem(k) || '[]');
+
+          if (isFirstLoad && cloudArr.length === 0 && localArr.length > 0) {
+            needPushBack = true;
+          } else if (cloudArr.length > 0 || !isFirstLoad) {
+            localStorage.setItem(k, JSON.stringify(cloudArr));
+          }
+        });
+
+        lastHash = incomingHash;
+
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === 'function') refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        if (typeof runUniversalReport === 'function') runUniversalReport();
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+
+        isCloudPulling = false;
+        updateCloudPill('☁️ Cloud Connected', '#dcfce7', '#15803d');
+
+        if (needPushBack) {
+          await pushAllToFirebase();
+        }
+        return data;
+      } catch (e) {
+        isCloudPulling = false;
+        return null;
+      }
+    }
+
+    // Intercept localStorage saves to push straight to your Firebase URL
+    const rawSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(key, val) {
+      rawSetItem(key, val);
+      if (SYNC_KEYS.includes(key) && !isCloudPulling) {
+        clearTimeout(window._fbSyncTimer);
+        window._fbSyncTimer = setTimeout(pushAllToFirebase, 300);
+      }
+    };
+
+    // Upgrade unlockApp to ALWAYS fetch latest staff logins from Firebase before checking password!
+    window.unlockApp = async function() {
+      const role = document.getElementById('loginRoleSelect')?.value || 'Owner';
+      const user = (document.getElementById('staffUserInput')?.value || '').trim().toLowerCase();
+      const pass = (document.getElementById('passInput')?.value || '').trim();
+
+      if (role === 'Owner') {
+        if (pass === 'raham123') {
+          window.currentSession = { role: 'Owner', name: 'Owner / Admin' };
+          localStorage.setItem('dh_dept_auth_Owner', JSON.stringify(window.currentSession));
+          sessionStorage.setItem('dh_tab_role', 'Owner');
+          if (typeof applyRolePermissions === 'function') applyRolePermissions('Owner', 'Owner / Admin');
+          const lb = document.querySelector('.lock-btn');
+          if (lb) lb.innerHTML = '🚪 Logout (Owner)';
+          document.getElementById('lockScreen').style.display = 'none';
+          document.getElementById('passInput').value = '';
+          pullAllFromFirebase(true);
+        } else {
+          alert('Incorrect Admin Password!');
+        }
+        return;
+      }
+
+      // Pull fresh staff credentials from Firebase Cloud first so ANY mobile/PC can login immediately
+      const btn = document.querySelector('#lockScreen button');
+      const oldTxt = btn ? btn.textContent : '';
+      if (btn) btn.textContent = '⏳ Checking Cloud Login...';
+
+      await pullAllFromFirebase(false);
+
+      if (btn) btn.textContent = oldTxt;
+
+      const latestStaff = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+      const found = latestStaff.find(s =>
+        s.role === role &&
+        String(s.username || '').trim().toLowerCase() === user &&
+        String(s.password || '').trim() === pass
+      );
+
+      if (found) {
+        window.currentSession = { role: found.role, name: found.name };
+        localStorage.setItem('dh_dept_auth_' + found.role, JSON.stringify(window.currentSession));
+        sessionStorage.setItem('dh_tab_role', found.role);
+        if (typeof applyRolePermissions === 'function') applyRolePermissions(found.role, found.name);
+        const lb = document.querySelector('.lock-btn');
+        if (lb) lb.innerHTML = `🚪 Logout (${found.role})`;
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('passInput').value = '';
+        document.getElementById('staffUserInput').value = '';
+      } else {
+        alert('Invalid Username or Password for ' + role + '!\nMake sure Owner has saved this account in Doctors & Staff while online.');
+      }
+    };
+
+    // Sync immediately on page load and every 5 seconds
+    pullAllFromFirebase(true);
+    setInterval(() => pullAllFromFirebase(false), 5000);
+  })();
+</script>
 </body>
 </html>
