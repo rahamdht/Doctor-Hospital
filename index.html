@@ -7419,5 +7419,126 @@
     }
   })();
 </script>
+<!-- ====== LIVE CLOUD DATABASE SYNC (FIREBASE REALTIME SYNC) ====== -->
+<script>
+  (function() {
+    const CLOUD_DB_URL = 'https://firebaseio.com';
+    const SYNC_KEYS = [
+      'dh_patients',
+      'dh_doctors',
+      'dh_staff',
+      'dh_pharm_stock',
+      'dh_pharm_sales',
+      'dh_staff_attendance'
+    ];
+
+    let isPullingFromCloud = false;
+    let lastCloudHash = '';
+
+    const topbar = document.querySelector('.topbar');
+    if (topbar && !document.getElementById('cloudSyncBadge')) {
+      const b = document.createElement('span');
+      b.id = 'cloudSyncBadge';
+      b.style.cssText = 'font-size:11px; font-weight:700; padding:4px 9px; border-radius:99px; background:#dcfce7; color:#15803d; white-space:nowrap;';
+      b.textContent = '☁️ Live Cloud Synced';
+      const userBadge = document.getElementById('activeUserBadge');
+      if (userBadge) userBadge.insertAdjacentElement('beforebegin', b);
+    }
+
+    function setSyncBadge(text, bg, color) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = text;
+        b.style.background = bg;
+        b.style.color = color;
+      }
+    }
+
+    async function pushToCloud() {
+      if (isPullingFromCloud) return;
+      try {
+        setSyncBadge('☁️ Saving...', '#fef3c7', '#b45309');
+        const payload = {};
+        SYNC_KEYS.forEach(k => {
+          const raw = localStorage.getItem(k);
+          payload[k] = raw ? JSON.parse(raw) : [];
+        });
+        payload.updatedAt = Date.now();
+
+        const res = await fetch(CLOUD_DB_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          lastCloudHash = JSON.stringify(SYNC_KEYS.map(k => payload[k]));
+          setSyncBadge('☁️ Live Cloud Synced', '#dcfce7', '#15803d');
+        }
+      } catch (err) {
+        setSyncBadge('⚠️ Offline (Local Saved)', '#fee2e2', '#dc2626');
+      }
+    }
+
+    async function pullFromCloud(isInitial = false) {
+      try {
+        const res = await fetch(CLOUD_DB_URL);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (!data || Object.keys(data).length === 0) {
+          await pushToCloud();
+          return;
+        }
+
+        const incomingHash = JSON.stringify(SYNC_KEYS.map(k => data[k] || []));
+        if (incomingHash === lastCloudHash) return;
+
+        isPullingFromCloud = true;
+        SYNC_KEYS.forEach(k => {
+          if (Array.isArray(data[k])) {
+            const localArr = JSON.parse(localStorage.getItem(k) || '[]');
+            if (!(isInitial && data[k].length === 0 && localArr.length > 0)) {
+              localStorage.setItem(k, JSON.stringify(data[k]));
+            }
+          }
+        });
+        lastCloudHash = incomingHash;
+
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === 'function') refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        if (typeof runUniversalReport === 'function') runUniversalReport();
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+
+        isPullingFromCloud = false;
+        setSyncBadge('☁️ Live Cloud Synced', '#dcfce7', '#15803d');
+
+        if (isInitial) pushToCloud();
+      } catch (err) {
+        isPullingFromCloud = false;
+      }
+    }
+
+    const origSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(key, value) {
+      origSetItem(key, value);
+      if (SYNC_KEYS.includes(key) && !isPullingFromCloud) {
+        clearTimeout(window._cloudPushTimer);
+        window._cloudPushTimer = setTimeout(pushToCloud, 350);
+      }
+    };
+
+    pullFromCloud(true);
+    setInterval(() => pullFromCloud(false), 6000);
+  })();
+</script>
 </body>
 </html>
