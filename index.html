@@ -6792,6 +6792,326 @@
       runUniversalReport();
     }
   })();
-</script>          
+</script>
+<!-- ====== UNIVERSAL EVERYWHERE SEARCH MODULE (PART 1: TOP LIVE DROPDOWN & STYLES) ====== -->
+<style>
+  .topbar { position: relative; }
+  #globalLiveDrop {
+    display: none; position: absolute; top: 64px; left: 24px; right: 24px; max-width: 680px;
+    background: #ffffff; border: 2px solid #635bff; border-radius: 14px;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25); z-index: 12000;
+    max-height: 420px; overflow-y: auto; padding: 12px;
+  }
+  .g-res-card {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px;
+    margin-bottom: 8px; background: #f8fafc; transition: 0.15s;
+  }
+  .g-res-card:hover { background: #eef2ff; border-color: #818cf8; }
+  .tab-search-strip {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    background: #f1f5f9; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px;
+  }
+  .tab-search-strip input {
+    flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid #cbd5e1;
+    border-radius: 8px; font-size: 13px; background: white; outline: none;
+  }
+  .tab-search-strip select {
+    padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px;
+    font-size: 13px; background: white; font-weight: 600;
+  }
+</style>
+
+<script>
+  (function() {
+    // 1. Create Floating Instant Search Results Box under Topbar
+    const topbar = document.querySelector('.topbar');
+    if (topbar && !document.getElementById('globalLiveDrop')) {
+      const drop = document.createElement('div');
+      drop.id = 'globalLiveDrop';
+      topbar.appendChild(drop);
+    }
+
+    // 2. Add Dedicated Search & Sehat Card / Private Filter inside Patients Record Tab
+    const patCard = document.querySelector('#patientsList .card');
+    const patTableWrap = patCard?.querySelector('div[style*="overflow-x:auto"]');
+    if (patCard && patTableWrap && !document.getElementById('patTabSearch')) {
+      const strip = document.createElement('div');
+      strip.className = 'tab-search-strip';
+      strip.innerHTML = `
+        <input type="text" id="patTabSearch" placeholder="🔍 Search Patient Name, MR#, Visit ID, CNIC, Mobile or Doctor..." oninput="runPatTabFilter()">
+        <select id="patTabCatFilter" onchange="runPatTabFilter()">
+          <option value="ALL">All (Sehat Card + Private)</option>
+          <option value="Sehat Card">💳 Sehat Card Only</option>
+          <option value="Private">🏥 Private Only</option>
+        </select>
+        <select id="patTabStatusFilter" onchange="runPatTabFilter()">
+          <option value="ALL">All Status</option>
+          <option value="Admitted">🟢 Admitted</option>
+          <option value="Discharged">🔵 Discharged</option>
+        </select>
+      `;
+      patTableWrap.insertAdjacentElement('beforebegin', strip);
+    }
+
+    // 3. Add Search Bar inside Doctors & Staff Tab
+    const docStaffSec = document.getElementById('doctorsStaff');
+    if (docStaffSec && !document.getElementById('docStaffSearch')) {
+      const sBar = document.createElement('div');
+      sBar.className = 'tab-search-strip';
+      sBar.innerHTML = `<input type="text" id="docStaffSearch" placeholder="🔍 Search Doctor Name, Department, PMDC, Mobile or Staff Role..." oninput="filterDocAndStaffLists()">`;
+      docStaffSec.insertAdjacentElement('afterbegin', sBar);
+    }
+
+    // 4. Add Search Bar inside Departments (18) Tab
+    const deptCard = document.querySelector('#departments .card');
+    const deptListEl = document.getElementById('deptRatesList');
+    if (deptCard && deptListEl && !document.getElementById('deptProcSearch')) {
+      const dBar = document.createElement('div');
+      dBar.className = 'tab-search-strip';
+      dBar.innerHTML = `<input type="text" id="deptProcSearch" placeholder="🔍 Search any Surgery, Operation, Medical Case or Department..." oninput="searchAllDepartmentsAndSurgeries()">`;
+      deptListEl.insertAdjacentElement('beforebegin', dBar);
+    }
+
+    // 5. Add Search Bar inside Wards, Rooms & NICU Tab
+    const wardsCard = document.querySelector('#wards .card');
+    const wardSumEl = document.getElementById('wardSummaryCards');
+    if (wardsCard && wardSumEl && !document.getElementById('wardLiveSearch')) {
+      const wBar = document.createElement('div');
+      wBar.className = 'tab-search-strip';
+      wBar.innerHTML = `<input type="text" id="wardLiveSearch" placeholder="🔍 Search Occupied Bed, Room#, NICU or Admitted Patient Name..." oninput="filterWardsByQuery()">`;
+      wardSumEl.insertAdjacentElement('beforebegin', wBar);
+    }
+  })();
+</script>
+<!-- ====== UNIVERSAL EVERYWHERE SEARCH MODULE (PART 2: LIVE SEARCH ENGINE) ====== -->
+<script>
+  // 1. Top Global Instant Search Popup (Shows Patients, Sehat Card / Private, Lab & Pharmacy Bills immediately)
+  window.filterPatients = function() {
+    const raw = (document.getElementById('globalSearch')?.value || '').trim();
+    const q = raw.toLowerCase();
+    const drop = document.getElementById('globalLiveDrop');
+
+    if (typeof refreshDashboard === 'function') refreshDashboard(q);
+    if (!drop) return;
+
+    if (!q) {
+      drop.style.display = 'none';
+      drop.innerHTML = '';
+      return;
+    }
+
+    const matchedPatients = (patients || []).filter(p =>
+      String(p.mrNo || '').includes(q) ||
+      (p.visitId || '').toLowerCase().includes(q) ||
+      (p.attCnic || '').toLowerCase().includes(q) ||
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.father || '').toLowerCase().includes(q) ||
+      (p.mobile || '').includes(q) ||
+      (p.doctor || '').toLowerCase().includes(q) ||
+      (p.proc || '').toLowerCase().includes(q) ||
+      (p.category || '').toLowerCase().includes(q)
+    );
+
+    const matchedPharm = (typeof pharmSales !== 'undefined' ? pharmSales : []).filter(b =>
+      String(b.billNo || '').includes(q) ||
+      (b.refId || '').toLowerCase().includes(q) ||
+      (b.patientName || '').toLowerCase().includes(q) ||
+      (b.billType || '').toLowerCase().includes(q)
+    );
+
+    let html = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e2e8f0;">
+        <span style="font-size:12px; font-weight:800; color:#4f46e5;">🔍 Search Results for "${raw}" (${matchedPatients.length} Patients, ${matchedPharm.length} Pharmacy Bills)</span>
+        <button type="button" onclick="closeGlobalLiveDrop()" style="background:#fee2e2; color:#dc2626; border:none; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">✖ Close</button>
+      </div>
+    `;
+
+    if (matchedPatients.length === 0 && matchedPharm.length === 0) {
+      html += `<div style="text-align:center; color:#64748b; padding:14px; font-size:13px;">No patient, MR#, Visit ID, or bill found matching "<b>${raw}</b>".</div>`;
+    } else {
+      matchedPatients.slice(0, 8).forEach(p => {
+        const isSehat = p.category === 'Sehat Card';
+        html += `
+          <div class="g-res-card">
+            <div>
+              <span class="pill ${isSehat ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+              <b style="margin-left:5px;">MR#${p.mrNo || '-'} — ${p.name}</b> <small>(S/O ${p.father})</small>
+              <div style="font-size:11.5px; color:#475569; margin-top:3px;">
+                ${isSehat ? `Visit ID: <b>${p.visitId}</b> • ` : ''}${p.location || ''} ${p.bedNo || ''} • <b>${p.doctor || ''}</b> • ${p.proc}
+              </div>
+            </div>
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+              <button type="button" onclick="closeGlobalLiveDrop(); printPatient7Pages(${p.id});" style="background:#16a34a; color:white; border:none; padding:5px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🖨️ File</button>
+              <button type="button" onclick="closeGlobalLiveDrop(); openPatientInList('${p.mrNo || p.name}');" style="background:#4f46e5; color:white; border:none; padding:5px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">👁️ View</button>
+            </div>
+          </div>
+        `;
+      });
+
+      matchedPharm.slice(0, 4).forEach(b => {
+        html += `
+          <div class="g-res-card" style="background:#ecfdf5;">
+            <div>
+              <span class="pill pill-green">💊 Pharmacy Bill #${b.billNo}</span>
+              <b style="margin-left:5px;">${b.patientName}</b> <small>(${b.refId} • ${b.billType})</small>
+              <div style="font-size:11.5px; color:#065f46; margin-top:3px;">Net Bill: <b>Rs. ${b.netTotal}</b> • Date: ${b.date}</div>
+            </div>
+            <button type="button" onclick="closeGlobalLiveDrop(); printPharmacyBill(${b.id});" style="background:#059669; color:white; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🖨️ Med Bill</button>
+          </div>
+        `;
+      });
+    }
+
+    drop.innerHTML = html;
+    drop.style.display = 'block';
+  };
+
+  function closeGlobalLiveDrop() {
+    const drop = document.getElementById('globalLiveDrop');
+    if (drop) drop.style.display = 'none';
+  }
+
+  function openPatientInList(key) {
+    const nav = Array.from(document.querySelectorAll('.sidebar .nav-item')).find(n => (n.getAttribute('onclick') || '').includes('patientsList'));
+    if (typeof switchTab === 'function') switchTab('patientsList', nav);
+    const inp = document.getElementById('patTabSearch');
+    if (inp) {
+      inp.value = key;
+      runPatTabFilter();
+    }
+  }
+
+  // 2. Patients Record Tab Dedicated Search + Sehat Card / Private + Status Filter
+  function runPatTabFilter() {
+    const q = (document.getElementById('patTabSearch')?.value || '').trim().toLowerCase();
+    const catF = document.getElementById('patTabCatFilter')?.value || 'ALL';
+    const stF = document.getElementById('patTabStatusFilter')?.value || 'ALL';
+    const fullBody = document.getElementById('fullTableBody');
+    if (!fullBody) return;
+
+    const filtered = (patients || []).filter(p => {
+      const pCat = p.category || 'Private';
+      const pSt = p.status || 'Admitted';
+      if (catF !== 'ALL' && pCat !== catF) return false;
+      if (stF !== 'ALL' && pSt !== stF) return false;
+      if (q) {
+        const blob = `${p.mrNo || ''} ${p.visitId || ''} ${p.attCnic || ''} ${p.name || ''} ${p.father || ''} ${p.mobile || ''} ${p.dept || ''} ${p.doctor || ''} ${p.proc || ''} ${p.location || ''} ${p.bedNo || ''}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      fullBody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#94a3b8; padding:16px;">No matching patients found.</td></tr>';
+      return;
+    }
+
+    fullBody.innerHTML = filtered.map(p => `
+      <tr>
+        <td><b>#${p.mrNo || '-'}</b></td>
+        <td>${p.date}</td>
+        <td>
+          <span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+          ${p.category === 'Sehat Card' ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}
+          ${p.location ? `<br><span class="pill pill-blue" style="display:inline-block; margin-top:3px;">${p.location} • ${p.bedNo}</span>` : ''}
+        </td>
+        <td><b>${p.name}</b><br><small>${p.mobile}</small>${p.address ? `<br><small style="color:#64748b;">${p.address}</small>` : ''}</td>
+        <td>${p.father}</td>
+        <td>${p.dept}<br><small style="color:#64748b;">${p.doctor || ''}</small></td>
+        <td>${p.proc}</td>
+        <td>Rs. ${p.fee}${p.roomCharges ? `<br><small style="color:#64748b;">(Bed/Room: Rs.${p.roomCharges})</small>` : ''}</td>
+        <td><span class="pill ${p.status === 'Discharged' ? 'pill-blue' : 'pill-green'}">${p.status || 'Admitted'}</span></td>
+        <td>
+          <button onclick="printPatient7Pages(${p.id})" style="background:#16a34a; color:white; border:none; padding:5px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;">🖨️ Print 8-Page</button>
+          ${p.status !== 'Discharged' ? `<button onclick="dischargePatient(${p.id})" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block;">Discharge</button>` : ''}
+          <button onclick="deletePatient(${p.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  // 3. Doctors & Staff Live Search
+  function filterDocAndStaffLists() {
+    const q = (document.getElementById('docStaffSearch')?.value || '').trim().toLowerCase();
+    const docBox = document.getElementById('doctorsListContainer');
+    const stBox = document.getElementById('staffListContainer');
+
+    if (docBox) {
+      const fDocs = (doctorsList || []).filter(d =>
+        `${d.name} ${d.dept} ${d.type} ${d.pmdc || ''} ${d.mobile || ''}`.toLowerCase().includes(q)
+      );
+      docBox.innerHTML = fDocs.length === 0
+        ? '<p style="font-size:12px; color:#94a3b8;">No matching doctors found.</p>'
+        : fDocs.map(d => `
+          <div class="sub-list-item">
+            <div>
+              <b>${d.name}</b> <span class="pill pill-blue">${d.type}</span>
+              <br><small><b>Dept:</b> ${d.dept} | <b>PMDC:</b> ${d.pmdc || 'N/A'} | <b>Mob:</b> ${d.mobile || 'N/A'}</small>
+            </div>
+            <button onclick="deleteDoctor(${d.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </div>
+        `).join('');
+    }
+
+    if (stBox) {
+      const fStaff = (staffList || []).filter(s =>
+        `${s.name} ${s.role} ${s.username}`.toLowerCase().includes(q)
+      );
+      stBox.innerHTML = fStaff.length === 0
+        ? '<p style="font-size:12px; color:#94a3b8;">No matching staff found.</p>'
+        : fStaff.map(s => `
+          <div class="sub-list-item">
+            <div><b>${s.name}</b> <span class="pill pill-purple">${s.role}</span><br><small>User: <b>${s.username}</b> | Pass: <b>${s.password}</b></small></div>
+            <button onclick="deleteStaff(${s.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Delete</button>
+          </div>
+        `).join('');
+    }
+  }
+
+  // 4. Departments & Surgeries Live Search
+  function searchAllDepartmentsAndSurgeries() {
+    const q = (document.getElementById('deptProcSearch')?.value || '').trim().toLowerCase();
+    const box = document.getElementById('deptRatesList');
+    if (!box || typeof proceduresData === 'undefined') return;
+
+    if (!q) {
+      if (typeof renderDeptRates === 'function') renderDeptRates();
+      return;
+    }
+
+    let matches = [];
+    Object.keys(proceduresData).forEach(dept => {
+      (proceduresData[dept] || []).forEach(proc => {
+        if (dept.toLowerCase().includes(q) || proc.name.toLowerCase().includes(q)) {
+          matches.push({ dept, name: proc.name, rate: proc.rate || 0 });
+        }
+      });
+    });
+
+    if (matches.length === 0) {
+      box.innerHTML = `<p style="color:#94a3b8;">No surgery or department matching "<b>${q}</b>".</p>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <p style="font-size:12.5px; color:#4f46e5; font-weight:700; margin-bottom:8px;">Found ${matches.length} Matching Surgeries / Procedures:</p>
+      <table>
+        <thead><tr><th>S#</th><th>Department</th><th>Operation / Procedure Name</th><th>Official Rate</th></tr></thead>
+        <tbody>
+          ${matches.slice(0, 60).map((m, i) => `<tr><td>${i + 1}</td><td><span class="pill pill-blue">${m.dept}</span></td><td><b>${m.name}</b></td><td>Rs. ${m.rate}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function filterWardsByQuery() {
+    const q = (document.getElementById('wardLiveSearch')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('#wardDetailedMap .bed-chip').forEach(chip => {
+      const txt = chip.textContent.toLowerCase();
+      chip.style.display = (!q || txt.includes(q)) ? 'inline-block' : 'none';
+    });
+  }
+</script>
 </body>
 </html>
