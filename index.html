@@ -8109,5 +8109,169 @@
     };
   })();
 </script>
+<!-- ====== PHARMACY ADMITTED PATIENTS & SURGERY KIT TRACKER (PART 1: UI) ====== -->
+<script>
+  (function() {
+    const pharmSec = document.getElementById('pharmacySection');
+    if (!pharmSec || document.getElementById('pharmSurgeryBoard')) return;
+
+    const boardDiv = document.createElement('div');
+    boardDiv.id = 'pharmSurgeryBoard';
+    boardDiv.className = 'card';
+    boardDiv.style.marginBottom = '18px';
+    boardDiv.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h4 style="margin:0; color:#1e3a8a;">🏥 Admitted Patients & Surgery Medicine Kit Status</h4>
+          <small style="color:#64748b;">Live list of admitted patients, scheduled surgeries & OT medicine kit readiness</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span id="phAdmTotalBadge" style="background:#e0e7ff; color:#1e3a8a; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:800;">🏥 Admitted: 0</span>
+          <span id="phKitReadyBadge" style="background:#dcfce7; color:#15803d; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:800;">✅ Kit Tayyar: 0</span>
+          <span id="phKitPendingBadge" style="background:#fef3c7; color:#b45309; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:800;">⏳ Kit Baqi: 0</span>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <input type="text" id="phAdmSearch" placeholder="🔍 Search Admitted Patient, MR#, Visit ID, Doctor or Surgery..." oninput="renderPharmAdmittedBoard()" style="flex:1; min-width:210px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+        <select id="phKitFilter" onchange="renderPharmAdmittedBoard()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700;">
+          <option value="ALL">All Admitted Patients</option>
+          <option value="PENDING">⏳ Surgery Kit Baqi (Pending)</option>
+          <option value="READY">✅ Surgery Kit Tayyar (Ready)</option>
+        </select>
+      </div>
+
+      <div style="overflow-x:auto; max-height:340px;">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>MR# / Date</th>
+              <th>Patient & Ward/Room</th>
+              <th>Category</th>
+              <th>Doctor & Surgery / Operation</th>
+              <th>Surgery Med Kit Status</th>
+              <th>Quick Action</th>
+            </tr>
+          </thead>
+          <tbody id="phAdmittedBoardBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    // Insert right after the top 4 KPI cards in Pharmacy section
+    const kpiGrid = pharmSec.querySelector('.pharm-kpi-grid');
+    if (kpiGrid) {
+      kpiGrid.insertAdjacentElement('afterend', boardDiv);
+    } else {
+      pharmSec.insertAdjacentElement('afterbegin', boardDiv);
+    }
+  })();
+</script>
+<!-- ====== PHARMACY ADMITTED PATIENTS & SURGERY KIT TRACKER (PART 2: LOGIC) ====== -->
+<script>
+  function toggleSurgeryKitStatus(patientId) {
+    const p = (patients || []).find(x => x.id === patientId);
+    if (!p) return;
+    p.surgeryKitReady = !p.surgeryKitReady;
+    localStorage.setItem('dh_patients', JSON.stringify(patients));
+    renderPharmAdmittedBoard();
+  }
+
+  function quickIssueMedsForPatient(patientId) {
+    const p = (patients || []).find(x => x.id === patientId);
+    if (!p) return;
+
+    // Switch to Issue Medicine & Billing pane and auto-fill this patient
+    const issueBtn = document.querySelector('#pharmacySection .pharm-sub-btn');
+    if (typeof switchPharmPane === 'function') {
+      switchPharmPane('phPaneIssue', issueBtn);
+    }
+
+    const lookupInp = document.getElementById('phLookupInput');
+    if (lookupInp) {
+      lookupInp.value = p.category === 'Sehat Card' && p.visitId ? p.visitId : String(p.mrNo || '');
+      if (typeof lookupPharmacyPatient === 'function') lookupPharmacyPatient();
+    }
+    document.getElementById('phPaneIssue')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function renderPharmAdmittedBoard() {
+    const tbody = document.getElementById('phAdmittedBoardBody');
+    if (!tbody) return;
+
+    const admittedList = (patients || []).filter(p => (p.status || 'Admitted') !== 'Discharged');
+    const readyCount = admittedList.filter(p => p.surgeryKitReady === true).length;
+    const pendingCount = admittedList.length - readyCount;
+
+    if (document.getElementById('phAdmTotalBadge')) {
+      document.getElementById('phAdmTotalBadge').textContent = `🏥 Admitted: ${admittedList.length}`;
+    }
+    if (document.getElementById('phKitReadyBadge')) {
+      document.getElementById('phKitReadyBadge').textContent = `✅ Kit Tayyar: ${readyCount}`;
+    }
+    if (document.getElementById('phKitPendingBadge')) {
+      document.getElementById('phKitPendingBadge').textContent = `⏳ Kit Baqi: ${pendingCount}`;
+    }
+
+    const q = (document.getElementById('phAdmSearch')?.value || '').trim().toLowerCase();
+    const kitFilter = document.getElementById('phKitFilter')?.value || 'ALL';
+
+    const filtered = admittedList.filter(p => {
+      const isReady = p.surgeryKitReady === true;
+      if (kitFilter === 'READY' && !isReady) return false;
+      if (kitFilter === 'PENDING' && isReady) return false;
+      if (q) {
+        const blob = `${p.mrNo || ''} ${p.visitId || ''} ${p.name || ''} ${p.father || ''} ${p.doctor || ''} ${p.dept || ''} ${p.proc || ''} ${p.location || ''} ${p.bedNo || ''}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:14px;">No admitted patients found for selected filter.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(p => {
+      const isReady = p.surgeryKitReady === true;
+      const isSehat = p.category === 'Sehat Card';
+      return `
+        <tr style="${isReady ? 'background:#f0fdf4;' : ''}">
+          <td><b>#${p.mrNo || '-'}</b><br><small>${p.date}</small></td>
+          <td><b>${p.name}</b> (${p.age || '-'}y)<br><small style="color:#475569;">${p.location || 'Ward'} ${p.bedNo ? '• ' + p.bedNo : ''}</small></td>
+          <td>
+            <span class="pill ${isSehat ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>
+            ${isSehat ? `<br><small>ID: <b>${p.visitId}</b></small>` : ''}
+          </td>
+          <td><b>${p.proc}</b><br><small style="color:#4f46e5;">${p.doctor || 'On-Duty Doctor'} (${p.dept})</small></td>
+          <td>
+            <button type="button" onclick="toggleSurgeryKitStatus(${p.id})" style="background:${isReady ? '#16a34a' : '#f59e0b'}; color:white; border:none; padding:6px 11px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
+              ${isReady ? '✅ Kit Tayyar (Ready)' : '⏳ Kit Baqi (Pending)'}
+            </button>
+          </td>
+          <td>
+            <button type="button" onclick="quickIssueMedsForPatient(${p.id})" style="background:#0284c7; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:11.5px; font-weight:700; cursor:pointer;">
+              🧾 Issue Meds
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  const prevPharmRefresh = window.refreshPharmacyAll;
+  window.refreshPharmacyAll = function() {
+    if (prevPharmRefresh) prevPharmRefresh();
+    renderPharmAdmittedBoard();
+  };
+
+  const prevDashRefreshForKit = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    if (prevDashRefreshForKit) prevDashRefreshForKit(filterText);
+    renderPharmAdmittedBoard();
+  };
+
+  renderPharmAdmittedBoard();
+</script>
 </body>
 </html>
