@@ -4652,6 +4652,471 @@
   // Run once on load for initial department (DENTAL)
   refreshDoctorDropdown();
 </script>
+<!-- ====== DAILY CASH & CONSULTANT OPERATION BILLING REPORTS MODULE (PART 1) ====== -->
+<style>
+  .bill-filter-bar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+    background: #f8fafc; padding: 14px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 18px;
+  }
+  .bill-filter-item { flex: 1; min-width: 150px; }
+  .bill-filter-item label { display: block; font-size: 11.5px; font-weight: 700; color: #475569; margin-bottom: 4px; }
+  .bill-filter-item input, .bill-filter-item select {
+    width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: white;
+  }
+  .fin-cards-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px;
+  }
+  .fin-card {
+    padding: 16px; border-radius: 14px; border: 1px solid #e2e8f0; background: #ffffff;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  }
+  .fin-card span { font-size: 12px; color: #64748b; font-weight: 600; display: block; }
+  .fin-card h3 { font-size: 20px; font-weight: 800; margin-top: 4px; }
+</style>
 
+<script>
+  (function() {
+    const billingSec = document.getElementById('billing');
+    if (billingSec) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      billingSec.innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+              <h4 style="margin:0;">💳 Daily Cash, Consultant Operation Billing & Reports</h4>
+              <p style="font-size:12.5px; color:#64748b; margin-top:3px;">Date-wise cash collection, Sehat Card billing & Doctor/Consultant surgery breakdown</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" onclick="printDailyBillingReport()" style="background:#4f46e5; color:white; border:none; padding:9px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px;">🖨️ Print Daily Cash Report</button>
+              <button type="button" onclick="exportFilteredBillingCSV()" style="background:#10b981; color:white; border:none; padding:9px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px;">📥 Export Report (Excel)</button>
+            </div>
+          </div>
+
+          <div class="bill-filter-bar">
+            <div class="bill-filter-item">
+              <label>Date Filter Mode</label>
+              <select id="billDateMode" onchange="toggleBillDateMode()">
+                <option value="TODAY">📅 Today's Cash & Billing</option>
+                <option value="CUSTOM">🗓️ Specific Date</option>
+                <option value="ALL">📊 All Time Records</option>
+              </select>
+            </div>
+            <div class="bill-filter-item" id="billCustomDateBox" style="display:none;">
+              <label>Select Date</label>
+              <input type="date" id="billSpecificDate" value="${todayIso}" onchange="renderBillingReports()">
+            </div>
+            <div class="bill-filter-item">
+              <label>Admission Category</label>
+              <select id="billCatFilter" onchange="renderBillingReports()">
+                <option value="ALL">All (Private + Sehat Card)</option>
+                <option value="Private">🏥 Private Cash Only</option>
+                <option value="Sehat Card">💳 Sehat Card Only</option>
+              </select>
+            </div>
+            <div class="bill-filter-item">
+              <label>Filter by Consultant / Doctor</label>
+              <select id="billDocFilter" onchange="renderBillingReports()">
+                <option value="ALL">All Doctors & Consultants</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="fin-cards-grid">
+            <div class="fin-card" style="border-left:4px solid #10b981;">
+              <span>🏥 Private Cash Collected</span>
+              <h3 id="finPrivateCash" style="color:#15803d;">Rs. 0</h3>
+            </div>
+            <div class="fin-card" style="border-left:4px solid #0ea5e9;">
+              <span>💳 Sehat Card Billing</span>
+              <h3 id="finSehatCard" style="color:#0369a1;">Rs. 0</h3>
+            </div>
+            <div class="fin-card" style="border-left:4px solid #f59e0b;">
+              <span>🛏️ Room / Ward & 🧪 Lab Total</span>
+              <h3 id="finExtrasTotal" style="color:#b45309;">Rs. 0</h3>
+            </div>
+            <div class="fin-card" style="border-left:4px solid #635bff;">
+              <span>💰 Grand Total Revenue</span>
+              <h3 id="finGrandTotal" style="color:#4f46e5;">Rs. 0</h3>
+            </div>
+          </div>
+
+          <h4 style="margin-top:10px; color:#1e293b;">👨‍⚕️ Doctor & Consultant-Wise Operation & Procedure Billing</h4>
+          <div style="overflow-x:auto; margin-bottom:22px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>S#</th>
+                  <th>Consultant / Doctor Name</th>
+                  <th>Department</th>
+                  <th>Total Cases</th>
+                  <th>Private Cash</th>
+                  <th>Sehat Card</th>
+                  <th>Total Billing</th>
+                </tr>
+              </thead>
+              <tbody id="consultantBillingBody"></tbody>
+            </table>
+          </div>
+
+          <h4 style="color:#1e293b;">🧾 Detailed Patient Billing Ledger (Filtered)</h4>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>MR #</th>
+                  <th>Date</th>
+                  <th>Patient Name</th>
+                  <th>Type / Visit ID</th>
+                  <th>Consultant / Doctor</th>
+                  <th>Operation / Procedure</th>
+                  <th>Proc. Fee</th>
+                  <th>Room + Lab</th>
+                  <th>Total Paid/Billed</th>
+                </tr>
+              </thead>
+              <tbody id="detailedLedgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+  })();
+</script>
+<!-- ====== DAILY CASH & CONSULTANT OPERATION BILLING REPORTS MODULE (PART 2) ====== -->
+<script>
+  // Store ISO Date (YYYY-MM-DD) on every new admission for exact daily filtering
+  const prevSaveForBilling = window.savePatient;
+  window.savePatient = function() {
+    const beforeLen = patients.length;
+    prevSaveForBilling();
+    if (patients.length > beforeLen) {
+      patients[0].isoDate = new Date().toISOString().slice(0, 10);
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+      renderBillingReports();
+    }
+  };
+
+  function toggleBillDateMode() {
+    const mode = document.getElementById('billDateMode')?.value;
+    const customBox = document.getElementById('billCustomDateBox');
+    if (customBox) {
+      customBox.style.display = (mode === 'CUSTOM') ? 'block' : 'none';
+    }
+    renderBillingReports();
+  }
+
+  function populateBillingDoctorFilter() {
+    const sel = document.getElementById('billDocFilter');
+    if (!sel) return;
+    const prevVal = sel.value || 'ALL';
+    sel.innerHTML = '<option value="ALL">All Doctors & Consultants</option>';
+
+    const docNames = new Set();
+    (doctorsList || []).forEach(d => docNames.add(d.name));
+    (patients || []).forEach(p => { if (p.doctor) docNames.add(p.doctor); });
+
+    docNames.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    });
+    sel.value = prevVal;
+  }
+
+  function getFilteredBillingRecords() {
+    const mode = document.getElementById('billDateMode')?.value || 'TODAY';
+    const customDate = document.getElementById('billSpecificDate')?.value || '';
+    const catFilter = document.getElementById('billCatFilter')?.value || 'ALL';
+    const docFilter = document.getElementById('billDocFilter')?.value || 'ALL';
+
+    const todayLocal = new Date().toLocaleDateString();
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    return (patients || []).filter(p => {
+      // Date Match
+      if (mode === 'TODAY') {
+        const matchToday = (p.isoDate === todayIso) || (p.date === todayLocal);
+        if (!matchToday) return false;
+      } else if (mode === 'CUSTOM' && customDate) {
+        const parts = customDate.split('-'); // YYYY-MM-DD
+        const targetLocal = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).toLocaleDateString();
+        const matchCustom = (p.isoDate === customDate) || (p.date === targetLocal);
+        if (!matchCustom) return false;
+      }
+
+      // Category Match
+      const pCat = p.category || 'Private';
+      if (catFilter !== 'ALL' && pCat !== catFilter) return false;
+
+      // Doctor Match
+      const pDoc = p.doctor || 'On-Duty Doctor';
+      if (docFilter !== 'ALL' && pDoc !== docFilter) return false;
+
+      return true;
+    });
+  }
+
+  function renderBillingReports() {
+    populateBillingDoctorFilter();
+    const records = getFilteredBillingRecords();
+
+    let privateTotal = 0;
+    let sehatTotal = 0;
+    let roomLabTotal = 0;
+    let grandTotal = 0;
+
+    const docMap = {};
+
+    records.forEach(p => {
+      const fee = Number(p.fee || 0);
+      const room = Number(p.roomCharges || 0);
+      const lab = Number(p.labCharges || 0);
+      const cat = p.category || 'Private';
+      const doc = p.doctor || 'On-Duty Doctor';
+
+      grandTotal += fee;
+      roomLabTotal += (room + lab);
+      if (cat === 'Sehat Card') {
+        sehatTotal += fee;
+      } else {
+        privateTotal += fee;
+      }
+
+      if (!docMap[doc]) {
+        docMap[doc] = {
+          name: doc,
+          dept: p.dept || '-',
+          cases: 0,
+          privateCash: 0,
+          sehatCard: 0,
+          total: 0
+        };
+      }
+      docMap[doc].cases += 1;
+      docMap[doc].total += fee;
+      if (cat === 'Sehat Card') {
+        docMap[doc].sehatCard += fee;
+      } else {
+        docMap[doc].privateCash += fee;
+      }
+    });
+
+    if (document.getElementById('finPrivateCash')) document.getElementById('finPrivateCash').textContent = 'Rs. ' + privateTotal.toLocaleString();
+    if (document.getElementById('finSehatCard')) document.getElementById('finSehatCard').textContent = 'Rs. ' + sehatTotal.toLocaleString();
+    if (document.getElementById('finExtrasTotal')) document.getElementById('finExtrasTotal').textContent = 'Rs. ' + roomLabTotal.toLocaleString();
+    if (document.getElementById('finGrandTotal')) document.getElementById('finGrandTotal').textContent = 'Rs. ' + grandTotal.toLocaleString();
+
+    // Render Consultant / Doctor Summary Table
+    const docBody = document.getElementById('consultantBillingBody');
+    const docArray = Object.values(docMap).sort((a, b) => b.total - a.total);
+    if (docBody) {
+      if (docArray.length === 0) {
+        docBody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">No operation or billing records found for selected filter</td></tr>';
+      } else {
+        docBody.innerHTML = docArray.map((d, idx) => `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><b>${d.name}</b></td>
+            <td>${d.dept}</td>
+            <td><span class="pill pill-blue">${d.cases} Cases</span></td>
+            <td style="color:#15803d; font-weight:700;">Rs. ${d.privateCash.toLocaleString()}</td>
+            <td style="color:#0369a1; font-weight:700;">Rs. ${d.sehatCard.toLocaleString()}</td>
+            <td style="color:#4f46e5; font-weight:800;">Rs. ${d.total.toLocaleString()}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // Render Detailed Patient Ledger Table
+    const ledBody = document.getElementById('detailedLedgerBody');
+    if (ledBody) {
+      if (records.length === 0) {
+        ledBody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#94a3b8;">No patient billing entries found</td></tr>';
+      } else {
+        ledBody.innerHTML = records.map(p => {
+          const fee = Number(p.fee || 0);
+          const room = Number(p.roomCharges || 0);
+          const lab = Number(p.labCharges || 0);
+          const procOnly = Math.max(fee - room - lab, 0);
+          return `
+            <tr>
+              <td><b>#${p.mrNo || '-'}</b></td>
+              <td>${p.date}</td>
+              <td><b>${p.name}</b></td>
+              <td><span class="pill ${p.category === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span>${p.category === 'Sehat Card' ? `<br><small>${p.visitId}</small>` : ''}</td>
+              <td><b>${p.doctor || 'On-Duty Doctor'}</b></td>
+              <td>${p.proc}</td>
+              <td>Rs. ${procOnly.toLocaleString()}</td>
+              <td>Rs. ${(room + lab).toLocaleString()}</td>
+              <td style="font-weight:800;">Rs. ${fee.toLocaleString()}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  function exportFilteredBillingCSV() {
+    const records = getFilteredBillingRecords();
+    if (records.length === 0) { alert('No records in selected filter to export.'); return; }
+    let csv = 'MR No,Date,Category,Visit ID,Patient Name,Consultant/Doctor,Department,Operation/Procedure,Procedure Fee,Room/Ward Charges,Lab Charges,Total Fee\n';
+    records.forEach(p => {
+      const fee = Number(p.fee || 0);
+      const room = Number(p.roomCharges || 0);
+      const lab = Number(p.labCharges || 0);
+      const procOnly = Math.max(fee - room - lab, 0);
+      csv += `"${p.mrNo || ''}","${p.date}","${p.category || 'Private'}","${p.visitId || 'N/A'}","${p.name}","${p.doctor || 'On-Duty Doctor'}","${p.dept}","${p.proc}","${procOnly}","${room}","${lab}","${fee}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Daily_Cash_Billing_Report_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  function printDailyBillingReport() {
+    const records = getFilteredBillingRecords();
+    const mode = document.getElementById('billDateMode')?.value || 'TODAY';
+    const customDate = document.getElementById('billSpecificDate')?.value || '';
+    const periodLabel = mode === 'TODAY' ? `Today (${new Date().toLocaleDateString()})` : (mode === 'CUSTOM' ? `Date: ${customDate}` : 'All Time Records');
+
+    let privateTotal = 0, sehatTotal = 0, roomLabTotal = 0, grandTotal = 0;
+    const docMap = {};
+
+    records.forEach(p => {
+      const fee = Number(p.fee || 0);
+      const room = Number(p.roomCharges || 0);
+      const lab = Number(p.labCharges || 0);
+      const cat = p.category || 'Private';
+      const doc = p.doctor || 'On-Duty Doctor';
+
+      grandTotal += fee;
+      roomLabTotal += (room + lab);
+      if (cat === 'Sehat Card') sehatTotal += fee; else privateTotal += fee;
+
+      if (!docMap[doc]) docMap[doc] = { name: doc, dept: p.dept || '-', cases: 0, privateCash: 0, sehatCard: 0, total: 0 };
+      docMap[doc].cases += 1;
+      docMap[doc].total += fee;
+      if (cat === 'Sehat Card') docMap[doc].sehatCard += fee; else docMap[doc].privateCash += fee;
+    });
+
+    const docRows = Object.values(docMap).map((d, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td><b>${d.name}</b></td>
+        <td>${d.dept}</td>
+        <td style="text-align:center;">${d.cases}</td>
+        <td>Rs. ${d.privateCash.toLocaleString()}</td>
+        <td>Rs. ${d.sehatCard.toLocaleString()}</td>
+        <td><b>Rs. ${d.total.toLocaleString()}</b></td>
+      </tr>
+    `).join('') || '<tr><td colspan="7" style="text-align:center;">No records</td></tr>';
+
+    const ledgerRows = records.map((p, i) => `
+      <tr>
+        <td style="text-align:center;">#${p.mrNo || '-'}</td>
+        <td>${p.date}</td>
+        <td><b>${p.name}</b></td>
+        <td>${p.category || 'Private'} ${p.category === 'Sehat Card' ? `(${p.visitId})` : ''}</td>
+        <td>${p.doctor || 'On-Duty Doctor'}</td>
+        <td>${p.proc}</td>
+        <td><b>Rs. ${Number(p.fee || 0).toLocaleString()}</b></td>
+      </tr>
+    `).join('') || '<tr><td colspan="7" style="text-align:center;">No entries</td></tr>';
+
+    const container = document.getElementById('a4PrintContainer');
+    const mount = document.getElementById('a4PagesMount');
+    const bar = document.querySelector('#a4PrintContainer .no-print-bar');
+
+    if (bar) {
+      bar.innerHTML = `
+        <span><b>💰 Daily Cash & Consultant Operation Billing Report</b></span>
+        <div style="display:flex; gap:10px;">
+          <button type="button" onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print Report</button>
+          <button type="button" onclick="closeA4Print()" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+        </div>
+      `;
+    }
+
+    if (mount && container) {
+      mount.innerHTML = `
+        <div class="a4-page">
+          <div class="hosp-header">
+            <div>${hospitalLogoSVG}</div>
+            <div class="hosp-header-center">
+              <div class="hosp-arabic">وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ</div>
+              <div class="hosp-title">DOCTORS HOSPITAL TIMERGARA</div>
+              <div class="hosp-sub">Daily Cash Collection & Consultant Operation Billing Statement</div>
+            </div>
+            <div class="page-badge">ACCOUNTS<br><span style="font-weight:400; font-size:10px;">${periodLabel}</span></div>
+          </div>
+
+          <table class="a4-table">
+            <tr>
+              <th style="width:25%;">Private Cash Collected</th>
+              <td style="width:25%; font-weight:800; color:#15803d;">Rs. ${privateTotal.toLocaleString()}</td>
+              <th style="width:25%;">Sehat Card Billing</th>
+              <td style="width:25%; font-weight:800; color:#0369a1;">Rs. ${sehatTotal.toLocaleString()}</td>
+            </tr>
+            <tr>
+              <th>Ward / Room & Lab Charges</th>
+              <td style="font-weight:700;">Rs. ${roomLabTotal.toLocaleString()}</td>
+              <th>Grand Total Revenue</th>
+              <td style="font-weight:900; font-size:14px; color:#1e3a8a;">Rs. ${grandTotal.toLocaleString()}</td>
+            </tr>
+          </table>
+
+          <div class="doc-sec-title">1. Consultant & Doctor-Wise Operation Billing Summary</div>
+          <table class="a4-table">
+            <thead>
+              <tr>
+                <th style="width:6%; text-align:center;">S#</th>
+                <th style="width:26%;">Consultant / Doctor</th>
+                <th style="width:18%;">Department</th>
+                <th style="width:10%; text-align:center;">Cases</th>
+                <th style="width:13%;">Private Cash</th>
+                <th style="width:13%;">Sehat Card</th>
+                <th style="width:14%;">Total Billing</th>
+              </tr>
+            </thead>
+            <tbody>${docRows}</tbody>
+          </table>
+
+          <div class="doc-sec-title">2. Patient-Wise Cash & Billing Ledger</div>
+          <table class="a4-table">
+            <thead>
+              <tr>
+                <th style="width:8%; text-align:center;">MR#</th>
+                <th style="width:12%;">Date</th>
+                <th style="width:20%;">Patient Name</th>
+                <th style="width:16%;">Category / ID</th>
+                <th style="width:18%;">Doctor</th>
+                <th style="width:15%;">Procedure</th>
+                <th style="width:11%;">Total Fee</th>
+              </tr>
+            </thead>
+            <tbody>${ledgerRows}</tbody>
+          </table>
+
+          <div class="sign-row" style="margin-top:34px;">
+            <div class="sign-box">Cashier / Accountant Signature</div>
+            <div class="sign-box">Hospital Manager Verification</div>
+            <div class="sign-box">Director / Owner Approval</div>
+          </div>
+        </div>
+      `;
+      container.style.display = 'block';
+    }
+  }
+
+  const prevDashForBill = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    if (prevDashForBill) prevDashForBill(filterText);
+    renderBillingReports();
+  };
+
+  renderBillingReports();
+</script>
 </body>
 </html>
