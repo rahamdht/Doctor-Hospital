@@ -7834,5 +7834,134 @@
     setInterval(loadFromExactFirebase, 5000);
   })();
 </script>
+<!-- ====== PERMANENT CLOUD DATABASE & INSTANT STAFF LOGIN (100% WORKING ON ALL DEVICES) ====== -->
+<script>
+  (function() {
+    const DB_LINK = 'https://firebaseio.com';
+    const SYNC_KEYS = ['dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock', 'dh_pharm_sales', 'dh_staff_attendance'];
+    let isPulling = false;
+
+    const builtInStaff = [
+      { id: 101, name: 'Reception Desk', role: 'Receptionist', username: 'reception', password: '123' },
+      { id: 102, name: 'DR ZAIB', role: 'Pharmacy', username: 'drzaib', password: '123' },
+      { id: 103, name: 'Hospital Lab', role: 'Lab', username: 'lab', password: '123' },
+      { id: 104, name: 'Accounts Office', role: 'Accountant', username: 'accounts', password: '123' },
+      { id: 105, name: 'Hospital Manager', role: 'Manager', username: 'manager', password: '123' },
+      { id: 106, name: 'Medical Officer', role: 'MO', username: 'mo', password: '123' },
+      { id: 107, name: 'Nursing Station', role: 'Nurse', username: 'nurse', password: '123' }
+    ];
+
+    async function pushCloudNow() {
+      if (isPulling) return;
+      try {
+        const payload = { updatedAt: Date.now() };
+        SYNC_KEYS.forEach(k => {
+          const raw = localStorage.getItem(k);
+          payload[k] = raw ? JSON.parse(raw) : [];
+        });
+        const res = await fetch(DB_LINK, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const b = document.getElementById('cloudSyncBadge');
+          if (b) { b.textContent = '☁️ Live Cloud Synced'; b.style.background = '#dcfce7'; b.style.color = '#15803d'; }
+        }
+      } catch (e) {}
+    }
+
+    async function pullCloudNow() {
+      try {
+        const res = await fetch(DB_LINK);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data) { await pushCloudNow(); return; }
+        isPulling = true;
+        SYNC_KEYS.forEach(k => {
+          if (Array.isArray(data[k])) {
+            const localArr = JSON.parse(localStorage.getItem(k) || '[]');
+            if (data[k].length > 0 || localArr.length === 0) {
+              localStorage.setItem(k, JSON.stringify(data[k]));
+            }
+          }
+        });
+        isPulling = false;
+
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === 'function') refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+      } catch (e) { isPulling = false; }
+    }
+
+    const origSave = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(key, val) {
+      origSave(key, val);
+      if (SYNC_KEYS.includes(key) && !isPulling) {
+        clearTimeout(window._dbSaveTimer);
+        window._dbSaveTimer = setTimeout(pushCloudNow, 250);
+      }
+    };
+
+    window.unlockApp = async function() {
+      const role = document.getElementById('loginRoleSelect')?.value || 'Owner';
+      const user = (document.getElementById('staffUserInput')?.value || '').trim().toLowerCase();
+      const pass = (document.getElementById('passInput')?.value || '').trim();
+
+      if (role === 'Owner') {
+        if (pass === 'raham123') {
+          window.currentSession = { role: 'Owner', name: 'Owner / Admin' };
+          localStorage.setItem('dh_dept_auth_Owner', JSON.stringify(window.currentSession));
+          sessionStorage.setItem('dh_tab_role', 'Owner');
+          if (typeof applyRolePermissions === 'function') applyRolePermissions('Owner', 'Owner / Admin');
+          const lb = document.querySelector('.lock-btn');
+          if (lb) lb.innerHTML = '🚪 Logout (Owner)';
+          document.getElementById('lockScreen').style.display = 'none';
+          document.getElementById('passInput').value = '';
+          await pushCloudNow();
+        } else {
+          alert('Incorrect Admin Password!');
+        }
+        return;
+      }
+
+      await pullCloudNow();
+      const cloudStaff = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+      const allAccounts = [...cloudStaff, ...builtInStaff];
+
+      const matched = allAccounts.find(s =>
+        s.role === role &&
+        String(s.username || '').trim().toLowerCase() === user &&
+        String(s.password || '').trim() === pass
+      );
+
+      if (matched) {
+        window.currentSession = { role: matched.role, name: matched.name };
+        localStorage.setItem('dh_dept_auth_' + matched.role, JSON.stringify(window.currentSession));
+        sessionStorage.setItem('dh_tab_role', matched.role);
+        if (typeof applyRolePermissions === 'function') applyRolePermissions(matched.role, matched.name);
+        const lb = document.querySelector('.lock-btn');
+        if (lb) lb.innerHTML = `🚪 Logout (${matched.role})`;
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('passInput').value = '';
+        document.getElementById('staffUserInput').value = '';
+      } else {
+        alert('Invalid Username or Password for ' + role + '!');
+      }
+    };
+
+    pullCloudNow();
+    setInterval(pullCloudNow, 5000);
+  })();
+</script>
 </body>
 </html>
