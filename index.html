@@ -5517,5 +5517,473 @@
     }
   })();
 </script>
+<!-- ====== HOSPITAL PHARMACY & MEDICINE STORE MODULE (PART 2: LOGIC, STOCK, RETURN & PRINT) ====== -->
+<script>
+  let pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+  let pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+  let pharmCart = [];
+
+  // Enforce Separate Pharmacy Portal when Pharmacy Role logs in
+  const prevPermBeforePharm = window.applyRolePermissions;
+  window.applyRolePermissions = function(role, name) {
+    if (role === 'Pharmacy') {
+      const badge = document.getElementById('activeUserBadge');
+      if (badge) badge.textContent = `💊 Pharmacy: ${name}`;
+
+      document.querySelectorAll('.sidebar .nav-item').forEach(nav => {
+        const oc = nav.getAttribute('onclick') || '';
+        nav.style.display = oc.includes("'pharmacySection'") ? 'flex' : 'none';
+      });
+
+      const pharmNav = document.getElementById('navPharmacy');
+      if (typeof switchTab === 'function') {
+        switchTab('pharmacySection', pharmNav);
+      }
+      refreshPharmacyAll();
+      return;
+    }
+
+    if (prevPermBeforePharm) prevPermBeforePharm(role, name);
+
+    // Also allow Owner, Manager & Accountant to see Pharmacy tab
+    const pharmNav = document.getElementById('navPharmacy');
+    if (pharmNav) {
+      pharmNav.style.display = ['Owner', 'Manager', 'Accountant'].includes(role) ? 'flex' : 'none';
+    }
+  };
+
+  function switchPharmPane(paneId, btn) {
+    document.querySelectorAll('.pharm-pane').forEach(p => p.classList.remove('active'));
+    const target = document.getElementById(paneId);
+    if (target) target.classList.add('active');
+
+    document.querySelectorAll('.pharm-sub-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    refreshPharmacyAll();
+  }
+
+  function addPharmacyStock() {
+    const name = (document.getElementById('stMedName')?.value || '').trim();
+    const cat = document.getElementById('stMedCat')?.value || 'Injection';
+    const batch = (document.getElementById('stMedBatch')?.value || '').trim();
+    const cost = Number(document.getElementById('stMedCost')?.value || 0);
+    const price = Number(document.getElementById('stMedPrice')?.value || 0);
+    const qty = parseInt(document.getElementById('stMedQty')?.value || '0', 10);
+
+    if (!name || price <= 0 || qty <= 0) {
+      alert('Please enter Medicine Name, Sale Price, and Quantity.');
+      return;
+    }
+
+    const existing = pharmStock.find(m => m.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      existing.qty += qty;
+      existing.price = price;
+      if (cost > 0) existing.cost = cost;
+      if (batch) existing.batch = batch;
+    } else {
+      pharmStock.push({ id: Date.now(), name, cat, batch, cost, price, qty });
+    }
+
+    localStorage.setItem('dh_pharm_stock', JSON.stringify(pharmStock));
+    document.getElementById('stMedName').value = '';
+    document.getElementById('stMedBatch').value = '';
+    document.getElementById('stMedCost').value = '0';
+    document.getElementById('stMedPrice').value = '0';
+    document.getElementById('stMedQty').value = '10';
+
+    refreshPharmacyAll();
+    alert(`✅ "${name}" added to Pharmacy Stock!`);
+  }
+
+  function deletePharmStock(id) {
+    if (confirm('Remove this medicine from inventory?')) {
+      pharmStock = pharmStock.filter(m => m.id !== id);
+      localStorage.setItem('dh_pharm_stock', JSON.stringify(pharmStock));
+      refreshPharmacyAll();
+    }
+  }
+
+  function lookupPharmacyPatient() {
+    const q = (document.getElementById('phLookupInput')?.value || '').trim().toUpperCase();
+    const banner = document.getElementById('phPatientBanner');
+    if (!q || !Array.isArray(patients)) {
+      if (banner) banner.innerHTML = 'Type <b>MR#</b> or <b>Sehat Card Visit ID</b> above, or leave blank for Walk-In Cash Customer.';
+      return;
+    }
+
+    const found = patients.find(p =>
+      String(p.mrNo || '') === q ||
+      (p.visitId || '').toUpperCase() === q
+    );
+
+    if (found) {
+      document.getElementById('phPatName').value = found.name || '';
+      document.getElementById('phBillType').value = found.category === 'Sehat Card' ? 'Sehat Card' : 'Private';
+      document.getElementById('phRefId').value = found.category === 'Sehat Card'
+        ? `MR#${found.mrNo} | Visit: ${found.visitId}`
+        : `MR#${found.mrNo}`;
+      if (banner) {
+        banner.style.background = '#dcfce7';
+        banner.style.borderColor = '#86efac';
+        banner.style.color = '#14532d';
+        banner.innerHTML = `✅ <b>Found:</b> ${found.name} (S/O ${found.father}) • <b>MR#${found.mrNo}</b> • ${found.category} ${found.category === 'Sehat Card' ? `(Visit: <b>${found.visitId}</b>)` : ''} • ${found.location || ''} ${found.bedNo || ''}`;
+      }
+    } else {
+      if (banner) {
+        banner.style.background = '#fef2f2';
+        banner.style.borderColor = '#fecaca';
+        banner.style.color = '#991b1b';
+        banner.innerHTML = `⚠️ No admitted patient found for "<b>${q}</b>". You can still enter name manually for Walk-In / Private bill.`;
+      }
+    }
+  }
+
+  function onPharmMedSelect() {
+    const sel = document.getElementById('phMedSelect');
+    const opt = sel?.options[sel.selectedIndex];
+    if (opt && document.getElementById('phMedRate')) {
+      document.getElementById('phMedRate').value = opt.dataset.price || 0;
+    }
+  }
+
+  function addMedToCart() {
+    const sel = document.getElementById('phMedSelect');
+    const medId = Number(sel?.value || 0);
+    const med = pharmStock.find(m => m.id === medId);
+    const rate = Number(document.getElementById('phMedRate')?.value || 0);
+    const qty = parseInt(document.getElementById('phMedQty')?.value || '0', 10);
+
+    if (!med) { alert('Please add medicines in Stock first, then select one.'); return; }
+    if (qty <= 0 || rate <= 0) { alert('Enter valid quantity and rate.'); return; }
+    if (qty > med.qty) { alert(`Only ${med.qty} units available in stock!`); return; }
+
+    const existingItem = pharmCart.find(c => c.medId === med.id);
+    if (existingItem) {
+      if (existingItem.qty + qty > med.qty) {
+        alert(`Total quantity exceeds available stock (${med.qty})!`);
+        return;
+      }
+      existingItem.qty += qty;
+      existingItem.total = existingItem.qty * existingItem.rate;
+    } else {
+      pharmCart.push({ medId: med.id, name: med.name, rate, qty, returnedQty: 0, total: rate * qty });
+    }
+
+    document.getElementById('phMedQty').value = '1';
+    renderPharmCart();
+  }
+
+  function removeCartItem(idx) {
+    pharmCart.splice(idx, 1);
+    renderPharmCart();
+  }
+
+  function renderPharmCart() {
+    const tbody = document.getElementById('phCartBody');
+    const grandEl = document.getElementById('phCartGrandTotal');
+    if (!tbody) return;
+
+    if (pharmCart.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No medicines added yet</td></tr>';
+      if (grandEl) grandEl.textContent = 'Rs. 0';
+      return;
+    }
+
+    let sum = 0;
+    tbody.innerHTML = pharmCart.map((c, idx) => {
+      sum += c.total;
+      return `
+        <tr>
+          <td><b>${c.name}</b></td>
+          <td>Rs. ${c.rate}</td>
+          <td>${c.qty}</td>
+          <td><b>Rs. ${c.total}</b></td>
+          <td><button type="button" onclick="removeCartItem(${idx})" style="background:#fee2e2; color:#dc2626; border:none; padding:3px 7px; border-radius:5px; cursor:pointer; font-weight:700;">✖</button></td>
+        </tr>
+      `;
+    }).join('');
+    if (grandEl) grandEl.textContent = 'Rs. ' + sum.toLocaleString();
+  }
+
+  function savePharmacyBill() {
+    const patName = (document.getElementById('phPatName')?.value || '').trim();
+    const billType = document.getElementById('phBillType')?.value || 'Private';
+    const refId = (document.getElementById('phRefId')?.value || '').trim() || 'Walk-In';
+
+    if (!patName) { alert('Please enter Patient / Customer Name.'); return; }
+    if (pharmCart.length === 0) { alert('Please add at least one medicine to the bill.'); return; }
+
+    // Deduct sold quantities from inventory
+    pharmCart.forEach(item => {
+      const stockItem = pharmStock.find(m => m.id === item.medId);
+      if (stockItem) stockItem.qty = Math.max(0, stockItem.qty - item.qty);
+    });
+    localStorage.setItem('dh_pharm_stock', JSON.stringify(pharmStock));
+
+    const grossTotal = pharmCart.reduce((s, x) => s + x.total, 0);
+    const billNo = pharmSales.length + 1;
+    const billObj = {
+      id: Date.now(),
+      billNo,
+      date: new Date().toLocaleDateString(),
+      isoDate: new Date().toISOString().slice(0, 10),
+      patientName: patName,
+      billType,
+      refId,
+      items: JSON.parse(JSON.stringify(pharmCart)),
+      grossTotal,
+      returnedAmount: 0,
+      netTotal: grossTotal,
+      issuedBy: (typeof currentSession !== 'undefined' ? currentSession.name : 'Pharmacy')
+    };
+
+    pharmSales.unshift(billObj);
+    localStorage.setItem('dh_pharm_sales', JSON.stringify(pharmSales));
+
+    pharmCart = [];
+    document.getElementById('phLookupInput').value = '';
+    document.getElementById('phPatName').value = '';
+    document.getElementById('phRefId').value = '';
+    renderPharmCart();
+    refreshPharmacyAll();
+    printPharmacyBill(billObj.id);
+  }
+
+  function populateReturnMeds() {
+    const billId = Number(document.getElementById('phReturnBillSelect')?.value || 0);
+    const bill = pharmSales.find(b => b.id === billId);
+    const medSel = document.getElementById('phReturnMedSelect');
+    if (!medSel) return;
+
+    medSel.innerHTML = '';
+    if (!bill) return;
+
+    bill.items.forEach((it, idx) => {
+      const returnable = it.qty - (it.returnedQty || 0);
+      if (returnable > 0) {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.dataset.rate = it.rate;
+        opt.dataset.max = returnable;
+        opt.textContent = `${it.name} (Purchased: ${it.qty} | Returnable: ${returnable} @ Rs.${it.rate})`;
+        medSel.appendChild(opt);
+      }
+    });
+<!-- ====== PHARMACY CLEAN FINALIZATION (RETURN, INVENTORY & A4 BILL PRINT) ====== -->
+<script>
+  function updateReturnRatePreview() {
+    const medSel = document.getElementById('phReturnMedSelect');
+    const opt = medSel?.options[medSel.selectedIndex];
+    if (opt && document.getElementById('phReturnRate')) {
+      document.getElementById('phReturnRate').value = opt.dataset.rate || 0;
+    }
+  }
+
+  function processMedicineReturn() {
+    const billId = Number(document.getElementById('phReturnBillSelect')?.value || 0);
+    const itemIdx = Number(document.getElementById('phReturnMedSelect')?.value || -1);
+    const retQty = parseInt(document.getElementById('phReturnQty')?.value || '0', 10);
+    const reason = (document.getElementById('phReturnReason')?.value || '').trim();
+
+    const bill = pharmSales.find(b => b.id === billId);
+    if (!bill || !bill.items[itemIdx]) { alert('Select a valid bill and medicine.'); return; }
+
+    const item = bill.items[itemIdx];
+    const maxRet = item.qty - (item.returnedQty || 0);
+    if (retQty <= 0 || retQty > maxRet) {
+      alert(`Invalid return quantity! Maximum returnable is ${maxRet}.`);
+      return;
+    }
+
+    const stockItem = pharmStock.find(m => m.id === item.medId);
+    if (stockItem) stockItem.qty += retQty;
+    localStorage.setItem('dh_pharm_stock', JSON.stringify(pharmStock));
+
+    const refundAmt = retQty * item.rate;
+    item.returnedQty = (item.returnedQty || 0) + retQty;
+    bill.returnedAmount = (bill.returnedAmount || 0) + refundAmt;
+    bill.netTotal = Math.max(0, bill.grossTotal - bill.returnedAmount);
+    bill.returnNote = reason || 'Medicine Returned';
+
+    localStorage.setItem('dh_pharm_sales', JSON.stringify(pharmSales));
+    document.getElementById('phReturnQty').value = '1';
+    document.getElementById('phReturnReason').value = '';
+    refreshPharmacyAll();
+    alert(`Returned ${retQty} x ${item.name} (Refund: Rs. ${refundAmt}). Stock restored!`);
+  }
+
+  function printPharmacyBill(billId) {
+    const b = pharmSales.find(x => x.id === billId);
+    if (!b) return;
+
+    const rowsHtml = b.items.map((it, i) => `
+      <tr>
+        <td style="text-align:center;">${i + 1}</td>
+        <td><b>${it.name}</b></td>
+        <td>Rs. ${it.rate}</td>
+        <td style="text-align:center;">${it.qty}</td>
+        <td style="text-align:center;">${it.returnedQty || 0}</td>
+        <td><b>Rs. ${(it.qty - (it.returnedQty || 0)) * it.rate}</b></td>
+      </tr>
+    `).join('');
+
+    const container = document.getElementById('a4PrintContainer');
+    const mount = document.getElementById('a4PagesMount');
+    const bar = document.querySelector('#a4PrintContainer .no-print-bar');
+
+    if (bar) {
+      bar.innerHTML = `
+        <span><b>💊 Pharmacy Medicine Bill #${b.billNo}</b></span>
+        <div style="display:flex; gap:10px;">
+          <button type="button" onclick="window.print()" style="background:#16a34a; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:700; cursor:pointer;">🖨️ Print Pharmacy Bill</button>
+          <button type="button" onclick="closeA4Print()" style="background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close</button>
+        </div>
+      `;
+    }
+
+    if (mount && container) {
+      mount.innerHTML = `
+        <div class="a4-page">
+          <div class="hosp-header">
+            <div>${hospitalLogoSVG}</div>
+            <div class="hosp-header-center">
+              <div class="hosp-arabic">وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ</div>
+              <div class="hosp-title">DOCTORS HOSPITAL TIMERGARA</div>
+              <div class="hosp-sub">Main Timergara, District Dir Lower • Hospital Pharmacy & Medical Store</div>
+            </div>
+            <div class="page-badge">PHARMACY BILL<br><span style="font-weight:400; font-size:10px;">Bill #${b.billNo}</span></div>
+          </div>
+
+          <table class="a4-table" style="margin-bottom:10px;">
+            <tr>
+              <th style="width:22%;">Patient / Customer</th>
+              <td style="width:28%;"><b>${b.patientName}</b></td>
+              <th style="width:22%;">Bill Date</th>
+              <td style="width:28%;">${b.date}</td>
+            </tr>
+            <tr>
+              <th>Account Category</th>
+              <td><b>${b.billType}</b></td>
+              <th>MR# / Visit ID</th>
+              <td><b>${b.refId}</b></td>
+            </tr>
+          </table>
+
+          <div class="doc-sec-title">Issued Medicines & Billing Breakdown</div>
+          <table class="a4-table">
+            <thead>
+              <tr>
+                <th style="width:7%; text-align:center;">S#</th>
+                <th style="width:39%;">Medicine / Item Name</th>
+                <th style="width:13%;">Rate</th>
+                <th style="width:12%; text-align:center;">Issued</th>
+                <th style="width:13%; text-align:center;">Returned</th>
+                <th style="width:16%;">Net Amount</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <table class="a4-table" style="width:55%; margin-left:auto; margin-top:12px;">
+            <tr><th>Gross Total</th><td>Rs. ${b.grossTotal.toLocaleString()}</td></tr>
+            <tr><th>Returned / Refund</th><td>- Rs. ${(b.returnedAmount || 0).toLocaleString()}</td></tr>
+            <tr><th>Net Payable / Billed</th><td style="font-weight:900; font-size:14px; color:#15803d;">Rs. ${b.netTotal.toLocaleString()}</td></tr>
+          </table>
+
+          <div class="sign-row" style="margin-top:42px;">
+            <div class="sign-box">Pharmacist / Dispenser (${b.issuedBy})</div>
+            <div class="sign-box">Patient / Attendant Signature</div>
+          </div>
+        </div>
+      `;
+      container.style.display = 'block';
+    }
+  }
+
+  function exportPharmacyCSV() {
+    if (pharmSales.length === 0) { alert('No pharmacy sales records to export.'); return; }
+    let csv = 'Bill No,Date,Patient Name,Category,MR/Visit Ref,Gross Total,Returned Amount,Net Total,Issued By\n';
+    pharmSales.forEach(b => {
+      csv += `"${b.billNo}","${b.date}","${b.patientName}","${b.billType}","${b.refId}","${b.grossTotal}","${b.returnedAmount || 0}","${b.netTotal}","${b.issuedBy}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Pharmacy_Sales_Report_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  function refreshPharmacyAll() {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    let privToday = 0, sehatToday = 0, totalRet = 0;
+
+    pharmSales.forEach(b => {
+      totalRet += Number(b.returnedAmount || 0);
+      if (b.isoDate === todayIso) {
+        if (b.billType === 'Sehat Card') sehatToday += Number(b.netTotal || 0);
+        else privToday += Number(b.netTotal || 0);
+      }
+    });
+
+    const lowCount = pharmStock.filter(m => m.qty <= 5).length;
+    if (document.getElementById('phKpiPrivate')) document.getElementById('phKpiPrivate').textContent = 'Rs. ' + privToday.toLocaleString();
+    if (document.getElementById('phKpiSehat')) document.getElementById('phKpiSehat').textContent = 'Rs. ' + sehatToday.toLocaleString();
+    if (document.getElementById('phKpiReturns')) document.getElementById('phKpiReturns').textContent = 'Rs. ' + totalRet.toLocaleString();
+    if (document.getElementById('phKpiStock')) document.getElementById('phKpiStock').textContent = `${pharmStock.length} Items / ${lowCount} Low`;
+
+    const medSel = document.getElementById('phMedSelect');
+    if (medSel) {
+      medSel.innerHTML = pharmStock.length === 0
+        ? '<option value="">-- No Stock (Add Medicines in Stock Tab First) --</option>'
+        : pharmStock.map(m => `<option value="${m.id}" data-price="${m.price}">${m.name} — Rs.${m.price} (Stock: ${m.qty})</option>`).join('');
+      onPharmMedSelect();
+    }
+
+    const invBody = document.getElementById('phInventoryBody');
+    if (invBody) {
+      invBody.innerHTML = pharmStock.length === 0
+        ? '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">No medicines in stock yet</td></tr>'
+        : pharmStock.map(m => `
+          <tr>
+            <td><b>${m.name}</b>${m.batch ? `<br><small style="color:#64748b;">${m.batch}</small>` : ''}</td>
+            <td>${m.cat}</td>
+            <td>Rs. ${m.price}</td>
+            <td><span class="${m.qty <= 5 ? 'stock-low' : 'stock-ok'}">${m.qty}</span></td>
+            <td><button type="button" onclick="deletePharmStock(${m.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;">Del</button></td>
+          </tr>
+        `).join('');
+    }
+
+    const retBillSel = document.getElementById('phReturnBillSelect');
+    if (retBillSel) {
+      retBillSel.innerHTML = pharmSales.length === 0
+        ? '<option value="">-- No Pharmacy Bills Found --</option>'
+        : pharmSales.map(b => `<option value="${b.id}">Bill #${b.billNo} — ${b.patientName} (${b.refId}) • Rs.${b.netTotal}</option>`).join('');
+      populateReturnMeds();
+    }
+
+    const histBody = document.getElementById('phSalesHistoryBody');
+    if (histBody) {
+      histBody.innerHTML = pharmSales.length === 0
+        ? '<tr><td colspan="8" style="text-align:center; color:#94a3b8;">No medicine bills issued yet</td></tr>'
+        : pharmSales.map(b => `
+          <tr>
+            <td><b>#${b.billNo}</b></td>
+            <td>${b.date}</td>
+            <td><b>${b.patientName}</b><br><small>${b.refId}</small></td>
+            <td><span class="pill ${b.billType === 'Sehat Card' ? 'pill-green' : 'pill-purple'}">${b.billType}</span></td>
+            <td>${b.items.map(i => `${i.name} (x${i.qty})`).join(', ')}</td>
+            <td>Rs. ${b.returnedAmount || 0}</td>
+            <td><b>Rs. ${b.netTotal}</b></td>
+            <td><button type="button" onclick="printPharmacyBill(${b.id})" style="background:#059669; color:white; border:none; padding:5px 9px; border-radius:6px; font-weight:700; cursor:pointer;">Print Bill</button></td>
+          </tr>
+        `).join('');
+    }
+  }
+
+  refreshPharmacyAll();
+</script>
 </body>
 </html>
