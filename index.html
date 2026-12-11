@@ -8605,5 +8605,182 @@
     setInterval(() => downloadFromTrueCloud(false), 4000);
   })();
 </script>
+<!-- ====== MASTER REALTIME CLOUD OVERRIDE (KILLS ALL OLD OFFLINE SCRIPTS) ====== -->
+<script>
+  // 1. Stop all old broken intervals from previous scripts
+  for (let i = 1; i < 9999; i++) {
+    window.clearInterval(i);
+  }
+
+  (function() {
+    const FIREBASE_DB = "https://" + "doctors-hospital-timergara-default-rtdb" + "about:sanitized";
+    const KEYS = ["dh_patients", "dh_doctors", "dh_staff", "dh_pharm_stock", "dh_pharm_sales", "dh_staff_attendance"];
+    let pullingNow = false;
+
+    function setLivePill(text, bg, color) {
+      let el = document.getElementById("cloudSyncBadge");
+      if (!el) {
+        const tb = document.querySelector(".topbar");
+        if (tb) {
+          el = document.createElement("span");
+          el.id = "cloudSyncBadge";
+          el.style.cssText = "font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap;";
+          const ub = document.getElementById("activeUserBadge");
+          if (ub) ub.insertAdjacentElement("beforebegin", el);
+        }
+      }
+      if (el) {
+        el.textContent = text;
+        el.style.background = bg;
+        el.style.color = color;
+      }
+    }
+
+    // Push local data to Firebase
+    async function saveCloudMaster() {
+      if (pullingNow) return;
+      try {
+        setLivePill("☁️ Syncing...", "#fef3c7", "#b45309");
+        const payload = { ts: Date.now() };
+        KEYS.forEach(k => {
+          const raw = localStorage.getItem(k);
+          payload[k] = raw ? JSON.parse(raw) : [];
+        });
+
+        const res = await fetch(FIREBASE_DB, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          setLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+        } else {
+          setLivePill("⚠️ Rule Error: " + res.status, "#fee2e2", "#dc2626");
+        }
+      } catch (err) {
+        setLivePill("⚠️ Net Error", "#fee2e2", "#dc2626");
+      }
+    }
+
+    // Pull live data from Firebase
+    async function loadCloudMaster(pushIfEmpty = false) {
+      try {
+        const res = await fetch(FIREBASE_DB + "?r=" + Math.random());
+        if (!res.ok) {
+          setLivePill("⚠️ Rule Error: " + res.status, "#fee2e2", "#dc2626");
+          return;
+        }
+        const data = await res.json();
+
+        if (!data || typeof data !== "object") {
+          if (pushIfEmpty) await saveCloudMaster();
+          setLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+          return;
+        }
+
+        pullingNow = true;
+        let needUpload = false;
+
+        KEYS.forEach(k => {
+          const cList = Array.isArray(data[k]) ? data[k] : [];
+          const lList = JSON.parse(localStorage.getItem(k) || "[]");
+
+          if (cList.length > 0) {
+            localStorage.setItem(k, JSON.stringify(cList));
+          } else if (lList.length > 0 && pushIfEmpty) {
+            needUpload = true;
+          }
+        });
+        pullingNow = false;
+
+        if (typeof patients !== "undefined") window.patients = JSON.parse(localStorage.getItem("dh_patients") || "[]");
+        if (typeof doctorsList !== "undefined") window.doctorsList = JSON.parse(localStorage.getItem("dh_doctors") || "[]");
+        if (typeof staffList !== "undefined") window.staffList = JSON.parse(localStorage.getItem("dh_staff") || "[]");
+        if (typeof pharmStock !== "undefined") window.pharmStock = JSON.parse(localStorage.getItem("dh_pharm_stock") || "[]");
+        if (typeof pharmSales !== "undefined") window.pharmSales = JSON.parse(localStorage.getItem("dh_pharm_sales") || "[]");
+        if (typeof staffAttendanceList !== "undefined") window.staffAttendanceList = JSON.parse(localStorage.getItem("dh_staff_attendance") || "[]");
+
+        if (typeof refreshDashboard === "function") refreshDashboard();
+        if (typeof renderDoctorsAndStaff === "function") renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === "function") refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === "function") refreshPharmacyAll();
+        if (typeof runPatTabFilter === "function") runPatTabFilter();
+        if (typeof renderPharmAdmittedBoard === "function") renderPharmAdmittedBoard();
+
+        setLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+        if (needUpload) await saveCloudMaster();
+      } catch (err) {
+        pullingNow = false;
+        setLivePill("⚠️ Net Error", "#fee2e2", "#dc2626");
+      }
+    }
+
+    // Hook localStorage.setItem cleanly
+    const rawSet = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(k, v) {
+      rawSet(k, v);
+      if (KEYS.includes(k) && !pullingNow) {
+        clearTimeout(window._masterSyncT);
+        window._masterSyncT = setTimeout(saveCloudMaster, 200);
+      }
+    };
+
+    // Direct Login across ALL devices
+    window.unlockApp = async function() {
+      const role = document.getElementById("loginRoleSelect")?.value || "Owner";
+      const user = (document.getElementById("staffUserInput")?.value || "").trim().toLowerCase();
+      const pass = (document.getElementById("passInput")?.value || "").trim();
+
+      if (role === "Owner") {
+        if (pass === "raham123") {
+          window.currentSession = { role: "Owner", name: "Owner / Admin" };
+          localStorage.setItem("dh_dept_auth_Owner", JSON.stringify(window.currentSession));
+          sessionStorage.setItem("dh_tab_role", "Owner");
+          if (typeof applyRolePermissions === "function") applyRolePermissions("Owner", "Owner / Admin");
+          const lb = document.querySelector(".lock-btn");
+          if (lb) lb.innerHTML = "🚪 Logout (Owner)";
+          document.getElementById("lockScreen").style.display = "none";
+          document.getElementById("passInput").value = "";
+          await saveCloudMaster();
+        } else {
+          alert("Incorrect Admin Password!");
+        }
+        return;
+      }
+
+      const btn = document.querySelector("#lockScreen button");
+      const oldTxt = btn ? btn.textContent : "";
+      if (btn) btn.textContent = "⏳ Connecting Cloud...";
+      await loadCloudMaster(false);
+      if (btn) btn.textContent = oldTxt;
+
+      const latestStaff = JSON.parse(localStorage.getItem("dh_staff") || "[]");
+      const found = latestStaff.find(s =>
+        s.role === role &&
+        String(s.username || "").trim().toLowerCase() === user &&
+        String(s.password || "").trim() === pass
+      );
+
+      if (found) {
+        window.currentSession = { role: found.role, name: found.name };
+        localStorage.setItem("dh_dept_auth_" + found.role, JSON.stringify(window.currentSession));
+        sessionStorage.setItem("dh_tab_role", found.role);
+        if (typeof applyRolePermissions === "function") applyRolePermissions(found.role, found.name);
+        const lb = document.querySelector(".lock-btn");
+        if (lb) lb.innerHTML = `🚪 Logout (${found.role})`;
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("passInput").value = "";
+        document.getElementById("staffUserInput").value = "";
+        setLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+      } else {
+        alert("Invalid Username or Password for " + role + "!");
+      }
+    };
+
+    loadCloudMaster(true);
+    setInterval(() => loadCloudMaster(false), 4000);
+  })();
+</script>
 </body>
 </html>
