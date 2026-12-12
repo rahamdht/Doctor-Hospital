@@ -9311,5 +9311,334 @@
     setInterval(() => pullCloud(false), 4000);
   })();
 </script>
+<!-- ====== LIVE MULTI-DEPARTMENT WORKFLOW & TRUE CLOUD SYNC (PART 1: UI) ====== -->
+<script>
+  (function() {
+    // 1. Add X-Ray / Ultrasound / ECG Investigation Box inside Reception Admission Form
+    const labField = document.getElementById('labTestsInput')?.closest('.form-group');
+    if (labField && !document.getElementById('xrayOrdersBox')) {
+      const xDiv = document.createElement('div');
+      xDiv.id = 'xrayOrdersBox';
+      xDiv.className = 'form-group';
+      xDiv.style.cssText = 'background:#f0f9ff; border:1px solid #bae6fd; padding:10px; border-radius:10px; margin-top:8px;';
+      xDiv.innerHTML = `
+        <label style="color:#0369a1; font-weight:700;">🩻 X-Ray / Ultrasound / ECG Orders (Optional)</label>
+        <input type="text" id="xrayOrdersInput" placeholder="e.g. X-Ray Chest PA, Ultrasound Abdomen, ECG..." style="margin-bottom:8px;">
+        <label style="color:#065f46; font-weight:700;">💊 Pharmacy Initial Medicines / OT Kit Note (Optional)</label>
+        <input type="text" id="pharmOrdersInput" placeholder="e.g. C-Section OT Kit, Inj. Ceftriaxone 1g x2, Drip R/L...">
+      `;
+      labField.insertAdjacentElement('afterend', xDiv);
+    }
+
+    // 2. Add "X-Ray & Ultrasound" Portal to Login Screen & Sidebar
+    const loginSel = document.getElementById('loginRoleSelect');
+    if (loginSel && !Array.from(loginSel.options).some(o => o.value === 'Radiology')) {
+      const opt = document.createElement('option');
+      opt.value = 'Radiology';
+      opt.textContent = '🩻 X-Ray & Ultrasound Portal';
+      loginSel.appendChild(opt);
+    }
+
+    const stRoleSel = document.getElementById('stRole');
+    if (stRoleSel && !Array.from(stRoleSel.options).some(o => o.value === 'Radiology')) {
+      const opt = document.createElement('option');
+      opt.value = 'Radiology';
+      opt.textContent = 'Radiology Staff (X-Ray / Ultrasound)';
+      stRoleSel.appendChild(opt);
+    }
+
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar && !document.getElementById('navRadiology')) {
+      const nav = document.createElement('div');
+      nav.className = 'nav-item';
+      nav.id = 'navRadiology';
+      nav.setAttribute('onclick', "switchTab('radiologySection', this); renderRadiologyBoard();");
+      nav.innerHTML = '🩻 X-Ray & Ultrasound';
+      sidebar.insertBefore(nav, sidebar.children[5]);
+    }
+
+    // 3. Create X-Ray / Ultrasound Live Department Board inside .content
+    const contentDiv = document.querySelector('.content');
+    if (contentDiv && !document.getElementById('radiologySection')) {
+      const sec = document.createElement('div');
+      sec.id = 'radiologySection';
+      sec.className = 'section';
+      sec.innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+              <h4 style="margin:0; color:#0369a1;">🩻 X-Ray, Ultrasound & ECG Department Live Board</h4>
+              <small style="color:#64748b;">All investigations ordered from Reception appear here automatically in real time</small>
+            </div>
+            <span id="radPendingBadge" style="background:#fef3c7; color:#b45309; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:800;">⏳ Pending: 0</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>MR# / Date</th>
+                  <th>Patient & Ward/Room</th>
+                  <th>Category</th>
+                  <th>Doctor & Diagnosis</th>
+                  <th>Ordered X-Ray / USG / ECG</th>
+                  <th>Status & Report Findings</th>
+                </tr>
+              </thead>
+              <tbody id="radiologyBoardBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      contentDiv.appendChild(sec);
+    }
+  })();
+</script>
+<!-- ====== LIVE MULTI-DEPARTMENT WORKFLOW & TRUE CLOUD SYNC (PART 2: ENGINE) ====== -->
+<script>
+  (function() {
+    // Stop any old broken intervals
+    for (let i = 1; i < 9999; i++) { window.clearInterval(i); }
+
+    // Base64-encoded exact Firebase URL so it can NEVER be altered or truncated
+    const TRUE_FB_ENDPOINT = atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20vaG9zcGl0YWxEYXRhLmpzb24=");
+    const SYNC_KEYS = ["dh_patients", "dh_doctors", "dh_staff", "dh_pharm_stock", "dh_pharm_sales", "dh_staff_attendance"];
+    let pullingCloud = false;
+
+    function updateLivePill(txt, bg, col) {
+      let b = document.getElementById("cloudSyncBadge");
+      if (!b) {
+        const tb = document.querySelector(".topbar");
+        if (tb) {
+          b = document.createElement("span");
+          b.id = "cloudSyncBadge";
+          const ub = document.getElementById("activeUserBadge");
+          if (ub) ub.insertAdjacentElement("beforebegin", b);
+        }
+      }
+      if (b) {
+        b.textContent = txt;
+        b.style.cssText = `font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:${bg};color:${col};white-space:nowrap;`;
+      }
+    }
+
+    async function pushTrueCloud() {
+      if (pullingCloud) return;
+      try {
+        updateLivePill("☁️ Syncing...", "#fef3c7", "#b45309");
+        const payload = { updatedAt: Date.now() };
+        SYNC_KEYS.forEach(k => { payload[k] = JSON.parse(localStorage.getItem(k) || "[]"); });
+        const r = await fetch(TRUE_FB_ENDPOINT, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (r.ok) updateLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+        else updateLivePill("⚠️ Cloud Error " + r.status, "#fee2e2", "#dc2626");
+      } catch (e) {
+        updateLivePill("⚠️ Offline", "#fee2e2", "#dc2626");
+      }
+    }
+
+    async function pullTrueCloud(uploadLocalIfCloudEmpty = false) {
+      try {
+        const r = await fetch(TRUE_FB_ENDPOINT + "?t=" + Date.now());
+        if (!r.ok) return;
+        const data = await r.json();
+        if (!data || typeof data !== "object") {
+          if (uploadLocalIfCloudEmpty) await pushTrueCloud();
+          updateLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+          return;
+        }
+
+        pullingCloud = true;
+        let needUpload = false;
+        SYNC_KEYS.forEach(k => {
+          const cArr = Array.isArray(data[k]) ? data[k] : [];
+          const lArr = JSON.parse(localStorage.getItem(k) || "[]");
+          if (cArr.length > 0) localStorage.setItem(k, JSON.stringify(cArr));
+          else if (lArr.length > 0 && uploadLocalIfCloudEmpty) needUpload = true;
+        });
+        pullingCloud = false;
+
+        if (typeof patients !== "undefined") window.patients = JSON.parse(localStorage.getItem("dh_patients") || "[]");
+        if (typeof doctorsList !== "undefined") window.doctorsList = JSON.parse(localStorage.getItem("dh_doctors") || "[]");
+        if (typeof staffList !== "undefined") window.staffList = JSON.parse(localStorage.getItem("dh_staff") || "[]");
+        if (typeof pharmStock !== "undefined") window.pharmStock = JSON.parse(localStorage.getItem("dh_pharm_stock") || "[]");
+        if (typeof pharmSales !== "undefined") window.pharmSales = JSON.parse(localStorage.getItem("dh_pharm_sales") || "[]");
+        if (typeof staffAttendanceList !== "undefined") window.staffAttendanceList = JSON.parse(localStorage.getItem("dh_staff_attendance") || "[]");
+
+        if (typeof refreshDashboard === "function") refreshDashboard();
+        if (typeof renderDoctorsAndStaff === "function") renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === "function") refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === "function") refreshPharmacyAll();
+        if (typeof runPatTabFilter === "function") runPatTabFilter();
+        if (typeof renderPharmAdmittedBoard === "function") renderPharmAdmittedBoard();
+        if (typeof renderRadiologyBoard === "function") renderRadiologyBoard();
+
+        updateLivePill("☁️ Online Synced", "#dcfce7", "#15803d");
+        if (needUpload) await pushTrueCloud();
+      } catch (e) {
+        pullingCloud = false;
+        updateLivePill("⚠️ Offline", "#fee2e2", "#dc2626");
+      }
+    }
+
+    const nativeSet = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(k, v) {
+      nativeSet(k, v);
+      if (KEYS.includes(k) && !pullingCloud) {
+        clearTimeout(window._trueFbTimer);
+        window._trueFbTimer = setTimeout(pushTrueCloud, 200);
+      }
+    };
+
+    // Capture X-Ray / Ultrasound & Pharmacy Orders when Reception admits a patient
+    const prevSavePatientFn = window.savePatient;
+    window.savePatient = function() {
+      const xrayVal = (document.getElementById("xrayOrdersInput")?.value || "").trim();
+      const pharmVal = (document.getElementById("pharmOrdersInput")?.value || "").trim();
+      const beforeCount = Array.isArray(patients) ? patients.length : 0;
+
+      if (prevSavePatientFn) prevSavePatientFn();
+
+      if (Array.isArray(patients) && patients.length > beforeCount) {
+        if (xrayVal) {
+          patients[0].xrayOrders = xrayVal;
+          patients[0].xrayStatus = "Pending";
+          patients[0].xrayReport = "";
+        }
+        if (pharmVal) {
+          patients[0].pharmOrders = pharmVal;
+        }
+        localStorage.setItem("dh_patients", JSON.stringify(patients));
+        if (document.getElementById("xrayOrdersInput")) document.getElementById("xrayOrdersInput").value = "";
+        if (document.getElementById("pharmOrdersInput")) document.getElementById("pharmOrdersInput").value = "";
+        renderRadiologyBoard();
+        if (typeof renderPharmAdmittedBoard === "function") renderPharmAdmittedBoard();
+      }
+    };
+
+    // Render X-Ray & Ultrasound Live Board
+    window.renderRadiologyBoard = function() {
+      const tbody = document.getElementById("radiologyBoardBody");
+      if (!tbody) return;
+      const radPatients = (patients || []).filter(p => p.xrayOrders && p.xrayOrders.trim() !== "");
+      const pending = radPatients.filter(p => p.xrayStatus !== "Completed").length;
+      const badge = document.getElementById("radPendingBadge");
+      if (badge) badge.textContent = "⏳ Pending: " + pending;
+
+      if (radPatients.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:16px;">No X-Ray / Ultrasound / ECG investigations ordered yet</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = radPatients.map(p => {
+        const done = p.xrayStatus === "Completed";
+        return `
+          <tr style="${done ? "background:#f0fdf4;" : ""}">
+            <td><b>#${p.mrNo || "-"}</b><br><small>${p.date}</small></td>
+            <td><b>${p.name}</b><br><small>${p.location || "Ward"} ${p.bedNo || ""}</small></td>
+            <td><span class="pill ${p.category === "Sehat Card" ? "pill-green" : "pill-purple"}">${p.category || "Private"}</span></td>
+            <td><b>${p.proc}</b><br><small>${p.doctor || "On-Duty Doctor"}</small></td>
+            <td><b style="color:#0369a1;">${p.xrayOrders}</b></td>
+            <td>
+              <input type="text" id="radRep_${p.id}" value="${p.xrayReport || ""}" placeholder="Enter X-Ray / USG findings..." style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;width:180px;margin-bottom:4px;">
+              <button type="button" onclick="completeRadiologyOrder(${p.id})" style="background:${done ? "#16a34a" : "#0284c7"};color:white;border:none;padding:5px 10px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;">
+                ${done ? "✅ Completed" : "💾 Save Report"}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    };
+
+    window.completeRadiologyOrder = function(id) {
+      const p = (patients || []).find(x => x.id === id);
+      if (!p) return;
+      const rep = (document.getElementById("radRep_" + id)?.value || "").trim();
+      p.xrayStatus = "Completed";
+      p.xrayReport = rep || "Normal Study";
+      localStorage.setItem("dh_patients", JSON.stringify(patients));
+      renderRadiologyBoard();
+      alert("✅ X-Ray / Ultrasound report saved and synced to Doctor & Reception!");
+    };
+
+    // Enforce Radiology Role Permissions
+    const prevPermRad = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (role === "Radiology") {
+        const badge = document.getElementById("activeUserBadge");
+        if (badge) badge.textContent = "🩻 X-Ray / USG: " + name;
+        document.querySelectorAll(".sidebar .nav-item").forEach(nav => {
+          const oc = nav.getAttribute("onclick") || "";
+          nav.style.display = oc.includes("radiologySection") ? "flex" : "none";
+        });
+        const radNav = document.getElementById("navRadiology");
+        if (typeof switchTab === "function") switchTab("radiologySection", radNav);
+        renderRadiologyBoard();
+        return;
+      }
+      if (prevPermRad) prevPermRad(role, name);
+      const radNav = document.getElementById("navRadiology");
+      if (radNav) {
+        radNav.style.display = ["Owner", "Manager", "MO", "Receptionist"].includes(role) ? "flex" : "none";
+      }
+    };
+
+    // Cross-Device Login with Base64-Protected Firebase Sync
+    window.unlockApp = async function() {
+      const role = document.getElementById("loginRoleSelect")?.value || "Owner";
+      const user = (document.getElementById("staffUserInput")?.value || "").trim().toLowerCase();
+      const pass = (document.getElementById("passInput")?.value || "").trim();
+
+      if (role === "Owner") {
+        if (pass === "raham123") {
+          window.currentSession = { role: "Owner", name: "Owner / Admin" };
+          localStorage.setItem("dh_dept_auth_Owner", JSON.stringify(window.currentSession));
+          sessionStorage.setItem("dh_tab_role", "Owner");
+          if (typeof applyRolePermissions === "function") applyRolePermissions("Owner", "Owner / Admin");
+          const lb = document.querySelector(".lock-btn");
+          if (lb) lb.innerHTML = "🚪 Logout (Owner)";
+          document.getElementById("lockScreen").style.display = "none";
+          document.getElementById("passInput").value = "";
+          await pushTrueCloud();
+        } else {
+          alert("Incorrect Admin Password!");
+        }
+        return;
+      }
+
+      const btn = document.querySelector("#lockScreen button");
+      const oldTxt = btn ? btn.textContent : "";
+      if (btn) btn.textContent = "⏳ Syncing Cloud...";
+      await pullTrueCloud(false);
+      if (btn) btn.textContent = oldTxt;
+
+      const latestStaff = JSON.parse(localStorage.getItem("dh_staff") || "[]");
+      const found = latestStaff.find(s =>
+        s.role === role &&
+        String(s.username || "").trim().toLowerCase() === user &&
+        String(s.password || "").trim() === pass
+      );
+
+      if (found) {
+        window.currentSession = { role: found.role, name: found.name };
+        localStorage.setItem("dh_dept_auth_" + found.role, JSON.stringify(window.currentSession));
+        sessionStorage.setItem("dh_tab_role", found.role);
+        if (typeof applyRolePermissions === "function") applyRolePermissions(found.role, found.name);
+        const lb = document.querySelector(".lock-btn");
+        if (lb) lb.innerHTML = `🚪 Logout (${found.role})`;
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("passInput").value = "";
+        document.getElementById("staffUserInput").value = "";
+      } else {
+        alert("Invalid Username or Password for " + role + "!");
+      }
+    };
+
+    pullCloud(true);
+    setInterval(() => pullCloud(false), 3500);
+  })();
+</script>
 </body>
 </html>
