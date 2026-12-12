@@ -9682,5 +9682,98 @@
     }
   })();
 </script>
+<!-- ====== LOGIN SCREEN UPGRADE: DHT LOGO, SHOW/HIDE PASSWORD & REMEMBER ME ====== -->
+<script>
+  (function() {
+    const lockBox = document.querySelector('#lockScreen .lock-box');
+    if (!lockBox) return;
+
+    // 1. Change Logo Text from "DH" to "DHT"
+    const logoDiv = lockBox.querySelector('div');
+    if (logoDiv && logoDiv.textContent.trim() === 'DH') {
+      logoDiv.textContent = 'DHT';
+      logoDiv.style.letterSpacing = '1px';
+      logoDiv.style.fontSize = '24px';
+    }
+
+    // 2. Add Show / Hide Password Eye Button inside #passInput
+    const passInp = document.getElementById('passInput');
+    if (passInp && !document.getElementById('togglePassEyeBtn')) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative; width:100%;';
+      passInp.parentNode.insertBefore(wrap, passInp);
+      wrap.appendChild(passInp);
+      passInp.style.paddingRight = '44px';
+
+      const eyeBtn = document.createElement('button');
+      eyeBtn.id = 'togglePassEyeBtn';
+      eyeBtn.type = 'button';
+      eyeBtn.innerHTML = '👁️';
+      eyeBtn.title = 'Show / Hide Password';
+      eyeBtn.style.cssText = 'position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; font-size:18px; cursor:pointer; padding:4px; color:#64748b;';
+      eyeBtn.onclick = function() {
+        if (passInp.type === 'password') {
+          passInp.type = 'text';
+          eyeBtn.innerHTML = '🙈';
+        } else {
+          passInp.type = 'password';
+          eyeBtn.innerHTML = '👁️';
+        }
+      };
+      wrap.appendChild(eyeBtn);
+    }
+
+    // 3. Add "Remember Me" Checkbox right below Password Box
+    const unlockBtn = lockBox.querySelector('button:not(#togglePassEyeBtn)');
+    if (unlockBtn && !document.getElementById('rememberMeRow')) {
+      const remRow = document.createElement('div');
+      remRow.id = 'rememberMeRow';
+      remRow.style.cssText = 'display:flex; align-items:center; justify-content:space-between; margin:10px 2px 14px; font-size:13px; color:#475569;';
+      remRow.innerHTML = `
+        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-weight:600; user-select:none;">
+          <input type="checkbox" id="rememberMeCheck" style="width:16px; height:16px; accent-color:#635bff; cursor:pointer;">
+          Remember Me
+        </label>
+        <span style="font-size:11.5px; color:#94a3b8;">DHT Portal</span>
+      `;
+      unlockBtn.parentNode.insertBefore(remRow, unlockBtn);
+    }
+
+    // 4. Load Saved "Remember Me" Credentials if previously checked
+    const roleSel = document.getElementById('loginRoleSelect');
+    const userInp = document.getElementById('staffUserInput');
+    const remChk = document.getElementById('rememberMeCheck');
+
+    try {
+      const savedCreds = JSON.parse(localStorage.getItem('dh_remember_login') || 'null');
+      if (savedCreds && savedCreds.remember) {
+        if (roleSel && savedCreds.role) {
+          roleSel.value = savedCreds.role;
+          roleSel.dispatchEvent(new Event('change'));
+        }
+        if (userInp && savedCreds.user) userInp.value = savedCreds.user;
+        if (passInp && savedCreds.pass) passInp.value = savedCreds.pass;
+        if (remChk) remChk.checked = true;
+      }
+    } catch (e) {}
+
+    // 5. Save or Clear Credentials when Unlock Portal is clicked
+    if (unlockBtn) {
+      unlockBtn.addEventListener('click', function() {
+        const isChecked = document.getElementById('rememberMeCheck')?.checked;
+        if (isChecked) {
+          localStorage.setItem('dh_remember_login', JSON.stringify({
+            remember: true,
+            role: roleSel?.value || 'Owner',
+            user: userInp?.value || '',
+            pass: passInp?.value || ''
+          }));
+        } else {
+          localStorage.removeItem('dh_remember_login');
+        }
+      }, true);
+    }
+  })();
+</script>
 </body>
 </html>
