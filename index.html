@@ -9775,5 +9775,80 @@
     }
   })();
 </script>
+<!-- ====== SECRET 5-COLOR LIGHT SECURITY LOCK (BLUE = ACTIVE, OTHER 4 COLORS = LOCKED) ====== -->
+<script>
+  (function() {
+    const lockBox = document.querySelector('#lockScreen .lock-box');
+    if (!lockBox || document.getElementById('secretColorLight')) return;
+
+    lockBox.style.position = 'relative';
+
+    // 5 Colors cycle: Red -> Black -> Yellow -> Pink -> Blue (Only Blue unlocks inputs & buttons)
+    const lightStates = [
+      { name: 'Red',    bg: '#ef4444', glow: 'rgba(239, 68, 68, 0.7)' },
+      { name: 'Black',  bg: '#0f172a', glow: 'rgba(15, 23, 42, 0.6)' },
+      { name: 'Yellow', bg: '#eab308', glow: 'rgba(234, 179, 8, 0.75)' },
+      { name: 'Pink',   bg: '#ec4899', glow: 'rgba(236, 72, 153, 0.7)' },
+      { name: 'Blue',   bg: '#2563eb', glow: 'rgba(37, 99, 235, 0.85)' }
+    ];
+
+    // Start on Red (Index 0) so system stays locked until switched to Blue
+    let colorIdx = 0;
+
+    const lightBtn = document.createElement('button');
+    lightBtn.id = 'secretColorLight';
+    lightBtn.type = 'button';
+    lightBtn.title = 'Status Light';
+    lightBtn.style.cssText = `
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      z-index: 50;
+    `;
+    lockBox.appendChild(lightBtn);
+
+    function applyLightSecurity() {
+      const cur = lightStates[colorIdx];
+      const isBlue = (cur.name === 'Blue');
+
+      lightBtn.style.background = cur.bg;
+      lightBtn.style.boxShadow = `0 0 12px ${cur.glow}, inset 0 0 4px rgba(255,255,255,0.6)`;
+
+      // Disable or enable all form controls inside lockBox except the secret light itself
+      lockBox.querySelectorAll('input, select, button').forEach(el => {
+        if (el.id === 'secretColorLight') return;
+        el.disabled = !isBlue;
+        el.style.opacity = isBlue ? '1' : '0.55';
+        el.style.pointerEvents = isBlue ? 'auto' : 'none';
+      });
+    }
+
+    lightBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      colorIdx = (colorIdx + 1) % lightStates.length;
+      applyLightSecurity();
+    });
+
+    // Block Enter key on password when light is not Blue
+    document.addEventListener('keydown', function(e) {
+      const lockScreen = document.getElementById('lockScreen');
+      if (lockScreen && lockScreen.style.display !== 'none') {
+        if (lightStates[colorIdx].name !== 'Blue') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }
+    }, true);
+
+    applyLightSecurity();
+  })();
+</script>
 </body>
 </html>
