@@ -9583,63 +9583,14 @@
       if (radNav) {
         radNav.style.display = ["Owner", "Manager", "MO", "Receptionist"].includes(role) ? "flex" : "none";
       }
-    };
-
-    // Cross-Device Login with Base64-Protected Firebase Sync
-    window.unlockApp = async function() {
-      const role = document.getElementById("loginRoleSelect")?.value || "Owner";
-      const user = (document.getElementById("staffUserInput")?.value || "").trim().toLowerCase();
-      const pass = (document.getElementById("passInput")?.value || "").trim();
-
-      if (role === "Owner") {
-        if (pass === "raham123") {
-          window.currentSession = { role: "Owner", name: "Owner / Admin" };
-          localStorage.setItem("dh_dept_auth_Owner", JSON.stringify(window.currentSession));
-          sessionStorage.setItem("dh_tab_role", "Owner");
-          if (typeof applyRolePermissions === "function") applyRolePermissions("Owner", "Owner / Admin");
-          const lb = document.querySelector(".lock-btn");
-          if (lb) lb.innerHTML = "🚪 Logout (Owner)";
-          document.getElementById("lockScreen").style.display = "none";
-          document.getElementById("passInput").value = "";
-          await pushTrueCloud();
-        } else {
-          alert("Incorrect Admin Password!");
-        }
-        return;
-      }
-
-      const btn = document.querySelector("#lockScreen button");
-      const oldTxt = btn ? btn.textContent : "";
-      if (btn) btn.textContent = "⏳ Syncing Cloud...";
-      await pullTrueCloud(false);
-      if (btn) btn.textContent = oldTxt;
-
-      const latestStaff = JSON.parse(localStorage.getItem("dh_staff") || "[]");
-      const found = latestStaff.find(s =>
-        s.role === role &&
-        String(s.username || "").trim().toLowerCase() === user &&
-        String(s.password || "").trim() === pass
-      );
-
-      if (found) {
-        window.currentSession = { role: found.role, name: found.name };
-        localStorage.setItem("dh_dept_auth_" + found.role, JSON.stringify(window.currentSession));
-        sessionStorage.setItem("dh_tab_role", found.role);
-        if (typeof applyRolePermissions === "function") applyRolePermissions(found.role, found.name);
-        const lb = document.querySelector(".lock-btn");
-        if (lb) lb.innerHTML = `🚪 Logout (${found.role})`;
-        document.getElementById("lockScreen").style.display = "none";
-        document.getElementById("passInput").value = "";
-        document.getElementById("staffUserInput").value = "";
-      } else {
-        alert("Invalid Username or Password for " + role + "!");
+          const radNav = document.getElementById("navRadiology");
+      if (radNav) {
+        radNav.style.display = ["Owner", "Manager", "MO", "Receptionist"].includes(role) ? "flex" : "none";
       }
     };
-
-    pullCloud(true);
-    setInterval(() => pullCloud(false), 3500);
   })();
 </script>
+
 <script>
   (function() {
     const FB_URL = atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20vaG9zcGl0YWxEYXRhLmpzb24=");
@@ -9715,7 +9666,6 @@
       }
     }
 
-    // Replace Unlock button cleanly so no old broken onclick can block it
     const oldBtn = document.querySelector("#lockScreen button");
     if (oldBtn) {
       const freshBtn = oldBtn.cloneNode(true);
