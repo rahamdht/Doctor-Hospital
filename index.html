@@ -9850,5 +9850,278 @@
     applyLightSecurity();
   })();
 </script>
+<!-- ====== DEPARTMENT-WISE DEDICATED DASHBOARDS & OWNER MASTER OVERVIEW (PART 1: UI) ====== -->
+<style>
+  .dept-dash-banner {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: white; padding: 16px 20px; border-radius: 14px; margin-bottom: 16px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.15);
+  }
+  .dept-dash-banner h3 { margin: 0; font-size: 18px; font-weight: 800; }
+  .dept-dash-banner small { color: #cbd5e1; font-size: 12.5px; }
+  .dept-kpi-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .dept-kpi-box {
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.03); transition: transform 0.15s;
+  }
+  .dept-kpi-box.clickable { cursor: pointer; }
+  .dept-kpi-box.clickable:hover { transform: translateY(-2px); border-color: #635bff; }
+  .dept-kpi-box span { font-size: 11.5px; color: #64748b; font-weight: 700; display: block; text-transform: uppercase; }
+  .dept-kpi-box h4 { font-size: 20px; font-weight: 900; margin: 5px 0 2px; color: #0f172a; }
+  .dept-kpi-box small { font-size: 11.5px; color: #475569; }
+</style>
+
+<script>
+  (function() {
+    // 1. Add Department Dashboard Container at top of Main Dashboard
+    const dashSec = document.getElementById('dashboard');
+    if (dashSec && !document.getElementById('roleCustomDashboardMount')) {
+      const mount = document.createElement('div');
+      mount.id = 'roleCustomDashboardMount';
+      dashSec.insertAdjacentElement('afterbegin', mount);
+    }
+
+    // 2. Add Dedicated KPI Banner inside Radiology (X-Ray & Ultrasound) Section
+    const radCard = document.querySelector('#radiologySection .card');
+    if (radCard && !document.getElementById('radKpiSummaryRow')) {
+      const rRow = document.createElement('div');
+      rRow.id = 'radKpiSummaryRow';
+      rRow.className = 'dept-kpi-row';
+      rRow.innerHTML = `
+        <div class="dept-kpi-box" style="border-left:4px solid #0284c7;">
+          <span>🩻 Total X-Ray / USG Orders</span>
+          <h4 id="radKpiTotal">0</h4>
+          <small>All ordered scans</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #f59e0b;">
+          <span>⏳ Pending Scans</span>
+          <h4 id="radKpiPending" style="color:#b45309;">0</h4>
+          <small>Awaiting report</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+          <span>✅ Completed Reports</span>
+          <h4 id="radKpiDone" style="color:#15803d;">0</h4>
+          <small>Sent to Doctor/Reception</small>
+        </div>
+      `;
+      radCard.insertAdjacentElement('afterbegin', rRow);
+    }
+
+    // 3. Add Dedicated KPI Banner inside Laboratory Section
+    const labSec = document.getElementById('labSection');
+    if (labSec && !document.getElementById('labKpiSummaryRow')) {
+      const lRow = document.createElement('div');
+      lRow.id = 'labKpiSummaryRow';
+      lRow.className = 'dept-kpi-row';
+      lRow.innerHTML = `
+        <div class="dept-kpi-box" style="border-left:4px solid #635bff;">
+          <span>🧪 Total Lab Patients</span>
+          <h4 id="labKpiTotal">0</h4>
+          <small>Advised investigations</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #f59e0b;">
+          <span>⏳ Pending Lab Reports</span>
+          <h4 id="labKpiPending" style="color:#b45309;">0</h4>
+          <small>Sample / result pending</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+          <span>✅ Completed Lab Reports</span>
+          <h4 id="labKpiDone" style="color:#15803d;">0</h4>
+          <small>Verified & printed</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #0ea5e9;">
+          <span>💰 Total Lab Billing</span>
+          <h4 id="labKpiFees" style="color:#0369a1;">Rs. 0</h4>
+          <small>Lab test charges</small>
+        </div>
+      `;
+      labSec.insertAdjacentElement('afterbegin', lRow);
+    }
+  })();
+</script>
+<!-- ====== DEPARTMENT-WISE DEDICATED DASHBOARDS & OWNER MASTER OVERVIEW (PART 2: ENGINE) ====== -->
+<script>
+  function jumpToDeptSection(secId, navId) {
+    const navEl = navId ? document.getElementById(navId) : Array.from(document.querySelectorAll('.sidebar .nav-item')).find(n => (n.getAttribute('onclick') || '').includes(secId));
+    if (typeof switchTab === 'function') switchTab(secId, navEl);
+  }
+
+  function updateLabAndRadKpis() {
+    const allPats = Array.isArray(patients) ? patients : [];
+
+    // Radiology KPIs
+    const radPats = allPats.filter(p => p.xrayOrders && p.xrayOrders.trim() !== '');
+    const radPend = radPats.filter(p => p.xrayStatus !== 'Completed').length;
+    const radDone = radPats.filter(p => p.xrayStatus === 'Completed').length;
+    if (document.getElementById('radKpiTotal')) document.getElementById('radKpiTotal').textContent = radPats.length;
+    if (document.getElementById('radKpiPending')) document.getElementById('radKpiPending').textContent = radPend;
+    if (document.getElementById('radKpiDone')) document.getElementById('radKpiDone').textContent = radDone;
+
+    // Laboratory KPIs
+    const labPats = allPats.filter(p => Array.isArray(p.labTests) && p.labTests.length > 0);
+    const labPend = labPats.filter(p => p.labStatus !== 'Completed').length;
+    const labDone = labPats.filter(p => p.labStatus === 'Completed').length;
+    const labFees = labPats.reduce((s, p) => s + Number(p.labCharges || 0), 0);
+    if (document.getElementById('labKpiTotal')) document.getElementById('labKpiTotal').textContent = labPats.length;
+    if (document.getElementById('labKpiPending')) document.getElementById('labKpiPending').textContent = labPend;
+    if (document.getElementById('labKpiDone')) document.getElementById('labKpiDone').textContent = labDone;
+    if (document.getElementById('labKpiFees')) document.getElementById('labKpiFees').textContent = 'Rs. ' + labFees.toLocaleString();
+  }
+
+  function renderRoleSpecificDashboard() {
+    updateLabAndRadKpis();
+    const mount = document.getElementById('roleCustomDashboardMount');
+    if (!mount) return;
+
+    const sess = (typeof currentSession !== 'undefined' && currentSession) ? currentSession : { role: 'Owner', name: 'Owner / Admin' };
+    const role = sess.role || 'Owner';
+    const name = sess.name || role;
+    const allPats = Array.isArray(patients) ? patients : [];
+    const admitted = allPats.filter(p => (p.status || 'Admitted') !== 'Discharged');
+    const sehatCount = admitted.filter(p => p.category === 'Sehat Card').length;
+    const privCount = admitted.filter(p => p.category !== 'Sehat Card').length;
+    const totalRev = allPats.reduce((s, p) => s + Number(p.fee || 0), 0);
+
+    const pSales = Array.isArray(pharmSales) ? pharmSales : [];
+    const pStock = Array.isArray(pharmStock) ? pharmStock : [];
+    const pharmNet = pSales.reduce((s, b) => s + Number(b.netTotal || 0), 0);
+    const kitsReady = admitted.filter(p => p.surgeryKitReady === true).length;
+    const kitsPending = admitted.length - kitsReady;
+
+    const labPats = allPats.filter(p => Array.isArray(p.labTests) && p.labTests.length > 0);
+    const labPending = labPats.filter(p => p.labStatus !== 'Completed').length;
+
+    const radPats = allPats.filter(p => p.xrayOrders && p.xrayOrders.trim() !== '');
+    const radPending = radPats.filter(p => p.xrayStatus !== 'Completed').length;
+
+    const attCount = Array.isArray(staffAttendanceList) ? staffAttendanceList.length : 0;
+
+    if (role === 'Owner') {
+      mount.innerHTML = `
+        <div class="dept-dash-banner">
+          <div>
+            <h3>👑 Owner / Admin Master Hospital Overview</h3>
+            <small>Live monitoring across all 8 hospital departments • Click any card to open department</small>
+          </div>
+          <span style="background:rgba(255,255,255,0.15); padding:6px 12px; border-radius:99px; font-size:12px; font-weight:700;">All Departments Active</span>
+        </div>
+        <div class="dept-kpi-row">
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #635bff;" onclick="jumpToDeptSection('patientsList')">
+            <span>🏥 Reception & Admissions</span>
+            <h4>${admitted.length} Admitted</h4>
+            <small>💳 Sehat: ${sehatCount} | 🏥 Private: ${privCount}</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #10b981;" onclick="jumpToDeptSection('pharmacySection', 'navPharmacy')">
+            <span>💊 Pharmacy & Med Store</span>
+            <h4 style="color:#059669;">Rs. ${pharmNet.toLocaleString()}</h4>
+            <small>✅ Kits Ready: ${kitsReady} | ⏳ Pending: ${kitsPending}</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #f59e0b;" onclick="jumpToDeptSection('labSection')">
+            <span>🧪 Laboratory Dept</span>
+            <h4 style="color:#b45309;">${labPending} Pending</h4>
+            <small>Total Lab Cases: ${labPats.length}</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #0284c7;" onclick="jumpToDeptSection('radiologySection', 'navRadiology')">
+            <span>🩻 X-Ray & Ultrasound</span>
+            <h4 style="color:#0369a1;">${radPending} Pending</h4>
+            <small>Total Ordered Scans: ${radPats.length}</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #8b5cf6;" onclick="jumpToDeptSection('wards')">
+            <span>🛏️ Wards, Rooms & NICU</span>
+            <h4>${admitted.length} Occupied</h4>
+            <small>Click to view live bed map</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #0f172a;" onclick="jumpToDeptSection('accounts')">
+            <span>💰 Accounts & Finance</span>
+            <h4>Rs. ${totalRev.toLocaleString()}</h4>
+            <small>Total Hospital Billing</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #ec4899;" onclick="jumpToDeptSection('doctorsStaff')">
+            <span>👨‍⚕️ Doctors & Staff</span>
+            <h4>${(doctorsList || []).length} Doctors</h4>
+            <small>${(staffList || []).length} Staff Accounts</small>
+          </div>
+          <div class="dept-kpi-box clickable" style="border-left:4px solid #2563eb;" onclick="jumpToDeptSection('masterReportsSection', 'navMasterReports')">
+            <span>📑 Reports & Attendance</span>
+            <h4>${attCount} Logs</h4>
+            <small>Excel & MS Word Exports</small>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (role === 'Receptionist') {
+      mount.innerHTML = `
+        <div class="dept-dash-banner" style="background:linear-gradient(135deg,#0369a1,#0284c7);">
+          <div>
+            <h3>🏥 Reception & Admission Desk Dashboard</h3>
+            <small>Welcome, ${name} • Manage patient admissions, MR numbers, Sehat Card Visit IDs & Wards</small>
+          </div>
+          <button type="button" onclick="jumpToDeptSection('addPatient')" style="background:white;color:#0369a1;border:none;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">➕ New Patient Admission</button>
+        </div>
+        <div class="dept-kpi-row">
+          <div class="dept-kpi-box" style="border-left:4px solid #0284c7;"><span>Total Admitted</span><h4>${admitted.length}</h4><small>Currently in hospital</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #16a34a;"><span>💳 Sehat Card Admitted</span><h4>${sehatCount}</h4><small>Active Visit IDs</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #635bff;"><span>🏥 Private Admitted</span><h4>${privCount}</h4><small>Private patients</small></div>
+        </div>
+      `;
+      return;
+    }
+
+    if (role === 'Accountant' || role === 'Manager') {
+      mount.innerHTML = `
+        <div class="dept-dash-banner" style="background:linear-gradient(135deg,#065f46,#059669);">
+          <div>
+            <h3>${role === 'Accountant' ? '💰 Accounts & Billing Dashboard' : '📊 Hospital Manager Dashboard'}</h3>
+            <small>Welcome, ${name} • Live revenue, pharmacy cash, doctor shares & department reports</small>
+          </div>
+          <button type="button" onclick="jumpToDeptSection('accounts')" style="background:white;color:#065f46;border:none;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Open Full Ledger</button>
+        </div>
+        <div class="dept-kpi-row">
+          <div class="dept-kpi-box" style="border-left:4px solid #059669;"><span>Hospital Billing</span><h4>Rs. ${totalRev.toLocaleString()}</h4><small>Admissions & Surgeries</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #10b981;"><span>Pharmacy Net Sales</span><h4>Rs. ${pharmNet.toLocaleString()}</h4><small>${pSales.length} Bills Issued</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #2563eb;"><span>Staff Attendance</span><h4>${attCount} Entries</h4><small>Duty logs recorded</small></div>
+        </div>
+      `;
+      return;
+    }
+
+    // MO, Nurse or Doctor Role Dashboard
+    mount.innerHTML = `
+      <div class="dept-dash-banner" style="background:linear-gradient(135deg,#4338ca,#6366f1);">
+        <div>
+          <h3>🩺 Clinical Ward, MO & Nursing Dashboard</h3>
+          <small>Welcome, ${name} (${role}) • Admitted patients, surgery kits, lab & X-ray status</small>
+        </div>
+        <button type="button" onclick="jumpToDeptSection('wards')" style="background:white;color:#4338ca;border:none;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">🛏️ View Ward & Beds</button>
+      </div>
+      <div class="dept-kpi-row">
+        <div class="dept-kpi-box" style="border-left:4px solid #4f46e5;"><span>Admitted Patients</span><h4>${admitted.length}</h4><small>In Wards, Rooms & NICU</small></div>
+        <div class="dept-kpi-box" style="border-left:4px solid #16a34a;"><span>✅ OT Med Kits Ready</span><h4>${kitsReady}</h4><small>${kitsPending} kits pending</small></div>
+        <div class="dept-kpi-box" style="border-left:4px solid #f59e0b;"><span>🧪 Pending Lab Reports</span><h4>${labPending}</h4><small>Click Lab tab for results</small></div>
+        <div class="dept-kpi-box" style="border-left:4px solid #0284c7;"><span>🩻 Pending X-Ray / USG</span><h4>${radPending}</h4><small>Click X-Ray tab for scans</small></div>
+      </div>
+    `;
+  }
+
+  const prevRolePermDash = window.applyRolePermissions;
+  window.applyRolePermissions = function(role, name) {
+    if (prevRolePermDash) prevRolePermDash(role, name);
+    renderRoleSpecificDashboard();
+  };
+
+  const prevDashRefRole = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    if (prevDashRefRole) prevDashRefRole(filterText);
+    renderRoleSpecificDashboard();
+  };
+
+  renderRoleSpecificDashboard();
+</script>
 </body>
 </html>
