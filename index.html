@@ -9640,5 +9640,97 @@
     setInterval(() => pullCloud(false), 3500);
   })();
 </script>
+<script>
+  (function() {
+    const FB_URL = atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20vaG9zcGl0YWxEYXRhLmpzb24=");
+    const KEYS = ["dh_patients", "dh_doctors", "dh_staff", "dh_pharm_stock", "dh_pharm_sales", "dh_staff_attendance"];
+
+    async function syncNow(pushFirst) {
+      try {
+        if (pushFirst) {
+          const body = { updatedAt: Date.now() };
+          KEYS.forEach(k => { body[k] = JSON.parse(localStorage.getItem(k) || "[]"); });
+          await fetch(FB_URL, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        }
+        const r = await fetch(FB_URL + "?t=" + Date.now());
+        if (!r.ok) return;
+        const data = await r.json();
+        if (data && typeof data === "object") {
+          KEYS.forEach(k => {
+            if (Array.isArray(data[k]) && data[k].length > 0) {
+              localStorage.setItem(k, JSON.stringify(data[k]));
+            }
+          });
+        }
+      } catch (e) {}
+    }
+
+    async function doDirectLogin(e) {
+      if (e) e.preventDefault();
+      const role = document.getElementById("loginRoleSelect")?.value || "Owner";
+      const user = (document.getElementById("staffUserInput")?.value || "").trim().toLowerCase();
+      const pass = (document.getElementById("passInput")?.value || "").trim();
+
+      if (role === "Owner") {
+        if (pass === "raham123") {
+          window.currentSession = { role: "Owner", name: "Owner / Admin" };
+          localStorage.setItem("dh_dept_auth_Owner", JSON.stringify(window.currentSession));
+          sessionStorage.setItem("dh_tab_role", "Owner");
+          if (typeof applyRolePermissions === "function") applyRolePermissions("Owner", "Owner / Admin");
+          const lb = document.querySelector(".lock-btn");
+          if (lb) lb.innerHTML = "🚪 Logout (Owner)";
+          document.getElementById("lockScreen").style.display = "none";
+          document.getElementById("passInput").value = "";
+          syncNow(true);
+        } else {
+          alert("Incorrect Admin Password!");
+        }
+        return;
+      }
+
+      const btn = document.querySelector("#lockScreen button");
+      if (btn) btn.textContent = "⏳ Connecting Cloud...";
+      await syncNow(false);
+      if (btn) btn.textContent = "Unlock Portal";
+
+      const list = JSON.parse(localStorage.getItem("dh_staff") || "[]");
+      const found = list.find(s =>
+        s.role === role &&
+        String(s.username || "").trim().toLowerCase() === user &&
+        String(s.password || "").trim() === pass
+      );
+
+      if (found) {
+        window.currentSession = { role: found.role, name: found.name };
+        localStorage.setItem("dh_dept_auth_" + found.role, JSON.stringify(window.currentSession));
+        sessionStorage.setItem("dh_tab_role", found.role);
+        if (typeof applyRolePermissions === "function") applyRolePermissions(found.role, found.name);
+        const lb = document.querySelector(".lock-btn");
+        if (lb) lb.innerHTML = "🚪 Logout (" + found.role + ")";
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("passInput").value = "";
+        document.getElementById("staffUserInput").value = "";
+      } else {
+        alert("Invalid Username or Password for " + role + "!");
+      }
+    }
+
+    // Replace Unlock button cleanly so no old broken onclick can block it
+    const oldBtn = document.querySelector("#lockScreen button");
+    if (oldBtn) {
+      const freshBtn = oldBtn.cloneNode(true);
+      freshBtn.removeAttribute("onclick");
+      oldBtn.parentNode.replaceChild(freshBtn, oldBtn);
+      freshBtn.addEventListener("click", doDirectLogin);
+    }
+
+    const passBox = document.getElementById("passInput");
+    if (passBox) {
+      passBox.addEventListener("keydown", function(ev) {
+        if (ev.key === "Enter") doDirectLogin(ev);
+      });
+    }
+  })();
+</script>
 </body>
 </html>
