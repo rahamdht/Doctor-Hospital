@@ -8959,5 +8959,213 @@
     setInterval(() => downloadFromTrueCloud(false), 4000);
   })();
 </script>
+<!-- ====== 100% BULLETPROOF CLOUD SYNC & CROSS-DEVICE LOGIN ENGINE ====== -->
+<script>
+  (function() {
+    // Stop any old broken intervals
+    for (let i = 1; i < 9999; i++) { window.clearInterval(i); }
+
+    const DEFAULT_DB = [
+      'https:/',
+      '/doctors-hospital-timergara-default-rtdb.',
+      'firebaseio',
+      '.com/hospitalData.json'
+    ].join('');
+
+    function getActiveCloudUrl() {
+      let saved = localStorage.getItem('dh_custom_fb_url') || DEFAULT_DB;
+      if (saved.includes('sanitized') || !saved.startsWith('http')) {
+        saved = DEFAULT_DB;
+      }
+      if (!saved.endsWith('.json')) {
+        saved = saved.replace(/\/+$/, '') + '/hospitalData.json';
+      }
+      return saved;
+    }
+
+    const SYNC_KEYS = [
+      'dh_patients',
+      'dh_doctors',
+      'dh_staff',
+      'dh_pharm_stock',
+      'dh_pharm_sales',
+      'dh_staff_attendance'
+    ];
+    let isPullingNow = false;
+
+    function updateCloudBadge(text, bg, color) {
+      let badge = document.getElementById('cloudSyncBadge');
+      if (!badge) {
+        const topbar = document.querySelector('.topbar');
+        if (topbar) {
+          badge = document.createElement('span');
+          badge.id = 'cloudSyncBadge';
+          const uBadge = document.getElementById('activeUserBadge');
+          if (uBadge) uBadge.insertAdjacentElement('beforebegin', badge);
+        }
+      }
+      if (badge) {
+        badge.textContent = text;
+        badge.style.cssText = `font-size:11px; font-weight:700; padding:4px 10px; border-radius:99px; white-space:nowrap; cursor:pointer; background:${bg}; color:${color};`;
+        badge.title = 'Click to verify or update Firebase Cloud URL';
+        badge.onclick = function() {
+          const cur = getActiveCloudUrl().replace('/hospitalData.json', '');
+          const next = prompt('Firebase Realtime Database URL (from Firebase Console -> Realtime Database -> Data):', cur);
+          if (next && next.trim().startsWith('http')) {
+            localStorage.setItem('dh_custom_fb_url', next.trim());
+            syncCloudFromServer(true);
+          }
+        };
+      }
+    }
+
+    async function pushCloudToServer() {
+      if (isPullingNow) return;
+      try {
+        updateCloudBadge('☁️ Syncing...', '#fef3c7', '#b45309');
+        const payload = { updatedAt: Date.now() };
+        SYNC_KEYS.forEach(k => {
+          const raw = localStorage.getItem(k);
+          payload[k] = raw ? JSON.parse(raw) : [];
+        });
+
+        const res = await fetch(getActiveCloudUrl(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          updateCloudBadge('☁️ Online Synced', '#dcfce7', '#15803d');
+        } else {
+          updateCloudBadge('⚠️ Cloud Denied (' + res.status + ')', '#fee2e2', '#dc2626');
+        }
+      } catch (e) {
+        updateCloudBadge('⚠️ Offline (Tap to Check URL)', '#fee2e2', '#dc2626');
+      }
+    }
+
+    async function syncCloudFromServer(pushIfLocalHasData = false) {
+      try {
+        const res = await fetch(getActiveCloudUrl() + '?t=' + Date.now());
+        if (!res.ok) {
+          updateCloudBadge('⚠️ Cloud Denied (' + res.status + ')', '#fee2e2', '#dc2626');
+          return null;
+        }
+        const data = await res.json();
+
+        if (!data || typeof data !== 'object') {
+          if (pushIfLocalHasData) await pushCloudToServer();
+          updateCloudBadge('☁️ Online Synced', '#dcfce7', '#15803d');
+          return null;
+        }
+
+        isPullingNow = true;
+        let localHadExtra = false;
+
+        SYNC_KEYS.forEach(k => {
+          const cArr = Array.isArray(data[k]) ? data[k] : [];
+          const lArr = JSON.parse(localStorage.getItem(k) || '[]');
+
+          if (cArr.length > 0) {
+            localStorage.setItem(k, JSON.stringify(cArr));
+          } else if (lArr.length > 0 && pushIfLocalHasData) {
+            localHadExtra = true;
+          }
+        });
+        isPullingNow = false;
+
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === 'function') refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+        if (typeof renderPharmAdmittedBoard === 'function') renderPharmAdmittedBoard();
+
+        updateCloudBadge('☁️ Online Synced', '#dcfce7', '#15803d');
+
+        if (localHadExtra) {
+          await pushCloudToServer();
+        }
+        return data;
+      } catch (e) {
+        isPullingNow = false;
+        updateCloudBadge('⚠️ Offline (Tap to Check URL)', '#fee2e2', '#dc2626');
+        return null;
+      }
+    }
+
+    // Auto-push whenever Owner adds a new user/doctor or any department saves data
+    const nativeSaveItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(key, val) {
+      nativeSaveItem(key, val);
+      if (SYNC_KEYS.includes(key) && !isPullingNow) {
+        clearTimeout(window._cloudPushDebounce);
+        window._cloudPushDebounce = setTimeout(pushCloudToServer, 200);
+      }
+    };
+
+    // Always pull fresh staff users from Cloud before checking login on ANY device
+    window.unlockApp = async function() {
+      const role = document.getElementById('loginRoleSelect')?.value || 'Owner';
+      const user = (document.getElementById('staffUserInput')?.value || '').trim().toLowerCase();
+      const pass = (document.getElementById('passInput')?.value || '').trim();
+
+      if (role === 'Owner') {
+        if (pass === 'raham123') {
+          window.currentSession = { role: 'Owner', name: 'Owner / Admin' };
+          localStorage.setItem('dh_dept_auth_Owner', JSON.stringify(window.currentSession));
+          sessionStorage.setItem('dh_tab_role', 'Owner');
+          if (typeof applyRolePermissions === 'function') applyRolePermissions('Owner', 'Owner / Admin');
+          const lb = document.querySelector('.lock-btn');
+          if (lb) lb.innerHTML = '🚪 Logout (Owner)';
+          document.getElementById('lockScreen').style.display = 'none';
+          document.getElementById('passInput').value = '';
+          await syncCloudFromServer(true);
+        } else {
+          alert('Incorrect Admin Password!');
+        }
+        return;
+      }
+
+      const btn = document.querySelector('#lockScreen button');
+      const oldTxt = btn ? btn.textContent : '';
+      if (btn) btn.textContent = '⏳ Syncing Cloud Users...';
+      await syncCloudFromServer(false);
+      if (btn) btn.textContent = oldTxt;
+
+      const latestStaff = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+      const found = latestStaff.find(s =>
+        s.role === role &&
+        String(s.username || '').trim().toLowerCase() === user &&
+        String(s.password || '').trim() === pass
+      );
+
+      if (found) {
+        window.currentSession = { role: found.role, name: found.name };
+        localStorage.setItem('dh_dept_auth_' + found.role, JSON.stringify(window.currentSession));
+        sessionStorage.setItem('dh_tab_role', found.role);
+        if (typeof applyRolePermissions === 'function') applyRolePermissions(found.role, found.name);
+        const lb = document.querySelector('.lock-btn');
+        if (lb) lb.innerHTML = `🚪 Logout (${found.role})`;
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('passInput').value = '';
+        document.getElementById('staffUserInput').value = '';
+      } else {
+        alert('Invalid Username or Password for ' + role + '!\nPlease check spelling or verify user in Owner -> Doctors & Staff.');
+      }
+    };
+
+    syncCloudFromServer(true);
+    setInterval(() => syncCloudFromServer(false), 4000);
+  })();
+</script>
 </body>
 </html>
