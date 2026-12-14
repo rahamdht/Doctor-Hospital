@@ -10656,5 +10656,249 @@
     enhancePostponeButtonsInTables();
   })();
 </script>
+<!-- ====== DETAILED SURGERY/OT/ANESTHESIA/ROOM/LAB/PHARMACY CHARGES, DISCOUNT & ADVANCE PAYMENT ====== -->
+<script>
+  (function() {
+    // 1. Inject Detailed Charges, Discount & Advance Payment Box inside Reception Admission Form
+    const feeInp = document.getElementById('feeInput');
+    const feeGroup = feeInp ? feeInp.closest('.form-group') : null;
+
+    if (feeGroup && !document.getElementById('detailedBillingPanel')) {
+      const panel = document.createElement('div');
+      panel.id = 'detailedBillingPanel';
+      panel.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px; margin:12px 0;';
+      panel.innerHTML = `
+        <h4 style="margin:0 0 10px 0; color:#1e3a8a; font-size:14px;">💳 Detailed Hospital Charges, Discount & Advance Payment</h4>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">🩺 Surgery / Surgeon Fee</label>
+            <input type="number" id="chgSurgeon" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">🏥 OT (Theater) Charges</label>
+            <input type="number" id="chgOT" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">👨‍⚕️ OT Assistant Charges</label>
+            <input type="number" id="chgOTAssist" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">💉 Anesthesia Charges</label>
+            <input type="number" id="chgAnesthesia" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">🛏️ Room / Ward Charges</label>
+            <input type="number" id="chgRoom" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">🧪 Laboratory Charges</label>
+            <input type="number" id="chgLab" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#334155;">💊 Pharmacy Charges</label>
+            <input type="number" id="chgPharm" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#dc2626;">🏷️ Discount (Riyayat Rs.)</label>
+            <input type="number" id="chgDiscount" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1.5px solid #fca5a5; border-radius:8px; background:#fef2f2; font-weight:700;">
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; color:#15803d;">💵 Advance Paid (Pehle Jama)</label>
+            <input type="number" id="chgAdvance" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1.5px solid #86efac; border-radius:8px; background:#f0fdf4; font-weight:700;">
+          </div>
+        </div>
+        <div id="billLiveSummaryStrip" style="margin-top:12px; padding:10px 12px; background:#e0e7ff; border-radius:8px; font-size:12.5px; font-weight:800; color:#1e3a8a; display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between;">
+          <span>Gross Total: Rs. 0</span>
+          <span style="color:#dc2626;">Discount: -Rs. 0</span>
+          <span style="color:#15803d;">Advance Paid: -Rs. 0</span>
+          <span style="color:#0f172a; font-size:13.5px;">Net Balance Due: Rs. 0</span>
+        </div>
+      `;
+      feeGroup.insertAdjacentElement('beforebegin', panel);
+
+      const feeLbl = feeGroup.querySelector('label');
+      if (feeLbl) feeLbl.textContent = 'Net Payable Fee After Discount & Advance (Rs.)';
+    }
+
+    // 2. Sync Surgery / Lab / Room automatic changes into the Detailed Breakdown
+    window.recalcHospitalBill = function() {
+      const s = Number(document.getElementById('chgSurgeon')?.value || 0);
+      const ot = Number(document.getElementById('chgOT')?.value || 0);
+      const ota = Number(document.getElementById('chgOTAssist')?.value || 0);
+      const an = Number(document.getElementById('chgAnesthesia')?.value || 0);
+      const rm = Number(document.getElementById('chgRoom')?.value || 0);
+      const lb = Number(document.getElementById('chgLab')?.value || 0);
+      const ph = Number(document.getElementById('chgPharm')?.value || 0);
+      const disc = Number(document.getElementById('chgDiscount')?.value || 0);
+      const adv = Number(document.getElementById('chgAdvance')?.value || 0);
+
+      const gross = s + ot + ota + an + rm + lb + ph;
+      const afterDisc = Math.max(0, gross - disc);
+      const balanceDue = Math.max(0, afterDisc - adv);
+
+      if (document.getElementById('feeInput')) {
+        document.getElementById('feeInput').value = afterDisc;
+      }
+
+      const strip = document.getElementById('billLiveSummaryStrip');
+      if (strip) {
+        strip.innerHTML = `
+          <span>Gross Total: Rs. ${gross.toLocaleString()}</span>
+          <span style="color:#dc2626;">Discount: -Rs. ${disc.toLocaleString()}</span>
+          <span style="color:#15803d;">Advance Paid: -Rs. ${adv.toLocaleString()}</span>
+          <span style="color:#0f172a; font-size:13.5px;">Net Balance Due: Rs. ${balanceDue.toLocaleString()}</span>
+        `;
+      }
+    };
+
+    // Auto-fill Surgeon Fee when procedure changes
+    const procSel = document.getElementById('procSelect');
+    if (procSel) {
+      procSel.addEventListener('change', function() {
+        setTimeout(() => {
+          const baseFee = Number(document.getElementById('feeInput')?.value || 0);
+          if (document.getElementById('chgSurgeon')) {
+            document.getElementById('chgSurgeon').value = baseFee;
+            recalcHospitalBill();
+          }
+        }, 80);
+      });
+    }
+
+    // 3. Save Breakdown, Discount & Advance inside Patient Object upon Admission
+    const prevSavePatBill = window.savePatient;
+    window.savePatient = function() {
+      const s = Number(document.getElementById('chgSurgeon')?.value || 0);
+      const ot = Number(document.getElementById('chgOT')?.value || 0);
+      const ota = Number(document.getElementById('chgOTAssist')?.value || 0);
+      const an = Number(document.getElementById('chgAnesthesia')?.value || 0);
+      const rm = Number(document.getElementById('chgRoom')?.value || 0);
+      const lb = Number(document.getElementById('chgLab')?.value || 0);
+      const ph = Number(document.getElementById('chgPharm')?.value || 0);
+      const disc = Number(document.getElementById('chgDiscount')?.value || 0);
+      const adv = Number(document.getElementById('chgAdvance')?.value || 0);
+      const gross = s + ot + ota + an + rm + lb + ph;
+      const afterDisc = Math.max(0, gross - disc);
+      const bal = Math.max(0, afterDisc - adv);
+
+      const oldLen = Array.isArray(patients) ? patients.length : 0;
+      if (prevSavePatBill) prevSavePatBill();
+
+      if (Array.isArray(patients) && patients.length > oldLen) {
+        patients[0].billBreakdown = {
+          surgeon: s, ot: ot, otAssist: ota, anesthesia: an,
+          room: rm, lab: lb, pharmacy: ph,
+          gross: gross, discount: disc, advancePaid: adv, balanceDue: bal
+        };
+        patients[0].roomCharges = rm;
+        patients[0].labCharges = lb;
+        patients[0].discount = disc;
+        patients[0].advancePaid = adv;
+        patients[0].balanceDue = bal;
+        if (gross > 0) patients[0].fee = afterDisc;
+
+        localStorage.setItem('dh_patients', JSON.stringify(patients));
+
+        // Reset breakdown fields for next patient
+        ['chgSurgeon','chgOT','chgOTAssist','chgAnesthesia','chgRoom','chgLab','chgPharm','chgDiscount','chgAdvance'].forEach(id => {
+          if (document.getElementById(id)) document.getElementById(id).value = '0';
+        });
+        recalcHospitalBill();
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+      }
+    };
+
+    // 4. Add "💸 Discount / Bill" Button on Every Admitted Patient in Patients Record Table
+    window.editPatientDiscountAndCharges = function(patientId) {
+      const p = (patients || []).find(x => x.id === patientId);
+      if (!p) return;
+      const b = p.billBreakdown || {
+        surgeon: Number(p.fee || 0), ot: 0, otAssist: 0, anesthesia: 0,
+        room: Number(p.roomCharges || 0), lab: Number(p.labCharges || 0), pharmacy: 0,
+        discount: Number(p.discount || 0), advancePaid: Number(p.advancePaid || 0)
+      };
+
+      const s = Number(prompt(`Patient: ${p.name} (MR#${p.mrNo || '-'})\n1. Surgeon / Surgery Fee (Rs.):`, b.surgeon) ?? b.surgeon);
+      const ot = Number(prompt(`2. Operation Theater (OT) Charges (Rs.):`, b.ot) ?? b.ot);
+      const ota = Number(prompt(`3. OT Assistant Charges (Rs.):`, b.otAssist) ?? b.otAssist);
+      const an = Number(prompt(`4. Anesthesia Charges (Rs.):`, b.anesthesia) ?? b.anesthesia);
+      const rm = Number(prompt(`5. Room / Ward Charges (Rs.):`, b.room) ?? b.room);
+      const lb = Number(prompt(`6. Laboratory Charges (Rs.):`, b.lab) ?? b.lab);
+      const ph = Number(prompt(`7. Pharmacy Charges (Rs.):`, b.pharmacy) ?? b.pharmacy);
+      const gross = s + ot + ota + an + rm + lb + ph;
+
+      const disc = Number(prompt(`Gross Total = Rs. ${gross}\n8. Enter Discount / Riyayat (Rs.):`, b.discount) ?? b.discount);
+      const adv = Number(prompt(`After Discount = Rs. ${Math.max(0, gross - disc)}\n9. Enter Advance Paid / Pehle Liye Gaye Paise (Rs.):`, b.advancePaid) ?? b.advancePaid);
+
+      const netBill = Math.max(0, gross - disc);
+      const bal = Math.max(0, netBill - adv);
+
+      p.billBreakdown = { surgeon: s, ot: ot, otAssist: ota, anesthesia: an, room: rm, lab: lb, pharmacy: ph, gross: gross, discount: disc, advancePaid: adv, balanceDue: bal };
+      p.roomCharges = rm;
+      p.labCharges = lb;
+      p.discount = disc;
+      p.advancePaid = adv;
+      p.balanceDue = bal;
+      p.fee = netBill;
+
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+      if (typeof refreshDashboard === 'function') refreshDashboard();
+      if (typeof runPatTabFilter === 'function') runPatTabFilter();
+
+      alert(
+        `✅ Updated Bill & Discount for ${p.name}:\n` +
+        `• Gross Total: Rs. ${gross}\n` +
+        `• Discount Given: -Rs. ${disc}\n` +
+        `• Advance Paid: -Rs. ${adv}\n` +
+        `• Net Balance Due: Rs. ${bal}`
+      );
+    };
+
+    function attachDiscountButtonsToTable() {
+      const fullBody = document.getElementById('fullTableBody');
+      if (!fullBody) return;
+      const allPats = Array.isArray(patients) ? patients : [];
+
+      fullBody.querySelectorAll('tr').forEach(tr => {
+        const printBtn = tr.querySelector('button[onclick*="printPatient7Pages"]');
+        if (!printBtn) return;
+        const m = (printBtn.getAttribute('onclick') || '').match(/printPatient7Pages\((\d+)\)/);
+        if (!m) return;
+        const pid = Number(m[1]);
+        const p = allPats.find(x => x.id === pid);
+        if (!p) return;
+
+        const tds = tr.querySelectorAll('td');
+        if (tds[7] && p.billBreakdown) {
+          const b = p.billBreakdown;
+          tds[7].innerHTML = `<b>Net: Rs. ${p.fee}</b>`
+            + (b.discount > 0 ? `<br><small style="color:#dc2626;">Disc: -Rs.${b.discount}</small>` : '')
+            + (b.advancePaid > 0 ? `<br><small style="color:#15803d;">Adv: -Rs.${b.advancePaid}</small>` : '')
+            + (b.balanceDue > 0 ? `<br><small style="color:#1e3a8a;font-weight:700;">Due: Rs.${b.balanceDue}</small>` : '');
+        }
+
+        const actionTd = tds[9];
+        if (actionTd && !actionTd.querySelector('.btn-edit-disc')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-edit-disc';
+          btn.textContent = '💸 Discount / Bill';
+          btn.style.cssText = 'background:#7c3aed; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;';
+          btn.onclick = function() { editPatientDiscountAndCharges(pid); };
+          actionTd.insertBefore(btn, actionTd.firstChild);
+        }
+      });
+    }
+
+    const prevPatFilterDisc = window.runPatTabFilter;
+    window.runPatTabFilter = function() {
+      if (prevPatFilterDisc) prevPatFilterDisc();
+      attachDiscountButtonsToTable();
+    };
+
+    attachDiscountButtonsToTable();
+  })();
+</script>
 </body>
 </html>
