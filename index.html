@@ -11250,5 +11250,289 @@
     };
   })();
 </script>
+<!-- ====== TIMERGARA DIGITAL X-RAY CATALOG & RATES MODULE (PART 1: DATA & UI) ====== -->
+<script>
+  window.timergaraXrayCatalog = JSON.parse(localStorage.getItem('dh_xray_rates') || 'null') || [
+    { id: 1,  area: 'Chest & Abdomen', name: 'X-Ray Chest PA View', rate: 700 },
+    { id: 2,  area: 'Chest & Abdomen', name: 'X-Ray Chest AP / Lateral View', rate: 700 },
+    { id: 3,  area: 'Chest & Abdomen', name: 'X-Ray Abdomen Erect View', rate: 800 },
+    { id: 4,  area: 'Chest & Abdomen', name: 'X-Ray Abdomen Supine View', rate: 800 },
+    { id: 5,  area: 'Chest & Abdomen', name: 'X-Ray KUB (Kidney, Ureter, Bladder)', rate: 800 },
+    { id: 6,  area: 'Spine', name: 'X-Ray Cervical Spine (AP & Lateral)', rate: 1200 },
+    { id: 7,  area: 'Spine', name: 'X-Ray Dorsal / Thoracic Spine (AP & Lat)', rate: 1400 },
+    { id: 8,  area: 'Spine', name: 'X-Ray Lumbo-Sacral (L-S) Spine (AP & Lat)', rate: 1400 },
+    { id: 9,  area: 'Spine', name: 'X-Ray Sacrum & Coccyx (AP & Lat)', rate: 1200 },
+    { id: 10, area: 'Upper Limb', name: 'X-Ray Shoulder Joint (AP & Axial/Lat)', rate: 900 },
+    { id: 11, area: 'Upper Limb', name: 'X-Ray Clavicle (Collar Bone)', rate: 800 },
+    { id: 12, area: 'Upper Limb', name: 'X-Ray Humerus / Arm (AP & Lat)', rate: 1000 },
+    { id: 13, area: 'Upper Limb', name: 'X-Ray Elbow Joint (AP & Lat)', rate: 900 },
+    { id: 14, area: 'Upper Limb', name: 'X-Ray Forearm / Radius-Ulna (AP & Lat)', rate: 1000 },
+    { id: 15, area: 'Upper Limb', name: 'X-Ray Wrist Joint (AP & Lat)', rate: 900 },
+    { id: 16, area: 'Upper Limb', name: 'X-Ray Hand (AP & Oblique)', rate: 900 },
+    { id: 17, area: 'Upper Limb', name: 'X-Ray Finger / Thumb (AP & Lat)', rate: 700 },
+    { id: 18, area: 'Pelvis & Lower Limb', name: 'X-Ray Pelvis with Both Hips (AP)', rate: 1000 },
+    { id: 19, area: 'Pelvis & Lower Limb', name: 'X-Ray Hip Joint (AP & Lateral)', rate: 1000 },
+    { id: 20, area: 'Pelvis & Lower Limb', name: 'X-Ray Femur / Thigh (AP & Lat)', rate: 1100 },
+    { id: 21, area: 'Pelvis & Lower Limb', name: 'X-Ray Knee Joint (AP & Lateral)', rate: 900 },
+    { id: 22, area: 'Pelvis & Lower Limb', name: 'X-Ray Both Knees Standing (AP & Lat)', rate: 1500 },
+    { id: 23, area: 'Pelvis & Lower Limb', name: 'X-Ray Leg / Tibia-Fibula (AP & Lat)', rate: 1000 },
+    { id: 24, area: 'Pelvis & Lower Limb', name: 'X-Ray Ankle Joint (AP & Lateral)', rate: 900 },
+    { id: 25, area: 'Pelvis & Lower Limb', name: 'X-Ray Foot (AP & Oblique)', rate: 900 },
+    { id: 26, area: 'Pelvis & Lower Limb', name: 'X-Ray Calcaneum / Heel (Axial & Lat)', rate: 800 },
+    { id: 27, area: 'Pelvis & Lower Limb', name: 'X-Ray Toe / Great Toe (AP & Lat)', rate: 700 },
+    { id: 28, area: 'Head, Face & ENT', name: 'X-Ray Skull (AP & Lateral)', rate: 1200 },
+    { id: 29, area: 'Head, Face & ENT', name: 'X-Ray PNS (Paranasal Sinuses - Water View)', rate: 800 },
+    { id: 30, area: 'Head, Face & ENT', name: 'X-Ray Nasal Bone (Lateral)', rate: 800 },
+    { id: 31, area: 'Head, Face & ENT', name: 'X-Ray Mandible (PA & Oblique)', rate: 1000 },
+    { id: 32, area: 'Head, Face & ENT', name: 'X-Ray Mastoid / Temporal Bone', rate: 1000 },
+    { id: 33, area: 'Head, Face & ENT', name: 'X-Ray Soft Tissue Neck (Lateral / Adenoids)', rate: 800 },
+    { id: 34, area: 'Special Contrast X-Rays', name: 'HSG (Hysterosalpingography)', rate: 3500 },
+    { id: 35, area: 'Special Contrast X-Rays', name: 'IVU / IVP (Intravenous Urography)', rate: 4500 },
+    { id: 36, area: 'Special Contrast X-Rays', name: 'Barium Swallow', rate: 3000 },
+    { id: 37, area: 'Special Contrast X-Rays', name: 'Barium Meal & Follow Through', rate: 4000 },
+    { id: 38, area: 'Special Contrast X-Rays', name: 'RGU / MCU (Urethrography)', rate: 3500 }
+  ];
+
+  (function() {
+    // 1. Add Interactive X-Ray Multi-Select & Search Box inside Reception Form (#xrayOrdersBox)
+    const xrayBox = document.getElementById('xrayOrdersBox');
+    if (xrayBox && !document.getElementById('xrayPickerGrid')) {
+      const pickerWrap = document.createElement('div');
+      pickerWrap.style.cssText = 'margin-bottom:10px;';
+      pickerWrap.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+          <span style="font-size:12px; font-weight:800; color:#0369a1;">📋 Select Digital X-Rays (Timergara Rates Auto-Calculate):</span>
+          <span id="xraySelectedTotalTag" style="background:#0284c7; color:white; padding:3px 9px; border-radius:99px; font-size:11.5px; font-weight:700;">Selected: 0 | Rs. 0</span>
+        </div>
+        <input type="text" id="xrayPickerSearch" placeholder="🔍 Search X-Ray Name (Chest, Spine, Knee, Hand, Skull, KUB, Pelvis...)" oninput="renderXrayPickerCheckboxes()" style="width:100%; padding:7px 10px; border:1px solid #7dd3fc; border-radius:8px; font-size:12.5px; margin-bottom:6px; background:white;">
+        <div id="xrayPickerGrid" style="max-height:165px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:5px; background:white; padding:8px; border:1px solid #bae6fd; border-radius:8px;"></div>
+      `;
+      xrayBox.insertAdjacentElement('afterbegin', pickerWrap);
+    }
+
+    // 2. Add "X-Ray Charges (Rs.)" input inside Detailed Billing Panel
+    const billGrid = document.querySelector('#detailedBillingPanel > div');
+    if (billGrid && !document.getElementById('chgXray')) {
+      const xFeeDiv = document.createElement('div');
+      xFeeDiv.innerHTML = `
+        <label style="font-size:11.5px; font-weight:700; color:#0369a1;">🩻 X-Ray / Radiology Charges</label>
+        <input type="number" id="chgXray" value="0" min="0" oninput="recalcHospitalBill()" style="width:100%; padding:7px; border:1px solid #7dd3fc; border-radius:8px; background:#f0f9ff;">
+      `;
+      const discDiv = document.getElementById('chgDiscount')?.parentElement;
+      if (discDiv) billGrid.insertBefore(xFeeDiv, discDiv);
+      else billGrid.appendChild(xFeeDiv);
+    }
+
+    // 3. Add Official Timergara X-Ray Rate List Card inside Radiology Section
+    const radSec = document.getElementById('radiologySection');
+    if (radSec && !document.getElementById('timergaraXrayRateCard')) {
+      const rateCard = document.createElement('div');
+      rateCard.id = 'timergaraXrayRateCard';
+      rateCard.className = 'card';
+      rateCard.style.marginTop = '16px';
+      rateCard.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h4 style="margin:0; color:#0369a1;">📋 Timergara Official Digital X-Ray Rate List</h4>
+            <small style="color:#64748b;">Complete X-Ray views & rates in Doctors Hospital Timergara</small>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="radRateSearchInput" placeholder="🔍 Search X-Ray or Body Part..." oninput="renderTimergaraXrayRateTable()" style="padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px;">
+            <button type="button" onclick="addNewCustomXrayRate()" style="background:#0284c7; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">➕ Add New X-Ray</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto; max-height:380px;">
+          <table style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Body Region / Category</th>
+                <th>X-Ray View / Procedure Name</th>
+                <th>Timergara Rate (Rs.)</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="timergaraXrayRateBody"></tbody>
+          </table>
+        </div>
+      `;
+      radSec.appendChild(rateCard);
+    }
+  })();
+</script>
+<!-- ====== TIMERGARA DIGITAL X-RAY CATALOG & RATES MODULE (PART 2: LOGIC) ====== -->
+<script>
+  window.selectedXrayIds = new Set();
+
+  window.renderXrayPickerCheckboxes = function() {
+    const grid = document.getElementById('xrayPickerGrid');
+    if (!grid) return;
+    const q = (document.getElementById('xrayPickerSearch')?.value || '').trim().toLowerCase();
+
+    const filtered = (window.timergaraXrayCatalog || []).filter(item =>
+      !q || item.name.toLowerCase().includes(q) || item.area.toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div style="color:#94a3b8; font-size:12px; padding:6px;">No matching X-Ray found.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(item => {
+      const checked = window.selectedXrayIds.has(item.id) ? 'checked' : '';
+      return `
+        <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border:1px solid #e2e8f0; border-radius:6px; font-size:11.5px; cursor:pointer; background:${checked ? '#e0f2fe' : '#f8fafc'};">
+          <span style="display:flex; align-items:center; gap:6px;">
+            <input type="checkbox" ${checked} onchange="toggleXraySelection(${item.id}, this.checked)">
+            <b>${item.name}</b>
+          </span>
+          <span style="color:#0369a1; font-weight:800; white-space:nowrap;">Rs.${item.rate}</span>
+        </label>
+      `;
+    }).join('');
+  };
+
+  window.toggleXraySelection = function(id, isChecked) {
+    if (isChecked) window.selectedXrayIds.add(id);
+    else window.selectedXrayIds.delete(id);
+
+    const chosen = (window.timergaraXrayCatalog || []).filter(x => window.selectedXrayIds.has(x.id));
+    const totalXrayFee = chosen.reduce((sum, x) => sum + Number(x.rate || 0), 0);
+    const namesText = chosen.map(x => `${x.name} (Rs.${x.rate})`).join(', ');
+
+    const tag = document.getElementById('xraySelectedTotalTag');
+    if (tag) tag.textContent = `Selected: ${chosen.length} | Rs. ${totalXrayFee.toLocaleString()}`;
+
+    const ordersInp = document.getElementById('xrayOrdersInput');
+    if (ordersInp) ordersInp.value = namesText;
+
+    const chgXrayInp = document.getElementById('chgXray');
+    if (chgXrayInp) chgXrayInp.value = totalXrayFee;
+
+    if (typeof recalcHospitalBill === 'function') recalcHospitalBill();
+    renderXrayPickerCheckboxes();
+  };
+
+  window.recalcHospitalBill = function() {
+    const s = Number(document.getElementById('chgSurgeon')?.value || 0);
+    const ot = Number(document.getElementById('chgOT')?.value || 0);
+    const ota = Number(document.getElementById('chgOTAssist')?.value || 0);
+    const an = Number(document.getElementById('chgAnesthesia')?.value || 0);
+    const rm = Number(document.getElementById('chgRoom')?.value || 0);
+    const lb = Number(document.getElementById('chgLab')?.value || 0);
+    const ph = Number(document.getElementById('chgPharm')?.value || 0);
+    const xr = Number(document.getElementById('chgXray')?.value || 0);
+    const disc = Number(document.getElementById('chgDiscount')?.value || 0);
+    const adv = Number(document.getElementById('chgAdvance')?.value || 0);
+
+    const gross = s + ot + ota + an + rm + lb + ph + xr;
+    const afterDisc = Math.max(0, gross - disc);
+    const balanceDue = Math.max(0, afterDisc - adv);
+
+    if (document.getElementById('feeInput')) {
+      document.getElementById('feeInput').value = afterDisc;
+    }
+
+    const strip = document.getElementById('billLiveSummaryStrip');
+    if (strip) {
+      strip.innerHTML = `
+        <span>Gross Total: Rs. ${gross.toLocaleString()}</span>
+        <span style="color:#dc2626;">Discount: -Rs. ${disc.toLocaleString()}</span>
+        <span style="color:#15803d;">Advance Paid: -Rs. ${adv.toLocaleString()}</span>
+        <span style="color:#0f172a; font-size:13.5px;">Net Balance Due: Rs. ${balanceDue.toLocaleString()}</span>
+      `;
+    }
+  };
+
+  const prevSavePatXray = window.savePatient;
+  window.savePatient = function() {
+    const xrFee = Number(document.getElementById('chgXray')?.value || 0);
+    const oldLen = Array.isArray(patients) ? patients.length : 0;
+
+    if (prevSavePatXray) prevSavePatXray();
+
+    if (Array.isArray(patients) && patients.length > oldLen) {
+      patients[0].xrayCharges = xrFee;
+      if (patients[0].billBreakdown) {
+        patients[0].billBreakdown.xray = xrFee;
+      }
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+      window.selectedXrayIds.clear();
+      if (document.getElementById('chgXray')) document.getElementById('chgXray').value = '0';
+      if (document.getElementById('xraySelectedTotalTag')) {
+        document.getElementById('xraySelectedTotalTag').textContent = 'Selected: 0 | Rs. 0';
+      }
+      renderXrayPickerCheckboxes();
+    }
+  };
+
+  window.renderTimergaraXrayRateTable = function() {
+    const tbody = document.getElementById('timergaraXrayRateBody');
+    if (!tbody) return;
+    const q = (document.getElementById('radRateSearchInput')?.value || '').trim().toLowerCase();
+
+    const list = (window.timergaraXrayCatalog || []).filter(item =>
+      !q || item.name.toLowerCase().includes(q) || item.area.toLowerCase().includes(q)
+    );
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:14px;">No X-Ray views found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map((item, idx) => `
+      <tr>
+        <td><b>${idx + 1}</b></td>
+        <td><span class="pill pill-blue">${item.area}</span></td>
+        <td><b>${item.name}</b></td>
+        <td><b style="color:#0369a1;">Rs. ${Number(item.rate).toLocaleString()}</b></td>
+        <td>
+          <button type="button" onclick="editTimergaraXrayRate(${item.id})" style="background:#f59e0b; color:white; border:none; padding:4px 9px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer;">✏️ Edit Rate</button>
+        </td>
+      </tr>
+    `).join('');
+  };
+
+  window.editTimergaraXrayRate = function(id) {
+    const item = (window.timergaraXrayCatalog || []).find(x => x.id === id);
+    if (!item) return;
+    const newRate = prompt(`Enter Updated Rate (Rs.) for ${item.name}:`, item.rate);
+    if (newRate === null) return;
+    const num = Number(newRate);
+    if (isNaN(num) || num < 0) {
+      alert('Please enter a valid numeric rate.');
+      return;
+    }
+    item.rate = num;
+    localStorage.setItem('dh_xray_rates', JSON.stringify(window.timergaraXrayCatalog));
+    renderTimergaraXrayRateTable();
+    renderXrayPickerCheckboxes();
+  };
+
+  window.addNewCustomXrayRate = function() {
+    const area = prompt('Enter Body Region / Category (e.g. Chest & Abdomen, Spine, Upper Limb, Pelvis & Lower Limb, Head & Face):', 'Chest & Abdomen');
+    if (!area) return;
+    const name = prompt('Enter New X-Ray View Name (e.g. X-Ray Scapula AP & Lat):');
+    if (!name) return;
+    const rate = Number(prompt('Enter Timergara Rate (Rs.):', '900'));
+    if (isNaN(rate) || rate < 0) {
+      alert('Please enter a valid numeric rate.');
+      return;
+    }
+    window.timergaraXrayCatalog.push({
+      id: Date.now(),
+      area: area.trim(),
+      name: name.trim(),
+      rate: rate
+    });
+    localStorage.setItem('dh_xray_rates', JSON.stringify(window.timergaraXrayCatalog));
+    renderTimergaraXrayRateTable();
+    renderXrayPickerCheckboxes();
+    alert('New X-Ray view added to Timergara Rate List!');
+  };
+
+  renderXrayPickerCheckboxes();
+  renderTimergaraXrayRateTable();
+</script>
 </body>
 </html>
