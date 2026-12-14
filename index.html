@@ -12019,5 +12019,291 @@
     }
   })();
 </script>
+<!-- ====== X-RAY WALK-IN BILLING & DAILY/MONTHLY/YEARLY PAYMENT REPORT (PART 1: UI) ====== -->
+<script>
+  (function() {
+    // Expand X-Ray Catalog with remaining hospital views
+    const extraXrays = [
+      { id: 39, area: 'Emergency / Ward', name: 'Portable Bedside X-Ray (ICU / NICU / Ward)', rate: 1200 },
+      { id: 40, area: 'Pelvis & Lower Limb', name: 'X-Ray Pelvimetry (Obstetric)', rate: 1200 },
+      { id: 41, area: 'Chest & Abdomen', name: 'X-Ray Chest Apical / Lordotic View', rate: 800 },
+      { id: 42, area: 'Spine', name: 'X-Ray Whole Spine (Scoliosis Series)', rate: 2500 },
+      { id: 43, area: 'Head, Face & ENT', name: 'X-Ray TMJ (Temporomandibular Joint)', rate: 1100 },
+      { id: 44, area: 'Head, Face & ENT', name: 'X-Ray Orbit / Optic Foramina', rate: 1000 },
+      { id: 45, area: 'Upper Limb', name: 'X-Ray Scapula (AP & Y-View)', rate: 900 }
+    ];
+    if (Array.isArray(window.timergaraXrayCatalog)) {
+      extraXrays.forEach(ex => {
+        if (!window.timergaraXrayCatalog.some(x => x.name === ex.name)) {
+          window.timergaraXrayCatalog.push(ex);
+        }
+      });
+    }
+
+    const radSec = document.getElementById('radiologySection');
+    if (!radSec || document.getElementById('xrayFinanceReportCard')) return;
+
+    // 1. Add Daily / Monthly / Yearly X-Ray Payment & Count Card + Walk-In Billing at top of Radiology Section
+    const topReportCard = document.createElement('div');
+    topReportCard.id = 'xrayFinanceReportCard';
+    topReportCard.className = 'card';
+    topReportCard.style.marginBottom = '16px';
+    topReportCard.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h4 style="margin:0; color:#0369a1;">💰 X-Ray Payment & Count Report (Daily / Monthly / Yearly)</h4>
+          <small style="color:#64748b;">Combined live revenue & scan count from Admitted Patients + Walk-In / OPD X-Rays</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" onclick="exportXrayPaymentReport('excel')" style="background:#10b981; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📥 Export Excel</button>
+          <button type="button" onclick="exportXrayPaymentReport('word')" style="background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📄 Export MS Word</button>
+        </div>
+      </div>
+
+      <div class="dept-kpi-row" style="margin-bottom:14px;">
+        <div class="dept-kpi-box" style="border-left:4px solid #0284c7;">
+          <span>📅 Today (Daily X-Rays)</span>
+          <h4 id="xrDailyCash" style="color:#0369a1;">Rs. 0</h4>
+          <small id="xrDailyCount">0 X-Rays done today</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #635bff;">
+          <span>📆 This Month (Monthly)</span>
+          <h4 id="xrMonthlyCash" style="color:#4338ca;">Rs. 0</h4>
+          <small id="xrMonthlyCount">0 X-Rays this month</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+          <span>🗓️ This Year (Yearly)</span>
+          <h4 id="xrYearlyCash" style="color:#15803d;">Rs. 0</h4>
+          <small id="xrYearlyCount">0 X-Rays this year</small>
+        </div>
+      </div>
+
+      <div style="background:#f0f9ff; border:1.5px solid #7dd3fc; border-radius:12px; padding:12px; margin-bottom:14px;">
+        <h5 style="margin:0 0 8px; color:#0369a1; font-size:13.5px;">🧾 Direct Walk-In / OPD X-Ray Entry & Cash Billing</h5>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; margin-bottom:8px;">
+          <input type="text" id="walkXrayPatName" placeholder="Patient Name *" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:13px;">
+          <input type="text" id="walkXrayAge" placeholder="Age / Gender (e.g. 28y M)" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:13px;">
+          <select id="walkXraySelect" onchange="onWalkXraySelectChange()" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:13px;"></select>
+          <input type="number" id="walkXrayFee" placeholder="Rate (Rs.)" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:13px; font-weight:700;">
+          <button type="button" onclick="saveWalkInXrayEntry()" style="background:#0284c7; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:800; cursor:pointer;">💾 Save X-Ray Bill</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+        <select id="xrReportPeriodFilter" onchange="renderXrayPaymentLedger()" style="padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <option value="ALL">All X-Ray Records</option>
+          <option value="DAILY">📅 Daily (Today)</option>
+          <option value="MONTHLY">📆 Monthly (Current Month)</option>
+          <option value="YEARLY">🗓️ Yearly (Current Year)</option>
+        </select>
+        <input type="text" id="xrReportSearch" placeholder="🔍 Search Patient or X-Ray Name..." oninput="renderXrayPaymentLedger()" style="flex:1; min-width:200px; padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px;">
+      </div>
+
+      <div style="overflow-x:auto; max-height:280px;">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Patient Name</th>
+              <th>X-Ray View / Investigation</th>
+              <th>Payment (Rs.)</th>
+            </tr>
+          </thead>
+          <tbody id="xrayPaymentLedgerBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    radSec.insertAdjacentElement('afterbegin', topReportCard);
+  })();
+</script>
+<!-- ====== X-RAY WALK-IN BILLING & DAILY/MONTHLY/YEARLY PAYMENT REPORT (PART 2: LOGIC) ====== -->
+<script>
+  window.walkInXraySales = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]');
+
+  function populateWalkXrayDropdown() {
+    const sel = document.getElementById('walkXraySelect');
+    if (!sel) return;
+    const cat = Array.isArray(window.timergaraXrayCatalog) ? window.timergaraXrayCatalog : [];
+    sel.innerHTML = cat.map(x => `<option value="${x.id}" data-rate="${x.rate}">${x.name} (Rs.${x.rate})</option>`).join('');
+    onWalkXraySelectChange();
+  }
+
+  window.onWalkXraySelectChange = function() {
+    const sel = document.getElementById('walkXraySelect');
+    const feeInp = document.getElementById('walkXrayFee');
+    if (!sel || !feeInp) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (opt) feeInp.value = opt.getAttribute('data-rate') || '0';
+  };
+
+  window.saveWalkInXrayEntry = function() {
+    const name = (document.getElementById('walkXrayPatName')?.value || '').trim();
+    const age = (document.getElementById('walkXrayAge')?.value || '').trim();
+    const sel = document.getElementById('walkXraySelect');
+    const fee = Number(document.getElementById('walkXrayFee')?.value || 0);
+
+    if (!name) {
+      alert('Please enter the Patient Name first.');
+      document.getElementById('walkXrayPatName')?.focus();
+      return;
+    }
+
+    const opt = sel ? sel.options[sel.selectedIndex] : null;
+    const xrayName = opt ? opt.textContent.replace(/\s*\(Rs\.\d+\)$/, '') : 'Digital X-Ray';
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    window.walkInXraySales.unshift({
+      id: Date.now(),
+      date: todayStr,
+      type: 'OPD / Walk-In',
+      patientName: name + (age ? ` (${age})` : ''),
+      xrayName: xrayName,
+      amount: fee
+    });
+
+    localStorage.setItem('dh_xray_sales', JSON.stringify(window.walkInXraySales));
+    document.getElementById('walkXrayPatName').value = '';
+    document.getElementById('walkXrayAge').value = '';
+
+    renderXrayPaymentLedger();
+    if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard();
+    alert(`Walk-In X-Ray saved! ${xrayName} - Rs. ${fee}`);
+  };
+
+  function getCombinedXrayEntries() {
+    const entries = [];
+
+    (window.walkInXraySales || []).forEach(w => {
+      entries.push({
+        date: w.date || '',
+        type: 'OPD / Walk-In',
+        patientName: w.patientName || 'Walk-In Patient',
+        xrayName: w.xrayName || 'Digital X-Ray',
+        amount: Number(w.amount || 0)
+      });
+    });
+
+    (Array.isArray(patients) ? patients : []).forEach(p => {
+      if ((p.xrayOrders && p.xrayOrders.trim() !== '') || Number(p.xrayCharges || 0) > 0) {
+        const xList = (p.xrayOrders || '').split(',').map(s => s.trim()).filter(Boolean);
+        entries.push({
+          date: p.date || '',
+          type: p.category === 'Sehat Card' ? 'Admitted (Sehat Card)' : 'Admitted (Private)',
+          patientName: `${p.name} (MR#${p.mrNo || '-'})`,
+          xrayName: p.xrayOrders || 'Admitted X-Ray',
+          countOverride: Math.max(1, xList.length),
+          amount: Number(p.xrayCharges || 0)
+        });
+      }
+    });
+
+    return entries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }
+
+  window.renderXrayPaymentLedger = function() {
+    const tbody = document.getElementById('xrayPaymentLedgerBody');
+    const allEntries = getCombinedXrayEntries();
+
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const monthStr = todayStr.slice(0, 7);
+    const yearStr = todayStr.slice(0, 4);
+
+    let dailyCash = 0, dailyCnt = 0;
+    let monthCash = 0, monthCnt = 0;
+    let yearCash = 0, yearCnt = 0;
+
+    allEntries.forEach(e => {
+      const cnt = e.countOverride || 1;
+      if (e.date === todayStr) { dailyCash += e.amount; dailyCnt += cnt; }
+      if (e.date.startsWith(monthStr)) { monthCash += e.amount; monthCnt += cnt; }
+      if (e.date.startsWith(yearStr)) { yearCash += e.amount; yearCnt += cnt; }
+    });
+
+    if (document.getElementById('xrDailyCash')) document.getElementById('xrDailyCash').textContent = 'Rs. ' + dailyCash.toLocaleString();
+    if (document.getElementById('xrDailyCount')) document.getElementById('xrDailyCount').textContent = `${dailyCnt} X-Rays done today`;
+    if (document.getElementById('xrMonthlyCash')) document.getElementById('xrMonthlyCash').textContent = 'Rs. ' + monthCash.toLocaleString();
+    if (document.getElementById('xrMonthlyCount')) document.getElementById('xrMonthlyCount').textContent = `${monthCnt} X-Rays this month`;
+    if (document.getElementById('xrYearlyCash')) document.getElementById('xrYearlyCash').textContent = 'Rs. ' + yearCash.toLocaleString();
+    if (document.getElementById('xrYearlyCount')) document.getElementById('xrYearlyCount').textContent = `${yearCnt} X-Rays this year`;
+
+    if (!tbody) return;
+    const period = document.getElementById('xrReportPeriodFilter')?.value || 'ALL';
+    const q = (document.getElementById('xrReportSearch')?.value || '').trim().toLowerCase();
+
+    const filtered = allEntries.filter(e => {
+      if (period === 'DAILY' && e.date !== todayStr) return false;
+      if (period === 'MONTHLY' && !e.date.startsWith(monthStr)) return false;
+      if (period === 'YEARLY' && !e.date.startsWith(yearStr)) return false;
+      if (q && !`${e.date} ${e.type} ${e.patientName} ${e.xrayName}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:14px;">No X-Ray payment records found for selected period.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(e => `
+      <tr>
+        <td>${e.date}</td>
+        <td><span class="pill ${e.type.includes('Walk-In') ? 'pill-blue' : 'pill-purple'}">${e.type}</span></td>
+        <td><b>${e.patientName}</b></td>
+        <td>${e.xrayName}</td>
+        <td><b style="color:#0369a1;">Rs. ${e.amount.toLocaleString()}</b></td>
+      </tr>
+    `).join('');
+  };
+
+  window.exportXrayPaymentReport = function(fmt) {
+    const list = getCombinedXrayEntries();
+    if (list.length === 0) {
+      alert('No X-Ray payment records available to export.');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    const totalAmt = list.reduce((s, e) => s + e.amount, 0);
+
+    if (fmt === 'excel') {
+      let csv = 'Date,Type,Patient Name,X-Ray Investigation,Payment (Rs.)\n';
+      list.forEach(e => {
+        csv += `"${e.date}","${e.type}","${e.patientName}","${e.xrayName}","${e.amount}"\n`;
+      });
+      csv += `"","","","TOTAL PAYMENT","${totalAmt}"\n`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_XRay_Payment_Report_${stamp}.csv`;
+      link.click();
+    } else {
+      const rows = list.map(e => `<tr><td style="border:1px solid #333;padding:6px;">${e.date}</td><td style="border:1px solid #333;padding:6px;">${e.type}</td><td style="border:1px solid #333;padding:6px;">${e.patientName}</td><td style="border:1px solid #333;padding:6px;">${e.xrayName}</td><td style="border:1px solid #333;padding:6px;">Rs. ${e.amount.toLocaleString()}</td></tr>`).join('');
+      const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#0369a1;">DOCTORS HOSPITAL TIMERGARA - X-RAY PAYMENT REPORT</h2><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#e0f2fe;"><th style="border:1px solid #333;padding:6px;">Date</th><th style="border:1px solid #333;padding:6px;">Type</th><th style="border:1px solid #333;padding:6px;">Patient</th><th style="border:1px solid #333;padding:6px;">X-Ray Investigation</th><th style="border:1px solid #333;padding:6px;">Payment</th></tr></thead><tbody>${rows}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="4" style="border:1px solid #333;padding:6px;text-align:right;">TOTAL X-RAY REVENUE:</td><td style="border:1px solid #333;padding:6px;">Rs. ${totalAmt.toLocaleString()}</td></tr></tbody></table></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_XRay_Payment_Report_${stamp}.doc`;
+      link.click();
+    }
+  };
+
+  const origSetXray = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetXray(k, v);
+    if (k === 'dh_xray_sales' && typeof window.renderXrayPaymentLedger === 'function') {
+      renderXrayPaymentLedger();
+    }
+  };
+
+  const prevRadBoard = window.renderRadiologyBoard;
+  window.renderRadiologyBoard = function() {
+    if (prevRadBoard) prevRadBoard();
+    renderXrayPaymentLedger();
+  };
+
+  populateWalkXrayDropdown();
+  renderXrayPaymentLedger();
+</script>
 </body>
 </html>
