@@ -11855,5 +11855,117 @@
 
   injectEditAdmissionButtons();
 </script>
+    <!-- ====== 3-STEP ADMISSION WIZARD: MOVE LAB & X-RAY TO STEP 3 WITH LIVE SEARCH ====== -->
+<script>
+  (function() {
+    const stepBar = document.getElementById('admWizardStepBar');
+    const s1 = document.getElementById('admStep1Container');
+    const s2 = document.getElementById('admStep2Container');
+    if (!stepBar || !s1 || !s2 || document.getElementById('admStep3Container')) return;
+
+    // 1. Update Top Step Bar to 3 Clear Steps
+    stepBar.innerHTML = `
+      <button type="button" id="tabStep1Btn" class="adm-step-pill active" onclick="goAdmissionStep(1)">1️⃣ Step 1: Patient Info</button>
+      <button type="button" id="tabStep2Btn" class="adm-step-pill" onclick="goAdmissionStep(2)">2️⃣ Step 2: Surgery, Ward & Bill</button>
+      <button type="button" id="tabStep3Btn" class="adm-step-pill" onclick="goAdmissionStep(3)">3️⃣ Step 3: Lab Tests & X-Ray</button>
+    `;
+
+    // 2. Create Step 3 Container right after Step 2
+    const s3 = document.createElement('div');
+    s3.id = 'admStep3Container';
+    s3.style.display = 'none';
+    s2.insertAdjacentElement('afterend', s3);
+
+    // 3. Move Laboratory Tests & X-Ray Orders out of Step 2 into Step 3
+    const labGroup = document.getElementById('labTestLiveSearch')?.closest('.form-group')
+      || document.getElementById('labTestsContainer')?.closest('.form-group')
+      || document.getElementById('labTestsInput')?.closest('.form-group');
+    const xrayGroup = document.getElementById('xrayOrdersBox');
+
+    if (labGroup) {
+      labGroup.style.cssText = 'background:#f8fafc; border:1.5px solid #c7d2fe; border-radius:12px; padding:12px; margin-bottom:14px;';
+      s3.appendChild(labGroup);
+    }
+
+    // Ensure Lab Search Bar is active and searches all checkboxes/labels inside Lab section
+    const labSearch = document.getElementById('labTestLiveSearch');
+    if (labSearch && labGroup) {
+      labSearch.placeholder = '🔍 Search Laboratory Test (CBC, LFT, RFT, HBsAg, HCV, Sugar, Urine...)';
+      labSearch.oninput = function() {
+        const q = (this.value || '').trim().toLowerCase();
+        labGroup.querySelectorAll('label, .lab-item, .lab-chip, div > input[type="checkbox"]').forEach(el => {
+          const target = el.tagName === 'INPUT' ? (el.closest('label') || el.parentElement) : el;
+          if (!target || target.contains(labSearch)) return;
+          const txt = target.textContent.toLowerCase();
+          target.style.display = (!q || txt.includes(q)) ? '' : 'none';
+        });
+      };
+    }
+
+    if (xrayGroup) {
+      s3.appendChild(xrayGroup);
+    }
+
+    // Ensure X-Ray Search Bar is visible and active inside Step 3
+    const xraySearch = document.getElementById('xrayPickerSearch');
+    if (xraySearch) {
+      xraySearch.placeholder = '🔍 Search X-Ray Name (Chest, Spine, Knee, Hand, Skull, KUB, Pelvis...)';
+    }
+
+    // 4. Update Step 2 Bottom Buttons: "⬅️ Back to Step 1" & "Next: Step 3 (Lab & X-Ray) ➡️"
+    const oldS2Bottom = s2.querySelector('.adm-nav-btns');
+    const saveBtn = Array.from(s2.querySelectorAll('button')).find(b => (b.getAttribute('onclick') || '').includes('savePatient'));
+
+    if (oldS2Bottom) {
+      oldS2Bottom.innerHTML = `
+        <button type="button" class="btn-adm-back" onclick="goAdmissionStep(1)">⬅️ Back to Step 1</button>
+        <button type="button" class="btn-adm-next" onclick="goAdmissionStep(3)">Next: Step 3 (Lab Tests & X-Ray) ➡️</button>
+      `;
+    }
+
+    // 5. Add Step 3 Bottom Buttons: "⬅️ Back to Step 2" & "✅ Save & Admit Patient"
+    const s3Bottom = document.createElement('div');
+    s3Bottom.className = 'adm-nav-btns';
+    const backTo2Btn = document.createElement('button');
+    backTo2Btn.type = 'button';
+    backTo2Btn.className = 'btn-adm-back';
+    backTo2Btn.textContent = '⬅️ Back to Step 2';
+    backTo2Btn.onclick = function() { goAdmissionStep(2); };
+    s3Bottom.appendChild(backTo2Btn);
+
+    if (saveBtn) {
+      saveBtn.style.flex = '1';
+      s3Bottom.appendChild(saveBtn);
+    }
+    s3.appendChild(s3Bottom);
+
+    // 6. Upgrade goAdmissionStep to handle Steps 1, 2, and 3
+    window.goAdmissionStep = function(stepNum) {
+      const b1 = document.getElementById('tabStep1Btn');
+      const b2 = document.getElementById('tabStep2Btn');
+      const b3 = document.getElementById('tabStep3Btn');
+
+      if (stepNum >= 2) {
+        const nameEl = document.getElementById('pName') || document.getElementById('patName');
+        const val = (nameEl?.value || '').trim();
+        if (!val) {
+          alert('Please enter the Patient Name in Step 1 before proceeding.');
+          if (nameEl) nameEl.focus();
+          return;
+        }
+      }
+
+      s1.style.display = (stepNum === 1) ? 'block' : 'none';
+      s2.style.display = (stepNum === 2) ? 'block' : 'none';
+      s3.style.display = (stepNum === 3) ? 'block' : 'none';
+
+      if (b1) b1.classList.toggle('active', stepNum === 1);
+      if (b2) b2.classList.toggle('active', stepNum === 2);
+      if (b3) b3.classList.toggle('active', stepNum === 3);
+
+      document.getElementById('addPatient')?.scrollIntoView({ behavior: 'smooth' });
+    };
+  })();
+</script>
 </body>
 </html>
