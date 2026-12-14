@@ -10529,5 +10529,132 @@
     renderSeparateAttendanceTable();
   })();
 </script>
+<!-- ====== SEHAT CARD SURGERY POSTPONED -> AUTO CONVERT TO PRIVATE MODULE ====== -->
+<script>
+  (function() {
+    // 1. Add "⏸️ Postponed (Private)" option to Patients Record Status Filter
+    const stFilter = document.getElementById('patTabStatusFilter');
+    if (stFilter && !Array.from(stFilter.options).some(o => o.value === 'Postponed')) {
+      const opt = document.createElement('option');
+      opt.value = 'Postponed';
+      opt.textContent = '⏸️ Postponed (Private)';
+      stFilter.appendChild(opt);
+    }
+
+    // 2. Postpone Sehat Card Surgery & Convert Patient Directly to Private
+    window.postponeSehatSurgery = function(patientId) {
+      const p = (patients || []).find(x => x.id === patientId);
+      if (!p) return;
+
+      const reason = prompt(
+        `⏸️ Postpone Surgery for ${p.name} (MR#${p.mrNo || '-'})\n` +
+        `Enter Medical / Cardiac Reason (e.g. Heart Issue, High BP, Unfit for Anesthesia):`,
+        'Cardiac / Medical Issue - Surgery Postponed'
+      );
+      if (reason === null) return;
+
+      const feeInput = prompt(
+        `Patient will now be converted from Sehat Card to PRIVATE (Postponed).\n` +
+        `Enter Private Fee / Bed & Investigation Charges (Rs.):`,
+        p.fee || '0'
+      );
+      if (feeInput === null) return;
+
+      const oldVisitId = p.visitId || '';
+      p.category = 'Private';
+      p.status = 'Postponed';
+      p.postponedReason = reason.trim() || 'Medical / Cardiac Reason';
+      p.postponedFromSehatId = oldVisitId;
+      p.visitId = '';
+      p.proc = `[POSTPONED] ${p.proc.replace(/^\[POSTPONED\]\s*/i, '')} (${p.postponedReason})`;
+      p.fee = Number(feeInput) || 0;
+
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+
+      if (typeof refreshDashboard === 'function') refreshDashboard();
+      if (typeof runPatTabFilter === 'function') runPatTabFilter();
+      if (typeof renderPharmAdmittedBoard === 'function') renderPharmAdmittedBoard();
+      if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard();
+
+      alert(
+        `✅ Surgery Postponed!\n` +
+        `• Patient: ${p.name} (MR#${p.mrNo || '-'})\n` +
+        `• Converted from Sehat Card to: PRIVATE (Postponed)\n` +
+        `• Reason: ${p.postponedReason}\n` +
+        `• Private Charges: Rs. ${p.fee}`
+      );
+    };
+
+    // 3. Inject "⏸️ Postpone" button on Sehat Card rows & show Postponed badge cleanly
+    function enhancePostponeButtonsInTables() {
+      const allPats = Array.isArray(patients) ? patients : [];
+
+      // Update Patients Record Table
+      const fullBody = document.getElementById('fullTableBody');
+      if (fullBody) {
+        fullBody.querySelectorAll('tr').forEach(tr => {
+          const printBtn = tr.querySelector('button[onclick*="printPatient7Pages"]');
+          if (!printBtn) return;
+          const m = (printBtn.getAttribute('onclick') || '').match(/printPatient7Pages\((\d+)\)/);
+          if (!m) return;
+          const pid = Number(m[1]);
+          const p = allPats.find(x => x.id === pid);
+          if (!p) return;
+
+          // Highlight Postponed status cell
+          const tds = tr.querySelectorAll('td');
+          if (p.status === 'Postponed' && tds[8]) {
+            tds[8].innerHTML = `<span class="pill" style="background:#fef3c7;color:#b45309;font-weight:800;">⏸️ Postponed (Private)</span>`;
+          }
+
+          // Add Postpone button ONLY for Sehat Card patients who are not yet Postponed/Discharged
+          const actionTd = tds[9];
+          if (actionTd && p.category === 'Sehat Card' && p.status !== 'Postponed' && p.status !== 'Discharged') {
+            if (!actionTd.querySelector('.btn-postpone-sehat')) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'btn-postpone-sehat';
+              btn.textContent = '⏸️ Postpone';
+              btn.style.cssText = 'background:#ea580c; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;';
+              btn.onclick = function() { postponeSehatSurgery(pid); };
+              const delBtn = actionTd.querySelector('button[onclick*="deletePatient"]');
+              if (delBtn) actionTd.insertBefore(btn, delBtn);
+              else actionTd.appendChild(btn);
+            }
+          }
+        });
+      }
+
+      // Also show Postponed badge on Recent Admissions table on Dashboard
+      const recentBody = document.getElementById('recentTableBody');
+      if (recentBody) {
+        recentBody.querySelectorAll('tr').forEach(tr => {
+          if (tr.textContent.includes('[POSTPONED]')) {
+            const stPill = tr.querySelector('td:last-child .pill');
+            if (stPill) {
+              stPill.textContent = '⏸️ Postponed (Private)';
+              stPill.style.background = '#fef3c7';
+              stPill.style.color = '#b45309';
+            }
+          }
+        });
+      }
+    }
+
+    const prevPatFilterPost = window.runPatTabFilter;
+    window.runPatTabFilter = function() {
+      if (prevPatFilterPost) prevPatFilterPost();
+      enhancePostponeButtonsInTables();
+    };
+
+    const prevDashPost = window.refreshDashboard;
+    window.refreshDashboard = function(filterText = '') {
+      if (prevDashPost) prevDashPost(filterText);
+      enhancePostponeButtonsInTables();
+    };
+
+    enhancePostponeButtonsInTables();
+  })();
+</script>
 </body>
 </html>
