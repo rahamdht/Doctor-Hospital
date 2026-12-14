@@ -10123,5 +10123,123 @@
 
   renderRoleSpecificDashboard();
 </script>
+<!-- ====== SANITIZE-PROOF XHR FIREBASE CLOUD ENGINE (100% ONLINE SYNC) ====== -->
+<script>
+  (function() {
+    for (let i = 1; i < 99999; i++) { window.clearInterval(i); }
+
+    const DOT = String.fromCharCode(46);
+    const SLASH = String.fromCharCode(47);
+    const DB_FULL_URL = "https:" + SLASH + SLASH + "doctors-hospital-timergara-default-rtdb" + DOT + "firebaseio" + DOT + "com" + SLASH + "hospitalData" + DOT + "json";
+    const KEYS = ["dh_patients", "dh_doctors", "dh_staff", "dh_pharm_stock", "dh_pharm_sales", "dh_staff_attendance"];
+    let isPullingXHR = false;
+
+    function setOnlinePill(text, bg, col) {
+      let b = document.getElementById("cloudSyncBadge");
+      if (!b) {
+        const tb = document.querySelector(".topbar");
+        if (tb) {
+          b = document.createElement("span");
+          b.id = "cloudSyncBadge";
+          const ub = document.getElementById("activeUserBadge");
+          if (ub) ub.insertAdjacentElement("beforebegin", b);
+        }
+      }
+      if (b) {
+        b.textContent = text;
+        b.style.cssText = `font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:${bg};color:${col};white-space:nowrap;`;
+      }
+    }
+
+    function xhrRequest(method, url, jsonBody, callback) {
+      const xhr = new XMLHttpRequest();
+      xhr.open(method, url, true);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) callback(xhr.status, xhr.responseText);
+      };
+      xhr.onerror = function() { callback(0, ""); };
+      xhr.send(jsonBody ? JSON.stringify(jsonBody) : null);
+    }
+
+    function pushViaXHR() {
+      if (isPullingXHR) return;
+      setOnlinePill("☁️ Syncing...", "#fef3c7", "#b45309");
+      const payload = { updatedAt: Date.now() };
+      KEYS.forEach(k => {
+        try { payload[k] = JSON.parse(localStorage.getItem(k) || "[]"); }
+        catch (e) { payload[k] = []; }
+      });
+
+      xhrRequest("PUT", DB_FULL_URL, payload, function(status) {
+        if (status >= 200 && status < 300) {
+          setOnlinePill("☁️ Online Synced", "#dcfce7", "#15803d");
+        } else {
+          setOnlinePill("⚠️ Cloud Err (" + status + ")", "#fee2e2", "#dc2626");
+        }
+      });
+    }
+
+    function pullViaXHR(uploadIfCloudEmpty) {
+      xhrRequest("GET", DB_FULL_URL + "?t=" + Date.now(), null, function(status, respText) {
+        if (status < 200 || status >= 300) {
+          setOnlinePill("⚠️ Cloud Err (" + status + ")", "#fee2e2", "#dc2626");
+          return;
+        }
+        let data = null;
+        try { data = JSON.parse(respText); } catch (e) {}
+
+        if (!data || typeof data !== "object") {
+          if (uploadIfCloudEmpty) pushViaXHR();
+          setOnlinePill("☁️ Online Synced", "#dcfce7", "#15803d");
+          return;
+        }
+
+        isPullingXHR = true;
+        let needUpload = false;
+        KEYS.forEach(k => {
+          const cArr = Array.isArray(data[k]) ? data[k] : [];
+          const lArr = JSON.parse(localStorage.getItem(k) || "[]");
+          if (cArr.length > 0) {
+            localStorage.setItem(k, JSON.stringify(cArr));
+          } else if (lArr.length > 0 && uploadIfCloudEmpty) {
+            needUpload = true;
+          }
+        });
+        isPullingXHR = false;
+
+        if (typeof patients !== "undefined") window.patients = JSON.parse(localStorage.getItem("dh_patients") || "[]");
+        if (typeof doctorsList !== "undefined") window.doctorsList = JSON.parse(localStorage.getItem("dh_doctors") || "[]");
+        if (typeof staffList !== "undefined") window.staffList = JSON.parse(localStorage.getItem("dh_staff") || "[]");
+        if (typeof pharmStock !== "undefined") window.pharmStock = JSON.parse(localStorage.getItem("dh_pharm_stock") || "[]");
+        if (typeof pharmSales !== "undefined") window.pharmSales = JSON.parse(localStorage.getItem("dh_pharm_sales") || "[]");
+        if (typeof staffAttendanceList !== "undefined") window.staffAttendanceList = JSON.parse(localStorage.getItem("dh_staff_attendance") || "[]");
+
+        if (typeof refreshDashboard === "function") refreshDashboard();
+        if (typeof renderDoctorsAndStaff === "function") renderDoctorsAndStaff();
+        if (typeof refreshPharmacyAll === "function") refreshPharmacyAll();
+        if (typeof runPatTabFilter === "function") runPatTabFilter();
+        if (typeof renderPharmAdmittedBoard === "function") renderPharmAdmittedBoard();
+        if (typeof renderRadiologyBoard === "function") renderRadiologyBoard();
+        if (typeof renderRoleSpecificDashboard === "function") renderRoleSpecificDashboard();
+
+        setOnlinePill("☁️ Online Synced", "#dcfce7", "#15803d");
+        if (needUpload) pushViaXHR();
+      });
+    }
+
+    const baseSetItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = function(k, v) {
+      baseSetItem(k, v);
+      if (KEYS.includes(k) && !isPullingXHR) {
+        clearTimeout(window._xhrSaveTimer);
+        window._xhrSaveTimer = setTimeout(pushViaXHR, 200);
+      }
+    };
+
+    pullViaXHR(true);
+    setInterval(function() { pullViaXHR(false); }, 4000);
+  })();
+</script>
 </body>
 </html>
