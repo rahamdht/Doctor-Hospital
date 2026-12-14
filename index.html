@@ -12305,5 +12305,209 @@
   populateWalkXrayDropdown();
   renderXrayPaymentLedger();
 </script>
+<!-- ====== DEDICATED POSTPONED PATIENTS FILE & MONTHLY COUNT TRACKER (ENGLISH UI) ====== -->
+<script>
+  (function() {
+    const sidebar = document.getElementById('sidebar');
+    const contentDiv = document.querySelector('.content');
+    if (!sidebar || !contentDiv || document.getElementById('postponedSection')) return;
+
+    // 1. Add Separate "⏸️ Postponed Cases" File Tab in Sidebar
+    const navPost = document.createElement('div');
+    navPost.className = 'nav-item';
+    navPost.id = 'navPostponedCases';
+    navPost.innerHTML = '⏸️ Postponed Cases';
+    navPost.setAttribute('onclick', "openPostponedFileTab(this)");
+    const patNav = Array.from(sidebar.querySelectorAll('.nav-item')).find(n => (n.getAttribute('onclick') || '').includes('patientsList'));
+    if (patNav && patNav.nextSibling) sidebar.insertBefore(navPost, patNav.nextSibling);
+    else sidebar.appendChild(navPost);
+
+    // 2. Create Dedicated Postponed Patients Register Section
+    const sec = document.createElement('div');
+    sec.id = 'postponedSection';
+    sec.className = 'section';
+    const curMonth = new Date().toISOString().slice(0, 7);
+
+    sec.innerHTML = `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h4 style="margin:0; color:#b45309;">⏸️ Postponed Surgery Patients Register (Converted to Private)</h4>
+            <small style="color:#64748b;">Separate register of Sehat Card patients postponed due to cardiac/medical reasons</small>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="exportPostponedFile('excel')" style="background:#10b981; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📥 Export Excel</button>
+            <button type="button" onclick="exportPostponedFile('word')" style="background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📄 Export MS Word</button>
+          </div>
+        </div>
+
+        <div class="dept-kpi-row" style="margin-bottom:14px;">
+          <div class="dept-kpi-box" style="border-left:4px solid #ea580c;">
+            <span>📆 Postponed This Month</span>
+            <h4 id="postMonthCount" style="color:#ea580c;">0</h4>
+            <small id="postMonthLabel">Current Month Cases</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #635bff;">
+            <span>📋 All-Time Postponed</span>
+            <h4 id="postTotalCount">0</h4>
+            <small>Total postponed file records</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+            <span>💰 Private Charges (Selected Month)</span>
+            <h4 id="postMonthRevenue" style="color:#15803d;">Rs. 0</h4>
+            <small>Collected from postponed cases</small>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+          <input type="month" id="postMonthFilter" value="${curMonth}" onchange="renderPostponedRegister()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700;">
+          <button type="button" onclick="document.getElementById('postMonthFilter').value=''; renderPostponedRegister();" style="background:#64748b; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">All Months</button>
+          <input type="text" id="postSearchInput" placeholder="🔍 Search Patient, MR#, Old Visit ID, Doctor or Reason..." oninput="renderPostponedRegister()" style="flex:1; min-width:210px; padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>MR# / Date</th>
+                <th>Patient & Mobile</th>
+                <th>Old Sehat Visit ID</th>
+                <th>Postponed Surgery & Medical Reason</th>
+                <th>Consultant Doctor</th>
+                <th>Private Fee (Rs.)</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="postponedRegisterBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    contentDiv.appendChild(sec);
+
+    window.openPostponedFileTab = function(el) {
+      if (typeof switchTab === 'function') switchTab('postponedSection', el);
+      renderPostponedRegister();
+    };
+
+    window.renderPostponedRegister = function() {
+      const allPats = Array.isArray(patients) ? patients : [];
+      const postList = allPats.filter(p => p.status === 'Postponed' || (p.proc || '').includes('[POSTPONED]'));
+      const selMonth = document.getElementById('postMonthFilter')?.value || '';
+      const activeMonth = selMonth || new Date().toISOString().slice(0, 7);
+      const q = (document.getElementById('postSearchInput')?.value || '').trim().toLowerCase();
+
+      const monthCases = postList.filter(p => (p.date || '').startsWith(activeMonth));
+      const monthRev = monthCases.reduce((s, p) => s + Number(p.fee || 0), 0);
+
+      if (document.getElementById('postMonthCount')) document.getElementById('postMonthCount').textContent = monthCases.length;
+      if (document.getElementById('postMonthLabel')) document.getElementById('postMonthLabel').textContent = `Month: ${activeMonth}`;
+      if (document.getElementById('postTotalCount')) document.getElementById('postTotalCount').textContent = postList.length;
+      if (document.getElementById('postMonthRevenue')) document.getElementById('postMonthRevenue').textContent = 'Rs. ' + monthRev.toLocaleString();
+
+      const tbody = document.getElementById('postponedRegisterBody');
+      if (!tbody) return;
+
+      const filtered = postList.filter(p => {
+        if (selMonth && !(p.date || '').startsWith(selMonth)) return false;
+        if (q) {
+          const blob = `${p.mrNo || ''} ${p.name || ''} ${p.mobile || ''} ${p.postponedFromSehatId || ''} ${p.proc || ''} ${p.postponedReason || ''} ${p.doctor || ''}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:16px;">No postponed patient records found for selected month.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => `
+        <tr style="background:#fffbeb;">
+          <td><b>#${p.mrNo || '-'}</b><br><small>${p.date}</small></td>
+          <td><b>${p.name}</b> (${p.age || '-'}y)<br><small>${p.mobile || '-'}</small></td>
+          <td><span class="pill pill-purple">${p.postponedFromSehatId || 'Converted'}</span></td>
+          <td><b>${p.proc}</b><br><small style="color:#b45309; font-weight:700;">Reason: ${p.postponedReason || 'Medical / Cardiac'}</small></td>
+          <td>${p.doctor || 'On-Duty Doctor'}<br><small>${p.dept || ''}</small></td>
+          <td><b style="color:#15803d;">Rs. ${Number(p.fee || 0).toLocaleString()}</b></td>
+          <td>
+            <button type="button" onclick="if(typeof openEditAdmissionModal==='function') openEditAdmissionModal(${p.id})" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer;">✏️ Edit</button>
+          </td>
+        </tr>
+      `).join('');
+    };
+
+    window.exportPostponedFile = function(fmt) {
+      const selMonth = document.getElementById('postMonthFilter')?.value || '';
+      const postList = (Array.isArray(patients) ? patients : []).filter(p =>
+        (p.status === 'Postponed' || (p.proc || '').includes('[POSTPONED]')) &&
+        (!selMonth || (p.date || '').startsWith(selMonth))
+      );
+      if (postList.length === 0) {
+        alert('No postponed records available to export.');
+        return;
+      }
+      const stamp = selMonth || new Date().toISOString().slice(0, 10);
+      if (fmt === 'excel') {
+        let csv = 'Date,MR#,Patient Name,Old Sehat Visit ID,Procedure & Reason,Doctor,Private Fee (Rs.)\n';
+        postList.forEach(p => {
+          csv += `"${p.date}","${p.mrNo || ''}","${p.name}","${p.postponedFromSehatId || ''}","${p.proc}","${p.doctor || ''}","${p.fee || 0}"\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Postponed_Patients_${stamp}.csv`;
+        link.click();
+      } else {
+        const rows = postList.map(p => `<tr><td style="border:1px solid #333;padding:6px;">${p.date}</td><td style="border:1px solid #333;padding:6px;">#${p.mrNo || '-'}</td><td style="border:1px solid #333;padding:6px;">${p.name}</td><td style="border:1px solid #333;padding:6px;">${p.postponedFromSehatId || '-'}</td><td style="border:1px solid #333;padding:6px;">${p.proc}</td><td style="border:1px solid #333;padding:6px;">Rs. ${Number(p.fee || 0).toLocaleString()}</td></tr>`).join('');
+        const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#b45309;">DOCTORS HOSPITAL TIMERGARA - POSTPONED PATIENTS REGISTER (${stamp})</h2><p><b>Total Postponed Patients:</b> ${postList.length}</p><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#fef3c7;"><th style="border:1px solid #333;padding:6px;">Date</th><th style="border:1px solid #333;padding:6px;">MR#</th><th style="border:1px solid #333;padding:6px;">Patient Name</th><th style="border:1px solid #333;padding:6px;">Old Sehat ID</th><th style="border:1px solid #333;padding:6px;">Procedure & Reason</th><th style="border:1px solid #333;padding:6px;">Private Fee</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+        const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Postponed_Patients_${stamp}.doc`;
+        link.click();
+      }
+    };
+
+    function injectPostponedDashboardCard() {
+      const kpiRow = document.querySelector('#roleCustomDashboardMount .dept-kpi-row');
+      if (!kpiRow) return;
+      const curM = new Date().toISOString().slice(0, 7);
+      const allP = Array.isArray(patients) ? patients : [];
+      const postAll = allP.filter(p => p.status === 'Postponed' || (p.proc || '').includes('[POSTPONED]'));
+      const postThisMonth = postAll.filter(p => (p.date || '').startsWith(curM)).length;
+
+      let card = document.getElementById('dashPostponedKpiCard');
+      if (!card) {
+        card = document.createElement('div');
+        card.id = 'dashPostponedKpiCard';
+        card.className = 'dept-kpi-box clickable';
+        card.style.borderLeft = '4px solid #ea580c';
+        card.onclick = function() { openPostponedFileTab(document.getElementById('navPostponedCases')); };
+        kpiRow.appendChild(card);
+      }
+      card.innerHTML = `<span>⏸️ Postponed (This Month)</span><h4 style="color:#ea580c;">${postThisMonth} Patients</h4><small>Total File Records: ${postAll.length} • Click to open</small>`;
+    }
+
+    const prevRoleDashPost = window.renderRoleSpecificDashboard;
+    window.renderRoleSpecificDashboard = function() {
+      if (prevRoleDashPost) prevRoleDashPost();
+      injectPostponedDashboardCard();
+      renderPostponedRegister();
+    };
+
+    const prevPermPost = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermPost) prevPermPost(role, name);
+      const navEl = document.getElementById('navPostponedCases');
+      if (navEl) {
+        navEl.style.display = ['Owner', 'Manager', 'Accountant', 'Receptionist', 'MO'].includes(role) ? 'flex' : 'none';
+      }
+    };
+
+    injectPostponedDashboardCard();
+    renderPostponedRegister();
+  })();
+</script>
 </body>
 </html>
