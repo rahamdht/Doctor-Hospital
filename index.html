@@ -10358,5 +10358,176 @@
     setInterval(function() { downloadCloud(false); }, 4000);
   })();
 </script>
+<!-- ====== SEPARATE "ALL REPORTS" & "STAFF ATTENDANCE" TABS IN SIDEBAR ====== -->
+<script>
+  (function() {
+    const sidebar = document.getElementById('sidebar');
+    const contentDiv = document.querySelector('.content');
+    const masterSec = document.getElementById('masterReportsSection');
+    const oldNav = document.getElementById('navMasterReports');
+
+    if (!sidebar || !contentDiv || !masterSec) return;
+
+    // 1. Rename old combined nav tab to "📑 All Reports"
+    if (oldNav) {
+      oldNav.innerHTML = '📑 All Reports';
+      oldNav.setAttribute('onclick', "openSeparateReportsTab(this)");
+    }
+
+    // 2. Create a new dedicated nav tab "🕒 Staff Attendance" right below "📑 All Reports"
+    if (!document.getElementById('navStaffAttendance')) {
+      const attNav = document.createElement('div');
+      attNav.className = 'nav-item';
+      attNav.id = 'navStaffAttendance';
+      attNav.innerHTML = '🕒 Staff Attendance';
+      attNav.setAttribute('onclick', "openSeparateAttendanceTab(this)");
+      if (oldNav && oldNav.nextSibling) {
+        sidebar.insertBefore(attNav, oldNav.nextSibling);
+      } else {
+        sidebar.appendChild(attNav);
+      }
+    }
+
+    // 3. Create a dedicated section for Staff Attendance by moving the Attendance Box out of Reports
+    const cardInside = masterSec.querySelector('.card');
+    const attHeading = cardInside?.querySelector('h4');
+    const attSub = cardInside?.querySelector('p');
+    const attBar = cardInside?.querySelector('.att-bar');
+
+    if (cardInside && attBar && !document.getElementById('staffAttendanceSection')) {
+      const attSec = document.createElement('div');
+      attSec.id = 'staffAttendanceSection';
+      attSec.className = 'section';
+
+      const attCard = document.createElement('div');
+      attCard.className = 'card';
+      attSec.appendChild(attCard);
+
+      if (attHeading) attCard.appendChild(attHeading);
+      if (attSub) attCard.appendChild(attSub);
+      attCard.appendChild(attBar);
+
+      // Add a dedicated Attendance Table & Export Box inside Staff Attendance section
+      const attListWrap = document.createElement('div');
+      attListWrap.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="date" id="attOnlyDateFilter" onchange="renderSeparateAttendanceTable()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+            <input type="text" id="attOnlySearch" placeholder="🔍 Search Staff Name or Dept..." oninput="renderSeparateAttendanceTable()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+            <button type="button" onclick="document.getElementById('attOnlyDateFilter').value=''; document.getElementById('attOnlySearch').value=''; renderSeparateAttendanceTable();" style="background:#64748b; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">Show All</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="exportAttendanceOnly('excel')" style="background:#10b981; color:white; border:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📥 Attendance Excel</button>
+            <button type="button" onclick="exportAttendanceOnly('word')" style="background:#2563eb; color:white; border:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📄 Attendance Word</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Staff Name</th>
+                <th>Department / Role</th>
+                <th>Duty Shift</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="separateAttendanceBody"></tbody>
+          </table>
+        </div>
+      `;
+      attCard.appendChild(attListWrap);
+      contentDiv.appendChild(attSec);
+    }
+
+    // 4. Remove Attendance option from All Reports dropdown so Reports stays 100% pure
+    const modSel = document.getElementById('repModuleSelect');
+    if (modSel) {
+      Array.from(modSel.options).forEach(opt => {
+        if (opt.value === 'ATTENDANCE') opt.remove();
+      });
+    }
+
+    window.openSeparateReportsTab = function(el) {
+      if (typeof switchTab === 'function') switchTab('masterReportsSection', el);
+      if (typeof runUniversalReport === 'function') runUniversalReport();
+    };
+
+    window.openSeparateAttendanceTab = function(el) {
+      if (typeof switchTab === 'function') switchTab('staffAttendanceSection', el);
+      renderSeparateAttendanceTable();
+    };
+
+    window.renderSeparateAttendanceTable = function() {
+      const tbody = document.getElementById('separateAttendanceBody');
+      if (!tbody) return;
+      const dF = document.getElementById('attOnlyDateFilter')?.value || '';
+      const qF = (document.getElementById('attOnlySearch')?.value || '').trim().toLowerCase();
+      const list = Array.isArray(staffAttendanceList) ? staffAttendanceList : JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+      const filtered = list.filter(a => {
+        if (dF && a.date !== dF) return false;
+        if (qF && !`${a.name} ${a.dept} ${a.shift} ${a.status}`.toLowerCase().includes(qF)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:16px;">No attendance records found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr>
+          <td>${a.date}</td>
+          <td><b>${a.name}</b></td>
+          <td>${a.dept}</td>
+          <td>${a.shift}</td>
+          <td><span class="pill ${a.status === 'Present' ? 'pill-green' : (a.status === 'Absent' ? 'pill-purple' : 'pill-blue')}">${a.status}</span></td>
+        </tr>
+      `).join('');
+    };
+
+    window.exportAttendanceOnly = function(fmt) {
+      const list = Array.isArray(staffAttendanceList) ? staffAttendanceList : JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+      if (list.length === 0) { alert('No attendance data to export.'); return; }
+      const stamp = new Date().toISOString().slice(0, 10);
+      if (fmt === 'excel') {
+        let csv = 'Date,Staff Name,Department,Shift,Status\n';
+        list.forEach(a => { csv += `"${a.date}","${a.name}","${a.dept}","${a.shift}","${a.status}"\n`; });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Staff_Attendance_${stamp}.csv`;
+        link.click();
+      } else {
+        const rows = list.map(a => `<tr><td style="border:1px solid #333;padding:6px;">${a.date}</td><td style="border:1px solid #333;padding:6px;">${a.name}</td><td style="border:1px solid #333;padding:6px;">${a.dept}</td><td style="border:1px solid #333;padding:6px;">${a.shift}</td><td style="border:1px solid #333;padding:6px;">${a.status}</td></tr>`).join('');
+        const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#15803d;">DOCTORS HOSPITAL TIMERGARA - STAFF ATTENDANCE</h2><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#e2e8f0;"><th style="border:1px solid #333;padding:6px;">Date</th><th style="border:1px solid #333;padding:6px;">Staff Name</th><th style="border:1px solid #333;padding:6px;">Department</th><th style="border:1px solid #333;padding:6px;">Shift</th><th style="border:1px solid #333;padding:6px;">Status</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+        const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Staff_Attendance_${stamp}.doc`;
+        link.click();
+      }
+    };
+
+    const prevMarkAtt = window.markStaffAttendance;
+    window.markStaffAttendance = function() {
+      if (prevMarkAtt) prevMarkAtt();
+      renderSeparateAttendanceTable();
+    };
+
+    // Update role permissions so Staff Attendance tab shows for Owner, Manager, Accountant, MO, Nurse
+    const prevPermSep = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermSep) prevPermSep(role, name);
+      const attNavEl = document.getElementById('navStaffAttendance');
+      if (attNavEl) {
+        attNavEl.style.display = ['Owner', 'Manager', 'Accountant', 'MO', 'Nurse'].includes(role) ? 'flex' : 'none';
+      }
+    };
+
+    renderSeparateAttendanceTable();
+  })();
+</script>
 </body>
 </html>
