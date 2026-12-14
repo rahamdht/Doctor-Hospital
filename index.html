@@ -10900,5 +10900,234 @@
     attachDiscountButtonsToTable();
   })();
 </script>
+<!-- ====== STEP-BY-STEP ADMISSION WIZARD, LAB TEST SEARCH, OTA & ANESTHESIA TEAM (PART 1: UI) ====== -->
+<style>
+  .adm-step-bar {
+    display: flex; gap: 10px; margin-bottom: 16px; background: #f1f5f9;
+    padding: 8px; border-radius: 12px;
+  }
+  .adm-step-pill {
+    flex: 1; text-align: center; padding: 10px 12px; border-radius: 9px;
+    font-size: 13px; font-weight: 800; cursor: pointer; transition: 0.2s;
+    background: transparent; color: #64748b; border: none;
+  }
+  .adm-step-pill.active {
+    background: #635bff; color: #ffffff; box-shadow: 0 4px 12px rgba(99, 91, 255, 0.3);
+  }
+  .adm-nav-btns {
+    display: flex; justify-content: space-between; gap: 12px; margin-top: 18px;
+  }
+  .btn-adm-next {
+    background: #2563eb; color: white; border: none; padding: 12px 20px;
+    border-radius: 10px; font-size: 14px; font-weight: 800; cursor: pointer; flex: 1;
+  }
+  .btn-adm-back {
+    background: #e2e8f0; color: #1e293b; border: none; padding: 12px 18px;
+    border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+</style>
+
+<script>
+  (function() {
+    const addCard = document.querySelector('#addPatient .card');
+    if (!addCard || document.getElementById('admWizardStepBar')) return;
+
+    // 1. Create Top 2-Step Indicator Bar
+    const stepBar = document.createElement('div');
+    stepBar.id = 'admWizardStepBar';
+    stepBar.className = 'adm-step-bar';
+    stepBar.innerHTML = `
+      <button type="button" id="tabStep1Btn" class="adm-step-pill active" onclick="goAdmissionStep(1)">1️⃣ Step 1: Quick Auto-Fill & Patient Details</button>
+      <button type="button" id="tabStep2Btn" class="adm-step-pill" onclick="goAdmissionStep(2)">2️⃣ Step 2: Dept, Surgery, OTA/Anesthesia, Ward, Lab & X-Ray</button>
+    `;
+    const heading = addCard.querySelector('h4');
+    if (heading) heading.insertAdjacentElement('afterend', stepBar);
+    else addCard.insertAdjacentElement('afterbegin', stepBar);
+
+    // 2. Create Step 1 & Step 2 Containers
+    const step1Box = document.createElement('div');
+    step1Box.id = 'admStep1Container';
+
+    const step2Box = document.createElement('div');
+    step2Box.id = 'admStep2Container';
+    step2Box.style.display = 'none';
+
+    stepBar.insertAdjacentElement('afterend', step1Box);
+    step1Box.insertAdjacentElement('afterend', step2Box);
+
+    // 3. Reorder Elements into Exact Sequence Requested:
+    // Step 1: MR No -> Quick Auto-Fill Sehat Card -> Category (Sehat Card/Private) + Visit ID -> Patient Details -> Next Button
+    const mrBox = document.getElementById('mrNoInput')?.closest('.form-group');
+    const quickFillBox = document.getElementById('sehatPasteBox')?.closest('div[style*="background"]') || document.getElementById('sehatPasteBox')?.parentElement;
+    const catBox = document.getElementById('catSelect')?.closest('.form-group');
+    const visitBox = document.getElementById('visitIdBox');
+    const patNameBox = document.getElementById('patName')?.closest('.form-group') || document.getElementById('patName')?.closest('.grid-2');
+
+    if (mrBox) step1Box.appendChild(mrBox);
+    if (quickFillBox) step1Box.appendChild(quickFillBox);
+    if (catBox) step1Box.appendChild(catBox);
+    if (visitBox) step1Box.appendChild(visitBox);
+
+    // Move remaining patient personal detail rows (Name, Father, Age, Mobile, CNIC, Address) into Step 1
+    const allDirectChildren = Array.from(addCard.children).filter(el =>
+      el !== heading && el !== stepBar && el !== step1Box && el !== step2Box
+    );
+
+    const deptGroup = document.getElementById('deptSelect')?.closest('.form-group');
+    let reachedStep2 = false;
+
+    allDirectChildren.forEach(el => {
+      if (deptGroup && (el === deptGroup || el.contains(deptGroup))) {
+        reachedStep2 = true;
+      }
+      if (!reachedStep2) {
+        step1Box.appendChild(el);
+      } else {
+        step2Box.appendChild(el);
+      }
+    });
+
+    // Add "Next Step" Button at bottom of Step 1
+    const nextWrap = document.createElement('div');
+    nextWrap.className = 'adm-nav-btns';
+    nextWrap.innerHTML = `<button type="button" class="btn-adm-next" onclick="goAdmissionStep(2)">Next: Department, Surgery, OTA/Anesthesia, Ward & Lab/X-Ray ➡️</button>`;
+    step1Box.appendChild(nextWrap);
+
+    // 4. Inside Step 2: Ensure Exact Order:
+    // Dept -> Procedure -> Doctor -> OTA & Anesthesia Team -> Detailed Charges -> Ward/Location -> Lab Tests (with Search) -> X-Ray/Pharmacy -> Back & Save
+    const procGroup = document.getElementById('procSelect')?.closest('.form-group');
+    const docGroup = document.getElementById('doctorSelect')?.closest('.form-group');
+    const wardGroup = document.getElementById('wardSelect')?.closest('.form-group') || document.getElementById('locationSelect')?.closest('.form-group');
+    const labGroup = document.getElementById('labTestsInput')?.closest('.form-group') || document.getElementById('labTestsContainer')?.closest('.form-group');
+    const xrayGroup = document.getElementById('xrayOrdersBox');
+    const billPanel = document.getElementById('detailedBillingPanel');
+    const feeGroup = document.getElementById('feeInput')?.closest('.form-group');
+    const saveBtn = Array.from(step2Box.querySelectorAll('button')).find(b => (b.getAttribute('onclick') || '').includes('savePatient'));
+
+    // Create OTA & Anesthesia Team Box right after Doctor Selection
+    const teamBox = document.createElement('div');
+    teamBox.id = 'otaAnesthesiaTeamBox';
+    teamBox.style.cssText = 'background:#eef2ff; border:1px solid #c7d2fe; border-radius:10px; padding:12px; margin:10px 0;';
+    teamBox.innerHTML = `
+      <h5 style="margin:0 0 8px 0; color:#3730a3; font-size:13px;">👨‍⚕️ Surgical Team: OTA (OT Assistant) & Anesthesia Doctor</h5>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+        <div>
+          <label style="font-size:12px; font-weight:700;">OTA (OT Assistant) Name</label>
+          <input type="text" id="otaNameInput" placeholder="Enter OTA Name..." style="width:100%; padding:8px; border:1px solid #a5b4fc; border-radius:8px; background:white;">
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700;">Anesthesia Doctor / Tech Name</label>
+          <input type="text" id="anesthesiaDocInput" placeholder="Enter Anesthetist Name..." style="width:100%; padding:8px; border:1px solid #a5b4fc; border-radius:8px; background:white;">
+        </div>
+      </div>
+    `;
+
+    // Re-append Step 2 blocks in exact requested sequence
+    if (deptGroup) step2Box.appendChild(deptGroup);
+    if (procGroup) step2Box.appendChild(procGroup);
+    if (docGroup) step2Box.appendChild(docGroup);
+    step2Box.appendChild(teamBox);
+    if (billPanel) step2Box.appendChild(billPanel);
+    if (feeGroup) step2Box.appendChild(feeGroup);
+    if (wardGroup) step2Box.appendChild(wardGroup);
+
+    // Add Live Search Bar inside Laboratory Tests section
+    if (labGroup) {
+      if (!document.getElementById('labTestLiveSearch')) {
+        const lSearch = document.createElement('input');
+        lSearch.type = 'text';
+        lSearch.id = 'labTestLiveSearch';
+        lSearch.placeholder = '🔍 Search Laboratory Test (CBC, LFT, RFT, HBsAg, HCV, Sugar, Urine...)';
+        lSearch.style.cssText = 'width:100%; padding:8px 12px; border:1.5px solid #635bff; border-radius:8px; margin:6px 0 8px; font-size:13px; background:#ffffff;';
+        lSearch.oninput = function() { filterAdmissionLabTests(this.value); };
+        const lbl = labGroup.querySelector('label');
+        if (lbl) lbl.insertAdjacentElement('afterend', lSearch);
+        else labGroup.insertAdjacentElement('afterbegin', lSearch);
+      }
+      step2Box.appendChild(labGroup);
+    }
+
+    if (xrayGroup) step2Box.appendChild(xrayGroup);
+
+    // Add "⬅️ Back" button next to Save button at bottom of Step 2
+    if (saveBtn) {
+      const bottomBar = document.createElement('div');
+      bottomBar.className = 'adm-nav-btns';
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'btn-adm-back';
+      backBtn.textContent = '⬅️ Back to Patient Details';
+      backBtn.onclick = function() { goAdmissionStep(1); };
+      saveBtn.style.flex = '1';
+      bottomBar.appendChild(backBtn);
+      bottomBar.appendChild(saveBtn);
+      step2Box.appendChild(bottomBar);
+    }
+  })();
+</script>
+<!-- ====== STEP-BY-STEP ADMISSION WIZARD, LAB TEST SEARCH, OTA & ANESTHESIA TEAM (PART 2: LOGIC) ====== -->
+<script>
+  window.goAdmissionStep = function(stepNum) {
+    const s1 = document.getElementById('admStep1Container');
+    const s2 = document.getElementById('admStep2Container');
+    const b1 = document.getElementById('tabStep1Btn');
+    const b2 = document.getElementById('tabStep2Btn');
+
+    if (stepNum === 2) {
+      const pName = (document.getElementById('patName')?.value || '').trim();
+      if (!pName) {
+        alert('Pehle Patient ka Naam (Patient Name) darj karein phir Next dabayein!');
+        document.getElementById('patName')?.focus();
+        return;
+      }
+      if (s1) s1.style.display = 'none';
+      if (s2) s2.style.display = 'block';
+      if (b1) b1.classList.remove('active');
+      if (b2) b2.classList.add('active');
+    } else {
+      if (s1) s1.style.display = 'block';
+      if (s2) s2.style.display = 'none';
+      if (b1) b1.classList.add('active');
+      if (b2) b2.classList.remove('active');
+    }
+    document.getElementById('addPatient')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  window.filterAdmissionLabTests = function(query) {
+    const q = (query || '').trim().toLowerCase();
+    const labContainer = document.getElementById('labTestsContainer') || document.getElementById('labTestsInput')?.closest('.form-group');
+    if (!labContainer) return;
+
+    labContainer.querySelectorAll('label, .lab-item, .lab-chip').forEach(item => {
+      if (item.querySelector('#labTestLiveSearch')) return;
+      const txt = item.textContent.toLowerCase();
+      item.style.display = (!q || txt.includes(q)) ? '' : 'none';
+    });
+  };
+
+  // Save OTA & Anesthesia Names along with Charges when Patient is Admitted, then reset to Step 1
+  const prevSaveWizardPat = window.savePatient;
+  window.savePatient = function() {
+    const otaName = (document.getElementById('otaNameInput')?.value || '').trim();
+    const anesDoc = (document.getElementById('anesthesiaDocInput')?.value || '').trim();
+    const oldLen = Array.isArray(patients) ? patients.length : 0;
+
+    if (prevSaveWizardPat) prevSaveWizardPat();
+
+    if (Array.isArray(patients) && patients.length > oldLen) {
+      patients[0].otaName = otaName;
+      patients[0].anesthesiaDoctor = anesDoc;
+      localStorage.setItem('dh_patients', JSON.stringify(patients));
+
+      if (document.getElementById('otaNameInput')) document.getElementById('otaNameInput').value = '';
+      if (document.getElementById('anesthesiaDocInput')) document.getElementById('anesthesiaDocInput').value = '';
+      if (document.getElementById('labTestLiveSearch')) {
+        document.getElementById('labTestLiveSearch').value = '';
+        filterAdmissionLabTests('');
+      }
+      goAdmissionStep(1);
+    }
+  };
+</script>
 </body>
 </html>
