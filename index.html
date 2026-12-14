@@ -11129,5 +11129,68 @@
     }
   };
 </script>
+<!-- ====== STEP 1 & STEP 2 EXACT FIELD PLACEMENT & ENGLISH-ONLY ALERTS FIX ====== -->
+<script>
+  (function() {
+    const s1 = document.getElementById('admStep1Container');
+    const s2 = document.getElementById('admStep2Container');
+    if (!s1 || !s2) return;
+
+    // 1. Move all Patient Personal Info fields (Name, Father, Age, Gender, Mobile, CNIC, Address, Emergency) back into Step 1
+    const patientInputIds = [
+      'patName', 'patFather', 'patAge', 'patGender', 'patMobile',
+      'patCnic', 'patAddress', 'attName', 'attRelation', 'attCnic', 'attMobile'
+    ];
+
+    const nextWrap = s1.querySelector('.adm-nav-btns');
+
+    patientInputIds.forEach(id => {
+      const inp = document.getElementById(id);
+      if (!inp) return;
+      const rowBlock = inp.closest('.grid-2, .grid-3, .form-row') || inp.closest('.form-group');
+      if (rowBlock && !s1.contains(rowBlock)) {
+        if (nextWrap) s1.insertBefore(rowBlock, nextWrap);
+        else s1.appendChild(rowBlock);
+      }
+    });
+
+    // Ensure exact order inside Step 1: MR No -> Quick Auto-Fill -> Category -> Visit ID -> Patient Details -> Next Button
+    const mrBox = document.getElementById('mrNoInput')?.closest('.form-group');
+    const quickBox = document.getElementById('sehatPasteBox')?.closest('div[style*="background"]') || document.getElementById('sehatPasteBox')?.parentElement;
+    const catBox = document.getElementById('catSelect')?.closest('.form-group');
+    const visitBox = document.getElementById('visitIdBox');
+
+    if (visitBox && nextWrap) s1.insertBefore(visitBox, s1.firstChild);
+    if (catBox) s1.insertBefore(catBox, s1.firstChild);
+    if (quickBox) s1.insertBefore(quickBox, s1.firstChild);
+    if (mrBox) s1.insertBefore(mrBox, s1.firstChild);
+
+    // 2. Replace goAdmissionStep with 100% English Validation & Smooth Step Transition
+    window.goAdmissionStep = function(stepNum) {
+      const b1 = document.getElementById('tabStep1Btn');
+      const b2 = document.getElementById('tabStep2Btn');
+
+      if (stepNum === 2) {
+        const nameInput = document.getElementById('patName');
+        const pName = (nameInput?.value || '').trim();
+        if (!pName) {
+          alert('Please enter the Patient Name before proceeding to Step 2.');
+          if (nameInput) nameInput.focus();
+          return;
+        }
+        s1.style.display = 'none';
+        s2.style.display = 'block';
+        if (b1) b1.classList.remove('active');
+        if (b2) b2.classList.add('active');
+      } else {
+        s1.style.display = 'block';
+        s2.style.display = 'none';
+        if (b1) b1.classList.add('active');
+        if (b2) b2.classList.remove('active');
+      }
+      document.getElementById('addPatient')?.scrollIntoView({ behavior: 'smooth' });
+    };
+  })();
+</script>
 </body>
 </html>
