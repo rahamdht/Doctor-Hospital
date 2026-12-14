@@ -11534,5 +11534,326 @@
   renderXrayPickerCheckboxes();
   renderTimergaraXrayRateTable();
 </script>
+<!-- ====== FULL PATIENT ADMISSION, SURGERY, LAB & X-RAY EDITOR MODAL (PART 1: UI) ====== -->
+<style>
+  #editAdmissionModal {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72);
+    z-index: 99999; overflow-y: auto; padding: 18px 10px;
+  }
+  .edit-adm-dialog {
+    max-width: 780px; margin: 10px auto; background: #ffffff; border-radius: 16px;
+    padding: 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+  .edit-adm-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px; margin-bottom: 12px;
+  }
+  .edit-adm-grid label { font-size: 11.5px; font-weight: 700; color: #334155; display: block; margin-bottom: 3px; }
+  .edit-adm-grid input, .edit-adm-grid select {
+    width: 100%; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;
+  }
+  .edit-tag-chip {
+    display: inline-flex; align-items: center; gap: 6px; background: #e0f2fe; color: #0369a1;
+    border: 1px solid #7dd3fc; padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; margin: 3px;
+  }
+  .edit-tag-chip button {
+    background: #ef4444; color: white; border: none; border-radius: 50%; width: 18px; height: 18px;
+    font-size: 11px; font-weight: 800; cursor: pointer; line-height: 1;
+  }
+</style>
+
+<div id="editAdmissionModal">
+  <div class="edit-adm-dialog">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">
+      <h3 style="margin:0; color:#1e3a8a; font-size:17px;">✏️ Edit Patient Admission, Surgery, Lab & X-Ray Orders</h3>
+      <button type="button" onclick="closeEditAdmissionModal()" style="background:#fee2e2; color:#dc2626; border:none; padding:5px 11px; border-radius:8px; font-weight:800; cursor:pointer;">✖ Close</button>
+    </div>
+
+    <input type="hidden" id="editPatInternalId">
+
+    <h5 style="margin:0 0 8px; color:#475569;">1. Patient Details & Ward Location</h5>
+    <div class="edit-adm-grid">
+      <div><label>Patient Name *</label><input type="text" id="edPatName"></div>
+      <div><label>Father / Husband Name</label><input type="text" id="edPatFather"></div>
+      <div><label>Age</label><input type="text" id="edPatAge"></div>
+      <div><label>Mobile Number</label><input type="text" id="edPatMobile"></div>
+      <div>
+        <label>Category</label>
+        <select id="edPatCategory">
+          <option value="Sehat Card">Sehat Card</option>
+          <option value="Private">Private</option>
+        </select>
+      </div>
+      <div><label>Sehat Card Visit ID</label><input type="text" id="edPatVisitId"></div>
+      <div><label>Ward / Room</label><input type="text" id="edPatLocation" placeholder="e.g. Male Ward, Private Room 2, NICU"></div>
+      <div><label>Bed No.</label><input type="text" id="edPatBed" placeholder="e.g. Bed 4"></div>
+    </div>
+
+    <h5 style="margin:10px 0 8px; color:#475569;">2. Surgery / Operation & Surgical Team (Replace or Update)</h5>
+    <div class="edit-adm-grid">
+      <div><label>Department</label><input type="text" id="edPatDept"></div>
+      <div style="grid-column: span 2;">
+        <label>Surgery / Operation / Procedure (Delete old & enter new)</label>
+        <input type="text" id="edPatProc" placeholder="Enter updated surgery or procedure name...">
+      </div>
+      <div><label>Consultant Surgeon / Doctor</label><input type="text" id="edPatDoc"></div>
+      <div><label>OTA (OT Assistant)</label><input type="text" id="edPatOta"></div>
+      <div><label>Anesthesia Doctor / Tech</label><input type="text" id="edPatAnes"></div>
+    </div>
+
+    <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:12px;">
+      <label style="font-size:12px; font-weight:800; color:#3730a3; display:block; margin-bottom:6px;">3. Laboratory Tests (Click ✖ to Delete Test or Add New Below)</label>
+      <div id="edLabChipsBox" style="margin-bottom:8px;"></div>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="edNewLabInput" placeholder="Type new Lab test name (e.g. CBC, LFT, HBsAg)..." style="flex:1; padding:6px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        <button type="button" onclick="addLabTestInModal()" style="background:#4f46e5; color:white; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">➕ Add Test</button>
+      </div>
+    </div>
+
+    <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px; margin-bottom:12px;">
+      <label style="font-size:12px; font-weight:800; color:#0369a1; display:block; margin-bottom:6px;">4. X-Ray / Ultrasound / ECG Orders (Click ✖ to Delete Order or Add New Below)</label>
+      <div id="edXrayChipsBox" style="margin-bottom:8px;"></div>
+      <div style="display:flex; gap:6px;">
+        <input type="text" id="edNewXrayInput" placeholder="Type X-Ray / Ultrasound name (e.g. X-Ray Chest PA View)..." style="flex:1; padding:6px 10px; border:1px solid #7dd3fc; border-radius:8px; font-size:12.5px;">
+        <button type="button" onclick="addXrayOrderInModal()" style="background:#0284c7; color:white; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">➕ Add X-Ray</button>
+      </div>
+    </div>
+
+    <h5 style="margin:10px 0 8px; color:#475569;">5. Charges, Discount & Advance Payment (Rs.)</h5>
+    <div class="edit-adm-grid">
+      <div><label>Surgeon Fee</label><input type="number" id="edChgSurgeon" min="0"></div>
+      <div><label>OT Charges</label><input type="number" id="edChgOT" min="0"></div>
+      <div><label>OTA Charges</label><input type="number" id="edChgOTA" min="0"></div>
+      <div><label>Anesthesia Charges</label><input type="number" id="edChgAnes" min="0"></div>
+      <div><label>Room Charges</label><input type="number" id="edChgRoom" min="0"></div>
+      <div><label>Lab Charges</label><input type="number" id="edChgLab" min="0"></div>
+      <div><label>X-Ray Charges</label><input type="number" id="edChgXray" min="0"></div>
+      <div><label>Pharmacy Charges</label><input type="number" id="edChgPharm" min="0"></div>
+      <div><label style="color:#dc2626;">Discount (Rs.)</label><input type="number" id="edChgDisc" min="0"></div>
+      <div><label style="color:#15803d;">Advance Paid (Rs.)</label><input type="number" id="edChgAdv" min="0"></div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px; border-top:1px solid #e2e8f0; padding-top:12px;">
+      <button type="button" onclick="closeEditAdmissionModal()" style="background:#e2e8f0; color:#1e293b; border:none; padding:10px 16px; border-radius:9px; font-weight:700; cursor:pointer;">Cancel</button>
+      <button type="button" onclick="saveEditedPatientAdmission()" style="background:#16a34a; color:white; border:none; padding:10px 20px; border-radius:9px; font-weight:800; cursor:pointer;">💾 Save Updated Admission</button>
+    </div>
+  </div>
+</div>
+<!-- ====== FULL PATIENT ADMISSION, SURGERY, LAB & X-RAY EDITOR MODAL (PART 2: LOGIC) ====== -->
+<script>
+  window.modalLabList = [];
+  window.modalXrayList = [];
+
+  window.renderModalChips = function() {
+    const labBox = document.getElementById('edLabChipsBox');
+    if (labBox) {
+      labBox.innerHTML = window.modalLabList.length === 0
+        ? '<small style="color:#94a3b8;">No lab tests assigned.</small>'
+        : window.modalLabList.map((t, i) => `
+            <span class="edit-tag-chip" style="background:#eef2ff; color:#3730a3; border-color:#c7d2fe;">
+              ${t} <button type="button" onclick="removeLabTestInModal(${i})" title="Delete Test">✖</button>
+            </span>
+          `).join('');
+    }
+
+    const xrayBox = document.getElementById('edXrayChipsBox');
+    if (xrayBox) {
+      xrayBox.innerHTML = window.modalXrayList.length === 0
+        ? '<small style="color:#94a3b8;">No X-Ray / Ultrasound orders assigned.</small>'
+        : window.modalXrayList.map((x, i) => `
+            <span class="edit-tag-chip">
+              ${x} <button type="button" onclick="removeXrayOrderInModal(${i})" title="Delete X-Ray">✖</button>
+            </span>
+          `).join('');
+    }
+  };
+
+  window.removeLabTestInModal = function(idx) {
+    window.modalLabList.splice(idx, 1);
+    renderModalChips();
+  };
+
+  window.addLabTestInModal = function() {
+    const inp = document.getElementById('edNewLabInput');
+    const val = (inp?.value || '').trim();
+    if (!val) return;
+    window.modalLabList.push(val);
+    inp.value = '';
+    renderModalChips();
+  };
+
+  window.removeXrayOrderInModal = function(idx) {
+    window.modalXrayList.splice(idx, 1);
+    renderModalChips();
+  };
+
+  window.addXrayOrderInModal = function() {
+    const inp = document.getElementById('edNewXrayInput');
+    const val = (inp?.value || '').trim();
+    if (!val) return;
+    window.modalXrayList.push(val);
+    inp.value = '';
+    renderModalChips();
+  };
+
+  window.openEditAdmissionModal = function(patientId) {
+    const p = (patients || []).find(x => x.id === patientId);
+    if (!p) return;
+
+    document.getElementById('editPatInternalId').value = p.id;
+    document.getElementById('edPatName').value = p.name || '';
+    document.getElementById('edPatFather').value = p.father || '';
+    document.getElementById('edPatAge').value = p.age || '';
+    document.getElementById('edPatMobile').value = p.mobile || '';
+    document.getElementById('edPatCategory').value = p.category || 'Private';
+    document.getElementById('edPatVisitId').value = p.visitId || '';
+    document.getElementById('edPatLocation').value = p.location || '';
+    document.getElementById('edPatBed').value = p.bedNo || '';
+
+    document.getElementById('edPatDept').value = p.dept || '';
+    document.getElementById('edPatProc').value = p.proc || '';
+    document.getElementById('edPatDoc').value = p.doctor || '';
+    document.getElementById('edPatOta').value = p.otaName || '';
+    document.getElementById('edPatAnes').value = p.anesthesiaDoctor || '';
+
+    window.modalLabList = Array.isArray(p.labTests) ? [...p.labTests] : [];
+    window.modalXrayList = (p.xrayOrders || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    renderModalChips();
+
+    const b = p.billBreakdown || {
+      surgeon: Number(p.fee || 0), ot: 0, otAssist: 0, anesthesia: 0,
+      room: Number(p.roomCharges || 0), lab: Number(p.labCharges || 0),
+      xray: Number(p.xrayCharges || 0), pharmacy: 0,
+      discount: Number(p.discount || 0), advancePaid: Number(p.advancePaid || 0)
+    };
+
+    document.getElementById('edChgSurgeon').value = b.surgeon || 0;
+    document.getElementById('edChgOT').value = b.ot || 0;
+    document.getElementById('edChgOTA').value = b.otAssist || 0;
+    document.getElementById('edChgAnes').value = b.anesthesia || 0;
+    document.getElementById('edChgRoom').value = b.room || 0;
+    document.getElementById('edChgLab').value = b.lab || 0;
+    document.getElementById('edChgXray').value = b.xray || 0;
+    document.getElementById('edChgPharm').value = b.pharmacy || 0;
+    document.getElementById('edChgDisc').value = b.discount || 0;
+    document.getElementById('edChgAdv').value = b.advancePaid || 0;
+
+    document.getElementById('editAdmissionModal').style.display = 'block';
+  };
+
+  window.closeEditAdmissionModal = function() {
+    document.getElementById('editAdmissionModal').style.display = 'none';
+  };
+
+  window.saveEditedPatientAdmission = function() {
+    const pid = Number(document.getElementById('editPatInternalId').value);
+    const p = (patients || []).find(x => x.id === pid);
+    if (!p) return;
+
+    const newName = (document.getElementById('edPatName').value || '').trim();
+    if (!newName) {
+      alert('Patient Name cannot be empty!');
+      return;
+    }
+
+    p.name = newName;
+    p.father = (document.getElementById('edPatFather').value || '').trim();
+    p.age = (document.getElementById('edPatAge').value || '').trim();
+    p.mobile = (document.getElementById('edPatMobile').value || '').trim();
+    p.category = document.getElementById('edPatCategory').value;
+    p.visitId = p.category === 'Sehat Card' ? (document.getElementById('edPatVisitId').value || '').trim() : '';
+    p.location = (document.getElementById('edPatLocation').value || '').trim();
+    p.bedNo = (document.getElementById('edPatBed').value || '').trim();
+
+    p.dept = (document.getElementById('edPatDept').value || '').trim();
+    p.proc = (document.getElementById('edPatProc').value || '').trim();
+    p.doctor = (document.getElementById('edPatDoc').value || '').trim();
+    p.otaName = (document.getElementById('edPatOta').value || '').trim();
+    p.anesthesiaDoctor = (document.getElementById('edPatAnes').value || '').trim();
+
+    p.labTests = [...window.modalLabList];
+    p.xrayOrders = window.modalXrayList.join(', ');
+    if (window.modalXrayList.length === 0) {
+      p.xrayStatus = '';
+      p.xrayReport = '';
+    } else if (!p.xrayStatus) {
+      p.xrayStatus = 'Pending';
+    }
+
+    const s = Number(document.getElementById('edChgSurgeon').value || 0);
+    const ot = Number(document.getElementById('edChgOT').value || 0);
+    const ota = Number(document.getElementById('edChgOTA').value || 0);
+    const an = Number(document.getElementById('edChgAnes').value || 0);
+    const rm = Number(document.getElementById('edChgRoom').value || 0);
+    const lb = Number(document.getElementById('edChgLab').value || 0);
+    const xr = Number(document.getElementById('edChgXray').value || 0);
+    const ph = Number(document.getElementById('edChgPharm').value || 0);
+    const disc = Number(document.getElementById('edChgDisc').value || 0);
+    const adv = Number(document.getElementById('edChgAdv').value || 0);
+
+    const gross = s + ot + ota + an + rm + lb + ph + xr;
+    const netBill = Math.max(0, gross - disc);
+    const bal = Math.max(0, netBill - adv);
+
+    p.billBreakdown = {
+      surgeon: s, ot: ot, otAssist: ota, anesthesia: an,
+      room: rm, lab: lb, xray: xr, pharmacy: ph,
+      gross: gross, discount: disc, advancePaid: adv, balanceDue: bal
+    };
+    p.roomCharges = rm;
+    p.labCharges = lb;
+    p.xrayCharges = xr;
+    p.discount = disc;
+    p.advancePaid = adv;
+    p.balanceDue = bal;
+    p.fee = netBill;
+
+    localStorage.setItem('dh_patients', JSON.stringify(patients));
+    closeEditAdmissionModal();
+
+    if (typeof refreshDashboard === 'function') refreshDashboard();
+    if (typeof runPatTabFilter === 'function') runPatTabFilter();
+    if (typeof renderPharmAdmittedBoard === 'function') renderPharmAdmittedBoard();
+    if (typeof renderRadiologyBoard === 'function') renderRadiologyBoard();
+    if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard();
+
+    alert('Patient admission record updated and synced across all departments!');
+  };
+
+  function injectEditAdmissionButtons() {
+    const fullBody = document.getElementById('fullTableBody');
+    if (!fullBody) return;
+
+    fullBody.querySelectorAll('tr').forEach(tr => {
+      const printBtn = tr.querySelector('button[onclick*="printPatient7Pages"]');
+      if (!printBtn) return;
+      const m = (printBtn.getAttribute('onclick') || '').match(/printPatient7Pages\((\d+)\)/);
+      if (!m) return;
+      const pid = Number(m[1]);
+
+      const actionTd = tr.querySelectorAll('td')[9];
+      if (actionTd && !actionTd.querySelector('.btn-edit-full-adm')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-edit-full-adm';
+        btn.textContent = '✏️ Edit Admission';
+        btn.style.cssText = 'background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:block; font-weight:700;';
+        btn.onclick = function() { openEditAdmissionModal(pid); };
+        actionTd.insertBefore(btn, actionTd.firstChild);
+      }
+    });
+  }
+
+  const prevFilterEditModal = window.runPatTabFilter;
+  window.runPatTabFilter = function() {
+    if (prevFilterEditModal) prevFilterEditModal();
+    injectEditAdmissionButtons();
+  };
+
+  injectEditAdmissionButtons();
+</script>
 </body>
 </html>
