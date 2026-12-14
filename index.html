@@ -11967,5 +11967,57 @@
     };
   })();
 </script>
+<!-- ====== EXACT MOVE OF LAB TESTS & X-RAY CARDS INTO STEP 3 (WITH SEARCH BARS) ====== -->
+<script>
+  (function() {
+    const s2 = document.getElementById('admStep2Container');
+    const s3 = document.getElementById('admStep3Container');
+    if (!s2 || !s3) return;
+
+    const s3Bottom = s3.querySelector('.adm-nav-btns');
+
+    // 1. Find the exact card containing "Laboratory Tests Advised at Admission" anywhere inside Step 2
+    const allElementsInS2 = Array.from(s2.querySelectorAll('div, section, fieldset'));
+    const labCard = allElementsInS2.find(el => {
+      const h = el.firstElementChild;
+      return h && (h.textContent || '').includes('Laboratory Tests Advised at Admission');
+    }) || Array.from(s2.querySelectorAll('div')).find(el =>
+      (el.textContent || '').includes('Laboratory Tests Advised at Admission') &&
+      (el.textContent || '').includes('CBC (Complete Blood Count)') &&
+      el.querySelectorAll('input[type="checkbox"]').length >= 5
+    );
+
+    if (labCard) {
+      // Add live search bar inside Lab Tests card if not already present
+      if (!labCard.querySelector('#labTestLiveSearch')) {
+        const lSearch = document.createElement('input');
+        lSearch.type = 'text';
+        lSearch.id = 'labTestLiveSearch';
+        lSearch.placeholder = '🔍 Search Laboratory Test (CBC, Hemoglobin, ESR, LFT, RFT, HBsAg...)';
+        lSearch.style.cssText = 'width:100%; padding:8px 12px; border:1.5px solid #635bff; border-radius:8px; margin:8px 0; font-size:13px; background:#ffffff; box-sizing:border-box;';
+        lSearch.oninput = function() {
+          const q = (this.value || '').trim().toLowerCase();
+          labCard.querySelectorAll('label').forEach(lbl => {
+            const txt = lbl.textContent.toLowerCase();
+            lbl.style.display = (!q || txt.includes(q)) ? '' : 'none';
+          });
+        };
+        const scrollBox = labCard.querySelector('div[style*="overflow"], div[style*="height"]') || labCard.children[1];
+        if (scrollBox) labCard.insertBefore(lSearch, scrollBox);
+        else labCard.appendChild(lSearch);
+      }
+
+      if (s3Bottom) s3.insertBefore(labCard, s3Bottom);
+      else s3.appendChild(labCard);
+    }
+
+    // 2. Move the Digital X-Ray & Pharmacy Orders box into Step 3 right below Lab Tests
+    const xrayBox = document.getElementById('xrayOrdersBox');
+    if (xrayBox) {
+      if (s3Bottom) s3.insertBefore(xrayBox, s3Bottom);
+      else s3.appendChild(xrayBox);
+    }
+  })();
+</script>
 </body>
 </html>
