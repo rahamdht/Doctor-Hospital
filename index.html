@@ -12605,5 +12605,225 @@
     enforceClientPackageMode();
   })();
 </script>
+<!-- ====== SUPER-ADMIN MULTI-CLIENT MANAGER (15+ HOSPITALS, LABS, PHARMACIES & SURGICAL CENTERS) ====== -->
+<script>
+  (function() {
+    const sidebar = document.getElementById('sidebar');
+    const contentDiv = document.querySelector('.content');
+    if (!sidebar || !contentDiv || document.getElementById('superClientManagerSection')) return;
+
+    // 1. Add "🏢 Client Manager" Tab in Sidebar (Only visible to Owner)
+    const navClientMgr = document.createElement('div');
+    navClientMgr.className = 'nav-item';
+    navClientMgr.id = 'navSuperClientMgr';
+    navClientMgr.style.cssText = 'background:#eef2ff; color:#3730a3; font-weight:800; margin-top:6px;';
+    navClientMgr.innerHTML = '🏢 Client Manager';
+    navClientMgr.onclick = function() {
+      if (typeof switchTab === 'function') switchTab('superClientManagerSection', navClientMgr);
+      renderSuperClientsTable();
+    };
+    sidebar.appendChild(navClientMgr);
+
+    // 2. Create Dedicated Super-Admin Client Manager Section
+    const sec = document.createElement('div');
+    sec.id = 'superClientManagerSection';
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h4 style="margin:0; color:#1e3a8a;">🏢 Super-Admin Multi-Client Software Generator</h4>
+            <small style="color:#64748b;">Create & manage unlimited separate Hospitals, Laboratories, Pharmacies & Surgical Centers on your Cloud</small>
+          </div>
+          <span id="totalClientsBadge" style="background:#dcfce7; color:#15803d; padding:6px 12px; border-radius:99px; font-size:12px; font-weight:800;">Active Clients: 1</span>
+        </div>
+
+        <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:16px;">
+          <h5 style="margin:0 0 10px; color:#334155;">➕ Create New Client Software Link</h5>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:10px;">
+            <div>
+              <label style="font-size:11.5px; font-weight:700;">Unique Client ID (No spaces) *</label>
+              <input type="text" id="scNewId" placeholder="e.g. alshifa_lab or city_hosp" style="width:100%; padding:8px; border:1px solid #94a3b8; border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:700;">Business / Hospital Full Name *</label>
+              <input type="text" id="scNewName" placeholder="e.g. Al-Shifa Clinical Lab" style="width:100%; padding:8px; border:1px solid #94a3b8; border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:700;">Logo Letters (2-4 chars) *</label>
+              <input type="text" id="scNewLogo" maxlength="5" placeholder="e.g. ASL" style="width:100%; padding:8px; border:1px solid #94a3b8; border-radius:8px;">
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:700;">Software Package Type *</label>
+              <select id="scNewMode" style="width:100%; padding:8px; border:1px solid #94a3b8; border-radius:8px; font-weight:700;">
+                <option value="hospital">🏥 Full Hospital System</option>
+                <option value="lab">🧪 Laboratory Only</option>
+                <option value="pharmacy">💊 Pharmacy / Medical Store Only</option>
+                <option value="surgical">🩺 Surgical & OT Center Only</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11.5px; font-weight:700;">Client Admin Password *</label>
+              <input type="text" id="scNewPass" value="admin123" placeholder="e.g. admin123" style="width:100%; padding:8px; border:1px solid #94a3b8; border-radius:8px;">
+            </div>
+          </div>
+          <button type="button" onclick="createNewSuperClient()" style="background:#16a34a; color:white; border:none; padding:10px 18px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer;">✅ Save & Generate Client Link</button>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Logo & Business Name</th>
+                <th>Package Type</th>
+                <th>Client ID & Admin Pass</th>
+                <th>Direct Shareable Link</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="superClientsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    contentDiv.appendChild(sec);
+
+    // 3. Apply Client Custom Password & Branding Automatically on Load
+    const urlP = new URLSearchParams(window.location.search);
+    const curTenant = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const curMode = (urlP.get('m') || localStorage.getItem('dh_active_pkg_mode') || 'hospital').trim().toLowerCase();
+
+    if (urlP.get('h')) localStorage.setItem('dh_active_tenant_id', curTenant);
+    if (urlP.get('m')) localStorage.setItem('dh_active_pkg_mode', curMode);
+
+    // Decode client name & logo if passed in URL (?n=...&l=...) so any new device gets branding immediately
+    if (urlP.get('n') && urlP.get('l')) {
+      const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+      reg[curTenant] = {
+        name: decodeURIComponent(urlP.get('n')),
+        logo: decodeURIComponent(urlP.get('l')),
+        mode: curMode,
+        pass: reg[curTenant]?.pass || 'admin123'
+      };
+      localStorage.setItem('dh_super_hospitals', JSON.stringify(reg));
+    }
+
+    const allReg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+    if (!allReg['dht_timergara']) {
+      allReg['dht_timergara'] = { name: 'Doctors Hospital Timergara', logo: 'DHT', mode: 'hospital', pass: 'raham123' };
+      localStorage.setItem('dh_super_hospitals', JSON.stringify(allReg));
+    }
+
+    const activeClientObj = allReg[curTenant] || allReg['dht_timergara'];
+
+    // Update Logo & Title everywhere
+    document.title = activeClientObj.name;
+    const lockLogo = document.querySelector('#lockScreen .lock-box > div');
+    if (lockLogo && lockLogo.textContent.trim().length <= 5) lockLogo.textContent = activeClientObj.logo;
+    const lockH = document.querySelector('#lockScreen .lock-box h2, #lockScreen .lock-box h3');
+    if (lockH) lockH.textContent = activeClientObj.name;
+
+    // 4. CRUD Functions for Super-Admin Client Manager
+    window.createNewSuperClient = function() {
+      const rawId = (document.getElementById('scNewId')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      const name = (document.getElementById('scNewName')?.value || '').trim();
+      const logo = (document.getElementById('scNewLogo')?.value || '').trim().toUpperCase();
+      const mode = document.getElementById('scNewMode')?.value || 'hospital';
+      const pass = (document.getElementById('scNewPass')?.value || '').trim() || 'admin123';
+
+      if (!rawId || !name || !logo) {
+        alert('Please fill Client ID, Full Name, and Logo Letters.');
+        return;
+      }
+
+      const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+      reg[rawId] = { name, logo, mode, pass };
+      localStorage.setItem('dh_super_hospitals', JSON.stringify(reg));
+
+      document.getElementById('scNewId').value = '';
+      document.getElementById('scNewName').value = '';
+      document.getElementById('scNewLogo').value = '';
+      renderSuperClientsTable();
+      alert(`Client Created!\n\nName: ${name} (${logo})\nPackage: ${mode.toUpperCase()}\nClick "Copy Link" to send it to your client.`);
+    };
+
+    window.copyClientShareLink = function(id) {
+      const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+      const c = reg[id];
+      if (!c) return;
+      const base = window.location.origin + window.location.pathname;
+      const fullLink = id === 'dht_timergara'
+        ? base
+        : `${base}?h=${id}&m=${c.mode}&n=${encodeURIComponent(c.name)}&l=${encodeURIComponent(c.logo)}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullLink).then(() => alert('Link Copied to Clipboard:\n\n' + fullLink));
+      } else {
+        prompt('Copy this Client Link:', fullLink);
+      }
+    };
+
+    window.deleteSuperClient = function(id) {
+      if (id === 'dht_timergara') {
+        alert('Default Doctors Hospital Timergara cannot be deleted.');
+        return;
+      }
+      if (!confirm('Remove this client from your list?')) return;
+      const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+      delete reg[id];
+      localStorage.setItem('dh_super_hospitals', JSON.stringify(reg));
+      renderSuperClientsTable();
+    };
+
+    window.renderSuperClientsTable = function() {
+      const tbody = document.getElementById('superClientsTableBody');
+      if (!tbody) return;
+      const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+      const keys = Object.keys(reg);
+      const badge = document.getElementById('totalClientsBadge');
+      if (badge) badge.textContent = 'Active Clients: ' + keys.length;
+
+      const base = window.location.origin + window.location.pathname;
+      const modeNames = {
+        hospital: '🏥 Full Hospital',
+        lab: '🧪 Laboratory Only',
+        pharmacy: '💊 Pharmacy Only',
+        surgical: '🩺 Surgical Center'
+      };
+
+      tbody.innerHTML = keys.map((id, idx) => {
+        const c = reg[id];
+        const link = id === 'dht_timergara'
+          ? base
+          : `${base}?h=${id}&m=${c.mode}&n=${encodeURIComponent(c.name)}&l=${encodeURIComponent(c.logo)}`;
+        return `
+          <tr>
+            <td><b>${idx + 1}</b></td>
+            <td><span style="background:#635bff;color:white;padding:3px 7px;border-radius:6px;font-weight:800;margin-right:6px;">${c.logo}</span> <b>${c.name}</b></td>
+            <td><span class="pill pill-blue">${modeNames[c.mode] || c.mode}</span></td>
+            <td>ID: <b>${id}</b><br><small>Pass: <code>${c.pass || 'raham123'}</code></small></td>
+            <td style="max-width:210px; word-break:break-all;"><small>${link}</small></td>
+            <td>
+              <button type="button" onclick="copyClientShareLink('${id}')" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer; margin-right:4px;">📋 Copy Link</button>
+              ${id !== 'dht_timergara' ? `<button type="button" onclick="deleteSuperClient('${id}')" style="background:#ef4444; color:white; border:none; padding:4px 7px; border-radius:6px; font-size:11.5px; font-weight:700; cursor:pointer;">🗑️</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    const prevPermSuper = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermSuper) prevPermSuper(role, name);
+      const navEl = document.getElementById('navSuperClientMgr');
+      if (navEl) {
+        navEl.style.display = (role === 'Owner' && curTenant === 'dht_timergara') ? 'flex' : 'none';
+      }
+    };
+
+    renderSuperClientsTable();
+  })();
+</script>
 </body>
 </html>
