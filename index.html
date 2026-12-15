@@ -12509,5 +12509,101 @@
     renderPostponedRegister();
   })();
 </script>
+<!-- ====== COMMERCIAL MULTI-CLIENT PACKAGE ENGINE (HOSPITAL / LAB / PHARMACY / SURGICAL) ====== -->
+<script>
+  (function() {
+    // 1. Add Business Package Selector inside Hospital Setup Modal
+    const modalBox = document.querySelector('#hospitalTenantModal .hosp-tenant-box');
+    const addrInput = document.getElementById('htAddrInput');
+
+    if (modalBox && addrInput && !document.getElementById('htPackageModeSelect')) {
+      const pkgWrap = document.createElement('div');
+      pkgWrap.innerHTML = `
+        <label>Software Package / Business Type *</label>
+        <select id="htPackageModeSelect" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px; font-weight:700; background:#f8fafc;">
+          <option value="hospital">🏥 Full Hospital System (All Departments)</option>
+          <option value="lab">🧪 Laboratory Only (Lab Tests, Reports & Billing)</option>
+          <option value="pharmacy">💊 Pharmacy / Medical Store Only (POS & Stock)</option>
+          <option value="surgical">🩺 Surgical & OT Center Only (Admissions, OT & Wards)</option>
+        </select>
+      `;
+      addrInput.insertAdjacentElement('afterend', pkgWrap);
+    }
+
+    // 2. Read Package Mode from URL (?h=client_id&m=lab) or LocalStorage
+    const params = new URLSearchParams(window.location.search);
+    const urlMode = (params.get('m') || '').trim().toLowerCase();
+    if (['hospital', 'lab', 'pharmacy', 'surgical'].includes(urlMode)) {
+      localStorage.setItem('dh_active_pkg_mode', urlMode);
+    }
+    const activePkgMode = localStorage.getItem('dh_active_pkg_mode') || 'hospital';
+
+    // 3. Filter Login Dropdown & Sidebar Tabs according to Client's Package Mode
+    function enforceClientPackageMode() {
+      if (activePkgMode === 'hospital') return;
+
+      const roleSel = document.getElementById('loginRoleSelect');
+      if (roleSel) {
+        const allowedRolesByMode = {
+          lab: ['Owner', 'Lab', 'Accountant', 'Manager'],
+          pharmacy: ['Owner', 'Pharmacy', 'Accountant', 'Manager'],
+          surgical: ['Owner', 'Receptionist', 'MO', 'Nurse', 'Accountant', 'Manager']
+        };
+        const allowed = allowedRolesByMode[activePkgMode] || [];
+        Array.from(roleSel.options).forEach(opt => {
+          opt.style.display = allowed.includes(opt.value) ? '' : 'none';
+        });
+      }
+
+      const navRules = {
+        lab: ['dashboard', 'labSection', 'accounts', 'doctorsStaff', 'masterReportsSection', 'staffAttendanceSection'],
+        pharmacy: ['dashboard', 'pharmacySection', 'accounts', 'doctorsStaff', 'masterReportsSection', 'staffAttendanceSection'],
+        surgical: ['dashboard', 'addPatient', 'patientsList', 'postponedSection', 'wards', 'accounts', 'doctorsStaff', 'masterReportsSection', 'staffAttendanceSection']
+      };
+
+      const allowedTabs = navRules[activePkgMode] || [];
+      document.querySelectorAll('.sidebar .nav-item').forEach(nav => {
+        const oc = nav.getAttribute('onclick') || '';
+        const id = nav.id || '';
+        const isAllowed = allowedTabs.some(key => oc.includes(key) || id.toLowerCase().includes(key.toLowerCase()));
+        if (!isAllowed) nav.style.display = 'none';
+      });
+    }
+
+    const prevPermPkg = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermPkg) prevPermPkg(role, name);
+      enforceClientPackageMode();
+    };
+
+    // 4. Upgrade Save & Share Link to include Package Mode (&m=lab / &m=pharmacy / &m=surgical)
+    const prevOpenTenant = window.openHospitalTenantModal;
+    window.openHospitalTenantModal = function() {
+      if (prevOpenTenant) prevOpenTenant();
+      const sel = document.getElementById('htPackageModeSelect');
+      if (sel) sel.value = activePkgMode;
+      const linkBox = document.getElementById('htShareLinkBox');
+      if (linkBox && linkBox.value && !linkBox.value.includes('&m=')) {
+        linkBox.value += `&m=${activePkgMode}`;
+      }
+    };
+
+    const prevSaveTenant = window.saveAndSwitchHospitalTenant;
+    window.saveAndSwitchHospitalTenant = function() {
+      const chosenMode = document.getElementById('htPackageModeSelect')?.value || 'hospital';
+      const rawId = (document.getElementById('htIdInput')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      if (rawId) {
+        localStorage.setItem('dh_active_pkg_mode', chosenMode);
+      }
+      if (prevSaveTenant) prevSaveTenant();
+      if (rawId) {
+        const finalUrl = `${window.location.origin}${window.location.pathname}?h=${rawId}&m=${chosenMode}`;
+        window.location.href = finalUrl;
+      }
+    };
+
+    enforceClientPackageMode();
+  })();
+</script>
 </body>
 </html>
