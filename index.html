@@ -12825,5 +12825,367 @@
     renderSuperClientsTable();
   })();
 </script>
+<!-- ====== OTA (USMAN, NASAR JAVEED) & ANESTHESIA (SAFI, ISRAR) MODULE (PART 1: UI) ====== -->
+<script>
+  (function() {
+    window.otaStaffList = JSON.parse(localStorage.getItem('dh_ota_staff') || 'null') || [
+      { name: 'USMAN', defaultFee: 1500 },
+      { name: 'NASAR Javeed', defaultFee: 1500 }
+    ];
+    window.anesStaffList = JSON.parse(localStorage.getItem('dh_anes_staff') || 'null') || [
+      { name: 'SAFI', defaultFee: 2500 },
+      { name: 'ISRAR', defaultFee: 2500 }
+    ];
+
+    // 1. Replace text inputs in Admission Step 2 (#otaAnesthesiaTeamBox) with Dropdowns + Quick Add
+    const teamBox = document.getElementById('otaAnesthesiaTeamBox');
+    if (teamBox) {
+      teamBox.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+          <h5 style="margin:0; color:#3730a3; font-size:13px;">👨‍⚕️ Surgical Team: OTA & Anesthesia Staff Selection</h5>
+          <button type="button" onclick="addNewOtaOrAnesStaff()" style="background:#4f46e5; color:white; border:none; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">➕ Add OTA / Anesthesia</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:10px;">
+          <div>
+            <label style="font-size:12px; font-weight:700;">OTA (OT Assistant)</label>
+            <select id="otaNameInput" onchange="onSelectOtaOrAnes()" style="width:100%; padding:8px; border:1px solid #a5b4fc; border-radius:8px; background:white; font-weight:700;"></select>
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:700;">Anesthesia Staff / Doctor</label>
+            <select id="anesthesiaDocInput" onchange="onSelectOtaOrAnes()" style="width:100%; padding:8px; border:1px solid #a5b4fc; border-radius:8px; background:white; font-weight:700;"></select>
+          </div>
+        </div>
+      `;
+    }
+
+    // 2. Also upgrade Edit Admission Modal (#edPatOta & #edPatAnes) to support these names cleanly
+    const edOta = document.getElementById('edPatOta');
+    if (edOta) {
+      edOta.setAttribute('list', 'otaDatalistOptions');
+      const dl1 = document.createElement('datalist');
+      dl1.id = 'otaDatalistOptions';
+      dl1.innerHTML = window.otaStaffList.map(x => `<option value="${x.name}">`).join('');
+      edOta.parentElement.appendChild(dl1);
+    }
+    const edAnes = document.getElementById('edPatAnes');
+    if (edAnes) {
+      edAnes.setAttribute('list', 'anesDatalistOptions');
+      const dl2 = document.createElement('datalist');
+      dl2.id = 'anesDatalistOptions';
+      dl2.innerHTML = window.anesStaffList.map(x => `<option value="${x.name}">`).join('');
+      edAnes.parentElement.appendChild(dl2);
+    }
+
+    // 3. Add Dedicated "👨‍⚕️ OTA & Anesthesia" Hisaab-Kitaab Tab in Sidebar & Section
+    const sidebar = document.getElementById('sidebar');
+    const contentDiv = document.querySelector('.content');
+    if (sidebar && contentDiv && !document.getElementById('otaAnesReportSection')) {
+      const nav = document.createElement('div');
+      nav.className = 'nav-item';
+      nav.id = 'navOtaAnesLedger';
+      nav.innerHTML = '👨‍⚕️ OTA & Anesthesia';
+      nav.setAttribute('onclick', "openOtaAnesLedgerTab(this)");
+      const accNav = Array.from(sidebar.querySelectorAll('.nav-item')).find(n => (n.getAttribute('onclick') || '').includes('accounts'));
+      if (accNav && accNav.nextSibling) sidebar.insertBefore(nav, accNav.nextSibling);
+      else sidebar.appendChild(nav);
+
+      const sec = document.createElement('div');
+      sec.id = 'otaAnesReportSection';
+      sec.className = 'section';
+      const curMonth = new Date().toISOString().slice(0, 7);
+
+      sec.innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+              <h4 style="margin:0; color:#3730a3;">👨‍⚕️ OTA & Anesthesia Staff Duty & Payment Ledger</h4>
+              <small style="color:#64748b;">Daily & Monthly Hisaab-Kitaab for USMAN, NASAR Javeed, SAFI & ISRAR (Sehat Card vs Private)</small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" onclick="exportOtaAnesReport('excel')" style="background:#10b981; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📥 Export Excel</button>
+              <button type="button" onclick="exportOtaAnesReport('word')" style="background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📄 Export MS Word</button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; background:#f8fafc; padding:10px; border-radius:10px; border:1px solid #e2e8f0;">
+            <div>
+              <label style="font-size:11px; font-weight:700; display:block;">Filter Period:</label>
+              <select id="oaPeriodType" onchange="onOaPeriodTypeChange()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700;">
+                <option value="MONTH">📆 Monthly Hisaab</option>
+                <option value="DAY">📅 Daily (Single Date)</option>
+                <option value="ALL">📋 All-Time Records</option>
+              </select>
+            </div>
+            <div id="oaMonthWrap">
+              <label style="font-size:11px; font-weight:700; display:block;">Select Month:</label>
+              <input type="month" id="oaMonthInput" value="${curMonth}" onchange="renderOtaAnesLedger()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+            </div>
+            <div id="oaDayWrap" style="display:none;">
+              <label style="font-size:11px; font-weight:700; display:block;">Select Date:</label>
+              <input type="date" id="oaDayInput" value="${new Date().toISOString().slice(0, 10)}" onchange="renderOtaAnesLedger()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700; display:block;">Category:</label>
+              <select id="oaCatFilter" onchange="renderOtaAnesLedger()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700;">
+                <option value="ALL">All (Sehat Card + Private)</option>
+                <option value="Sehat Card">💳 Sehat Card Only</option>
+                <option value="Private">🏥 Private Only</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px; font-weight:700; display:block;">Staff Name:</label>
+              <select id="oaStaffFilter" onchange="renderOtaAnesLedger()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; font-weight:700;">
+                <option value="ALL">All OTA & Anesthesia Staff</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="oaStaffSummaryGrid" class="dept-kpi-row" style="margin-bottom:14px;"></div>
+
+          <div style="overflow-x:auto;">
+            <table style="font-size:12.5px;">
+              <thead>
+                <tr>
+                  <th>Date & MR#</th>
+                  <th>Patient Name</th>
+                  <th>Category</th>
+                  <th>Surgery / Operation</th>
+                  <th>OTA Staff & Fee</th>
+                  <th>Anesthesia Staff & Fee</th>
+                  <th>Total Team Fee</th>
+                </tr>
+              </thead>
+              <tbody id="oaLedgerTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      contentDiv.appendChild(sec);
+    }
+  })();
+</script>
+<!-- ====== OTA (USMAN, NASAR JAVEED) & ANESTHESIA (SAFI, ISRAR) MODULE (PART 2: LOGIC) ====== -->
+<script>
+  function populateOtaAndAnesDropdowns() {
+    const otaSel = document.getElementById('otaNameInput');
+    const anesSel = document.getElementById('anesthesiaDocInput');
+    const filterSel = document.getElementById('oaStaffFilter');
+
+    if (otaSel) {
+      otaSel.innerHTML = `<option value="">-- Select OTA (None) --</option>` +
+        (window.otaStaffList || []).map(x => `<option value="${x.name}" data-fee="${x.defaultFee || 0}">${x.name} (Default Rs.${x.defaultFee || 0})</option>`).join('');
+    }
+    if (anesSel) {
+      anesSel.innerHTML = `<option value="">-- Select Anesthesia (None) --</option>` +
+        (window.anesStaffList || []).map(x => `<option value="${x.name}" data-fee="${x.defaultFee || 0}">${x.name} (Default Rs.${x.defaultFee || 0})</option>`).join('');
+    }
+    if (filterSel) {
+      const curVal = filterSel.value || 'ALL';
+      const allNames = [
+        ...(window.otaStaffList || []).map(x => x.name),
+        ...(window.anesStaffList || []).map(x => x.name)
+      ];
+      filterSel.innerHTML = `<option value="ALL">All OTA & Anesthesia Staff</option>` +
+        allNames.map(n => `<option value="${n}">${n}</option>`).join('');
+      filterSel.value = curVal;
+    }
+  }
+
+  window.onSelectOtaOrAnes = function() {
+    const otaSel = document.getElementById('otaNameInput');
+    const anesSel = document.getElementById('anesthesiaDocInput');
+    const otaFeeInp = document.getElementById('chgOTAssist');
+    const anesFeeInp = document.getElementById('chgAnesthesia');
+
+    if (otaSel && otaFeeInp) {
+      const opt = otaSel.options[otaSel.selectedIndex];
+      otaFeeInp.value = (opt && opt.value) ? (opt.getAttribute('data-fee') || '0') : '0';
+    }
+    if (anesSel && anesFeeInp) {
+      const opt = anesSel.options[anesSel.selectedIndex];
+      anesFeeInp.value = (opt && opt.value) ? (opt.getAttribute('data-fee') || '0') : '0';
+    }
+    if (typeof recalcHospitalBill === 'function') recalcHospitalBill();
+  };
+
+  window.addNewOtaOrAnesStaff = function() {
+    const type = prompt('Enter Staff Role Type:\nType 1 for OTA (OT Assistant)\nType 2 for Anesthesia Staff', '1');
+    if (!type) return;
+    const name = prompt('Enter Staff Full Name (e.g. USMAN, NASAR Javeed, SAFI, ISRAR):');
+    if (!name || !name.trim()) return;
+    const fee = Number(prompt('Enter Default Procedure Fee (Rs.):', type === '2' ? '2500' : '1500') || 0);
+
+    if (type.trim() === '2') {
+      window.anesStaffList.push({ name: name.trim(), defaultFee: fee });
+      localStorage.setItem('dh_anes_staff', JSON.stringify(window.anesStaffList));
+    } else {
+      window.otaStaffList.push({ name: name.trim(), defaultFee: fee });
+      localStorage.setItem('dh_ota_staff', JSON.stringify(window.otaStaffList));
+    }
+    populateOtaAndAnesDropdowns();
+    alert(`${name.trim()} added successfully!`);
+  };
+
+  window.openOtaAnesLedgerTab = function(el) {
+    if (typeof switchTab === 'function') switchTab('otaAnesReportSection', el);
+    populateOtaAndAnesDropdowns();
+    renderOtaAnesLedger();
+  };
+
+  window.onOaPeriodTypeChange = function() {
+    const pType = document.getElementById('oaPeriodType')?.value || 'MONTH';
+    const mWrap = document.getElementById('oaMonthWrap');
+    const dWrap = document.getElementById('oaDayWrap');
+    if (mWrap) mWrap.style.display = (pType === 'MONTH') ? 'block' : 'none';
+    if (dWrap) dWrap.style.display = (pType === 'DAY') ? 'block' : 'none';
+    renderOtaAnesLedger();
+  };
+
+  function getFilteredOtaAnesRecords() {
+    const pType = document.getElementById('oaPeriodType')?.value || 'MONTH';
+    const selMonth = document.getElementById('oaMonthInput')?.value || new Date().toISOString().slice(0, 7);
+    const selDay = document.getElementById('oaDayInput')?.value || new Date().toISOString().slice(0, 10);
+    const catF = document.getElementById('oaCatFilter')?.value || 'ALL';
+    const staffF = document.getElementById('oaStaffFilter')?.value || 'ALL';
+
+    return (Array.isArray(patients) ? patients : []).filter(p => {
+      const b = p.billBreakdown || {};
+      const otaName = (p.otaName || '').trim();
+      const anesName = (p.anesthesiaDoctor || '').trim();
+      const otaFee = Number(b.otAssist || 0);
+      const anesFee = Number(b.anesthesia || 0);
+
+      if (!otaName && !anesName && otaFee === 0 && anesFee === 0) return false;
+      if (pType === 'MONTH' && !(p.date || '').startsWith(selMonth)) return false;
+      if (pType === 'DAY' && (p.date || '') !== selDay) return false;
+      if (catF !== 'ALL' && (p.category || 'Private') !== catF) return false;
+      if (staffF !== 'ALL' && otaName !== staffF && anesName !== staffF) return false;
+      return true;
+    });
+  }
+
+  window.renderOtaAnesLedger = function() {
+    const records = getFilteredOtaAnesRecords();
+    const grid = document.getElementById('oaStaffSummaryGrid');
+    const tbody = document.getElementById('oaLedgerTableBody');
+
+    const trackedStaff = [
+      ...(window.otaStaffList || []).map(x => ({ name: x.name, role: 'OTA' })),
+      ...(window.anesStaffList || []).map(x => ({ name: x.name, role: 'Anesthesia' }))
+    ];
+
+    if (grid) {
+      grid.innerHTML = trackedStaff.map(st => {
+        let totalOps = 0, sehatOps = 0, privOps = 0, totalEarned = 0, sehatEarned = 0, privEarned = 0;
+
+        records.forEach(p => {
+          const b = p.billBreakdown || {};
+          const isSehat = p.category === 'Sehat Card';
+          if (st.role === 'OTA' && (p.otaName || '').trim().toLowerCase() === st.name.toLowerCase()) {
+            const fee = Number(b.otAssist || 0);
+            totalOps++;
+            totalEarned += fee;
+            if (isSehat) { sehatOps++; sehatEarned += fee; } else { privOps++; privEarned += fee; }
+          }
+          if (st.role === 'Anesthesia' && (p.anesthesiaDoctor || '').trim().toLowerCase() === st.name.toLowerCase()) {
+            const fee = Number(b.anesthesia || 0);
+            totalOps++;
+            totalEarned += fee;
+            if (isSehat) { sehatOps++; sehatEarned += fee; } else { privOps++; privEarned += fee; }
+          }
+        });
+
+        const borderCol = st.role === 'OTA' ? '#4f46e5' : '#0284c7';
+        return `
+          <div class="dept-kpi-box" style="border-left:4px solid ${borderCol};">
+            <span>${st.role === 'OTA' ? '🛠️ OTA' : '💉 Anesthesia'}: <b>${st.name}</b></span>
+            <h4 style="color:${borderCol};">Rs. ${totalEarned.toLocaleString()} (${totalOps} Ops)</h4>
+            <small>💳 Sehat Card: <b>${sehatOps}</b> (Rs.${sehatEarned.toLocaleString()})<br>🏥 Private: <b>${privOps}</b> (Rs.${privEarned.toLocaleString()})</small>
+          </div>
+        `;
+      }).join('');
+    }
+
+    if (!tbody) return;
+    if (records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:16px;">No OTA or Anesthesia surgery records found for selected period.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = records.map(p => {
+      const b = p.billBreakdown || {};
+      const otaFee = Number(b.otAssist || 0);
+      const anesFee = Number(b.anesthesia || 0);
+      const isSehat = p.category === 'Sehat Card';
+      return `
+        <tr>
+          <td><b>${p.date}</b><br><small>MR#${p.mrNo || '-'}</small></td>
+          <td><b>${p.name}</b></td>
+          <td><span class="pill ${isSehat ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span></td>
+          <td><b>${p.proc}</b><br><small>${p.doctor || ''}</small></td>
+          <td><b>${p.otaName || '-'}</b><br><small style="color:#4f46e5; font-weight:700;">Rs. ${otaFee.toLocaleString()}</small></td>
+          <td><b>${p.anesthesiaDoctor || '-'}</b><br><small style="color:#0369a1; font-weight:700;">Rs. ${anesFee.toLocaleString()}</small></td>
+          <td><b style="color:#15803d;">Rs. ${(otaFee + anesFee).toLocaleString()}</b></td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  window.exportOtaAnesReport = function(fmt) {
+    const records = getFilteredOtaAnesRecords();
+    if (records.length === 0) {
+      alert('No OTA or Anesthesia records found to export for selected period.');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    let totOta = 0, totAnes = 0;
+    records.forEach(p => {
+      const b = p.billBreakdown || {};
+      totOta += Number(b.otAssist || 0);
+      totAnes += Number(b.anesthesia || 0);
+    });
+
+    if (fmt === 'excel') {
+      let csv = 'Date,MR#,Patient Name,Category,Surgery,OTA Name,OTA Fee (Rs.),Anesthesia Name,Anesthesia Fee (Rs.),Combined Fee (Rs.)\n';
+      records.forEach(p => {
+        const b = p.billBreakdown || {};
+        const oF = Number(b.otAssist || 0);
+        const aF = Number(b.anesthesia || 0);
+        csv += `"${p.date}","${p.mrNo || ''}","${p.name}","${p.category || 'Private'}","${p.proc}","${p.otaName || ''}","${oF}","${p.anesthesiaDoctor || ''}","${aF}","${oF + aF}"\n`;
+      });
+      csv += `"","","","","TOTAL","","${totOta}","","${totAnes}","${totOta + totAnes}"\n`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_OTA_Anesthesia_Hisaab_${stamp}.csv`;
+      link.click();
+    } else {
+      const rows = records.map(p => {
+        const b = p.billBreakdown || {};
+        const oF = Number(b.otAssist || 0);
+        const aF = Number(b.anesthesia || 0);
+        return `<tr><td style="border:1px solid #333;padding:6px;">${p.date}</td><td style="border:1px solid #333;padding:6px;">${p.name}</td><td style="border:1px solid #333;padding:6px;">${p.category || 'Private'}</td><td style="border:1px solid #333;padding:6px;">${p.proc}</td><td style="border:1px solid #333;padding:6px;">${p.otaName || '-'} (Rs.${oF})</td><td style="border:1px solid #333;padding:6px;">${p.anesthesiaDoctor || '-'} (Rs.${aF})</td></tr>`;
+      }).join('');
+      const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#3730a3;">DOCTORS HOSPITAL TIMERGARA - OTA & ANESTHESIA HISAAB-KITAAB</h2><p><b>Total OTA Fees:</b> Rs. ${totOta.toLocaleString()} | <b>Total Anesthesia Fees:</b> Rs. ${totAnes.toLocaleString()}</p><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#eef2ff;"><th style="border:1px solid #333;padding:6px;">Date</th><th style="border:1px solid #333;padding:6px;">Patient</th><th style="border:1px solid #333;padding:6px;">Category</th><th style="border:1px solid #333;padding:6px;">Surgery</th><th style="border:1px solid #333;padding:6px;">OTA & Fee</th><th style="border:1px solid #333;padding:6px;">Anesthesia & Fee</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_OTA_Anesthesia_Hisaab_${stamp}.doc`;
+      link.click();
+    }
+  };
+
+  const prevPermOa = window.applyRolePermissions;
+  window.applyRolePermissions = function(role, name) {
+    if (prevPermOa) prevPermOa(role, name);
+    const navEl = document.getElementById('navOtaAnesLedger');
+    if (navEl) {
+      navEl.style.display = ['Owner', 'Accountant', 'Manager', 'MO'].includes(role) ? 'flex' : 'none';
+    }
+  };
+
+  populateOtaAndAnesDropdowns();
+  renderOtaAnesLedger();
+</script>
 </body>
 </html>
