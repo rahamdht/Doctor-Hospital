@@ -14393,5 +14393,178 @@
 
   renderMonthlyStaffSummary();
 </script>
+<!-- ====== 100% BUILT-IN REAL CODE-128B BARCODE GENERATOR & EXACT FIT DHT ID CARD ====== -->
+<script>
+  // Pure Built-in Code-128B Barcode Encoder (Zero external dependencies - 100% real scannable bars!)
+  function createPureCode128Svg(text) {
+    const C128 = [
+      "212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
+      "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
+      "221231","213212","223112","312131","311222","321122","321221","312212","322112","322211",
+      "212123","212321","232121","111323","131123","131321","112313","132113","132311","211313",
+      "231113","231311","112133","112331","132131","113123","113321","133121","313121","211331",
+      "231131","213113","213311","213131","311123","311321","331121","312113","312311","332111",
+      "314111","221411","431111","111224","111422","121124","121421","141122","141221","112214",
+      "112412","122114","122411","142112","142211","241211","221114","413111","241112","134111",
+      "111242","121142","121241","114212","124112","124211","411212","421112","421211","212141",
+      "214121","412121","111143","111341","131141","114113","114311","411113","411311","113141",
+      "114131","311141","411131","211412","211214","211232","2331112"
+    ];
+
+    const clean = String(text || "DHT-001").replace(/[^\x20-\x7E]/g, "");
+    let codes =; // Start Code B
+    let checksum = 104;
+
+    for (let i = 0; i < clean.length; i++) {
+      const val = clean.charCodeAt(i) - 32;
+      codes.push(val);
+      checksum += val * (i + 1);
+    }
+    codes.push(checksum % 103);
+    codes.push(106); // Stop pattern
+
+    let pattern = "";
+    codes.forEach(c => { pattern += C128[c] || ""; });
+
+    let x = 8;
+    let rects = "";
+    for (let i = 0; i < pattern.length; i++) {
+      const w = parseInt(pattern[i], 10);
+      if (i % 2 === 0) {
+        rects += `<rect x="${x}" y="2" width="${w}" height="34" fill="#0f172a"/>`;
+      }
+      x += w;
+    }
+    const totalW = x + 8;
+    return `
+      <svg xmlns="http://w3.org" viewBox="0 0 ${totalW} 48" style="width:100%; max-width:225px; height:48px; display:block; margin:0 auto;">
+        <rect x="0" y="0" width="${totalW}" height="48" fill="#ffffff"/>
+        ${rects}
+        <text x="${totalW / 2}" y="46" font-family="monospace" font-size="10" font-weight="bold" fill="#0f172a" text-anchor="middle">${clean}</text>
+      </svg>
+    `;
+  }
+
+  window.openOfficialEmpIdCard = function(id, mode) {
+    const e = (window.employeeIdProfiles || []).find(x => x.id === id);
+    if (!e) return;
+
+    const hospName = "DOCTORS HOSPITAL TIMERGARA";
+    const hospAddr = e.hospAddr || "Doctors Hospital Timergara, Lower Dir";
+    const hospPhone = e.hospPhone || "0945-821666 / 0303-9000076";
+
+    const photoHtml = e.photo
+      ? `<img src="${e.photo}" style="width:98px; height:98px; border-radius:50%; object-fit:cover; border:3.5px solid #ffffff; display:block;">`
+      : `<div style="width:98px; height:98px; border-radius:50%; background:#e0f2fe; border:3.5px solid #ffffff; display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:900; color:#0f766e;">${(e.name || 'DHT')[0]}</div>`;
+
+    // Real 100% Scannable Code-128B Barcode (encodes exact EMP ID for scanner + employee & hospital info)
+    const frontBarcodeSvg = createPureCode128Svg(e.empId || "DHT-001");
+    const backBarcodeSvg = createPureCode128Svg(`${e.empId}|${e.mobile || '03039000076'}`);
+
+    const mdSignatureAndStamp = `
+      <div style="text-align:center; margin-top:4px;">
+        <svg xmlns="http://w3.org" width="150" height="34" viewBox="0 0 220 55" style="display:block; margin:0 auto;">
+          <path d="M18,40 C35,10 115,4 135,16 C148,26 128,44 105,36 C85,30 135,25 195,24 M98,23 L98,39 M98,15 A1.5,1.5 0 1,1 98.1,15 M142,18 L146,35 L153,20 L158,35 L166,16 L172,36 M182,12 A1.5,1.5 0 1,1 182.1,12" fill="none" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="font-size:9.5px; font-weight:800; color:#0f172a; margin-top:-4px;">Dr Zia Ur Rahman</div>
+        <div style="display:inline-block; margin-top:2px; padding:2px 8px; border:1.5px solid #1d4ed8; border-radius:4px; color:#1d4ed8; font-size:7.5px; font-weight:800; transform:rotate(-2deg); background:#eff6ff; line-height:1.2;">
+          MANAGING DIRECTOR<br>Doctor Hospital Timergara, Dir Lower
+        </div>
+      </div>
+    `;
+
+    const cardDocHtml = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+      <head>
+        <meta charset='utf-8'>
+        <title>DHT Official ID Card - ${e.name}</title>
+        <style>
+          * { box-sizing: border-box; }
+          @media print {
+            body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background: #ffffff !important; }
+          }
+        </style>
+      </head>
+      <body style="font-family:'Segoe UI', Arial, sans-serif; background:#e2e8f0; padding:16px; margin:0;">
+        <table style="margin:0 auto; border-spacing:24px;">
+          <tr>
+            <!-- FRONT SIDE (EXACT FIT 276 x 436) -->
+            <td style="width:276px; height:436px; border:2px solid #0284c7; border-radius:16px; background:linear-gradient(180deg, #bae6fd 0%, #ffffff 38%, #dcfce7 100%); vertical-align:top; padding:0; text-align:center; overflow:hidden; position:relative;">
+              <div style="background:linear-gradient(135deg, #0369a1 0%, #0284c7 48%, #16a34a 100%); color:#ffffff; padding:10px 8px 18px; border-bottom-left-radius:50% 22px; border-bottom-right-radius:50% 22px;">
+                <div style="font-size:23px; font-weight:900; letter-spacing:1.5px; line-height:1.1;">DHT</div>
+                <div style="font-size:10.5px; font-weight:700; margin-top:2px;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:9.5px; font-weight:800; letter-spacing:0.4px; margin-top:2px;">${hospName}</div>
+              </div>
+
+              <div style="margin:-14px auto 6px; width:106px; height:106px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #16a34a); padding:4px;">
+                ${photoHtml}
+              </div>
+
+              <div style="padding:0 10px;">
+                <div style="font-size:19px; font-weight:900; color:#0f172a; text-transform:uppercase; line-height:1.15;">${e.name}</div>
+                <div style="display:inline-block; background:linear-gradient(135deg,#0284c7,#16a34a); color:#ffffff; font-size:11px; font-weight:800; padding:3px 14px; border-radius:99px; margin-top:4px; text-transform:uppercase;">${e.desig}</div>
+                <div style="font-size:12.5px; font-weight:800; color:#0369a1; margin-top:5px;">EMP ID: ${e.empId}</div>
+              </div>
+
+              <!-- Real Scannable Code-128B Barcode -->
+              <div style="margin:8px 14px 4px; padding:5px 6px 2px; background:#ffffff; border:1px solid #7dd3fc; border-radius:8px;">
+                ${frontBarcodeSvg}
+                <div style="font-size:8px; font-weight:700; color:#475569; margin-top:1px;">${e.cnic || ''} • ${e.mobile || ''}</div>
+              </div>
+
+              <!-- Bottom Strip Fixed inside Card -->
+              <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(90deg, #0369a1, #16a34a); color:#ffffff; font-size:8.5px; font-weight:700; padding:6px 6px;">
+                📞 ${hospPhone} • ${hospAddr}
+              </div>
+            </td>
+
+            <!-- BACK SIDE (EXACT FIT 276 x 436) -->
+            <td style="width:276px; height:436px; border:2px solid #16a34a; border-radius:16px; background:linear-gradient(180deg, #dcfce7 0%, #ffffff 42%, #e0f2fe 100%); vertical-align:top; padding:0; overflow:hidden; position:relative;">
+              <div style="background:linear-gradient(135deg, #15803d 0%, #16a34a 52%, #0284c7 100%); color:#ffffff; padding:8px; text-align:center; border-bottom-left-radius:45% 15px; border-bottom-right-radius:45% 15px;">
+                <div style="font-size:18px; font-weight:900; letter-spacing:1px; line-height:1.1;">DHT</div>
+                <div style="font-size:10px; font-weight:700;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:9px; font-weight:800;">${hospName}</div>
+              </div>
+
+              <div style="padding:6px 12px 2px;">
+                <table style="width:100%; font-size:10.5px; color:#0f172a; border-collapse:collapse;">
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>F.Name:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.father || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>CNIC:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.cnic || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>Mobile:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.mobile || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>D.O.Birth:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.dob || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>Blood Group:</b></td><td style="padding:2.5px 0;"><b style="color:#dc2626; background:#fee2e2; padding:1px 6px; border-radius:99px;">${e.blood || '-'}</b></td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>Issue / Expiry:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.issueDate || '-'} to ${e.expiryDate || '-'}</td></tr>
+                  <tr><td style="padding:2.5px 0; color:#0369a1; vertical-align:top;"><b>Address:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.empAddr || 'Timergara Dir Lower'}</td></tr>
+                </table>
+              </div>
+
+              <div style="padding:2px 10px;">
+                ${mdSignatureAndStamp}
+              </div>
+
+              <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(90deg, #16a34a, #0284c7); color:#ffffff; font-size:8px; font-weight:700; text-align:center; padding:5px;">
+                Tel: ${hospPhone} • ${hospAddr}
+              </div>
+            </td>
+          </tr>
+        </table>
+        ${mode === 'print' ? '<script>window.onload=function(){window.print();}<\/script>' : ''}
+      </body>
+      </html>
+    `;
+
+    if (mode === 'word') {
+      const blob = new Blob(['\ufeff', cardDocHtml], { type: 'application/msword' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_Official_ID_${e.empId}_${e.name.replace(/\s+/g, '_')}.doc`;
+      link.click();
+    } else {
+      const w = window.open('', '_blank');
+      w.document.write(cardDocHtml);
+      w.document.close();
+    }
+  };
+</script>
 </body>
 </html>
