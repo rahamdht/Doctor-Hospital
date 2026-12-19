@@ -14063,5 +14063,335 @@
     }
   };
 </script>
+<!-- ====== REAL SCANNABLE CODE-128 BARCODE, VIP ID CARD & MONTHLY PRESENT/ABSENT SUMMARY (PART 1: UI) ====== -->
+<script src="https://jsdelivr.net"></script>
+
+<script>
+  (function() {
+    const attSec = document.getElementById('staffAttendanceSection');
+    const regCard = document.getElementById('empIdRegistryCard');
+    if (!attSec || document.getElementById('monthlyAttSummaryCard')) return;
+
+    const curMonth = new Date().toISOString().slice(0, 7);
+
+    // 1. Add Monthly Present / Absent / IN & OUT Summary Board inside Staff Attendance
+    const sumCard = document.createElement('div');
+    sumCard.id = 'monthlyAttSummaryCard';
+    sumCard.className = 'card';
+    sumCard.style.marginBottom = '16px';
+    sumCard.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h4 style="margin:0; color:#15803d;">📊 Staff Monthly & Daily Duty Report (Present, Absent, IN & OUT Time)</h4>
+          <small style="color:#64748b;">Automatic calculation of Present days, Absent days, and daily IN/OUT scan timings</small>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="month" id="attSummaryMonthPicker" value="${curMonth}" onchange="renderMonthlyStaffSummary()" style="padding:7px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:13px; font-weight:700;">
+          <button type="button" onclick="exportMonthlyAttSummaryWord()" style="background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📄 Export Monthly Sheet</button>
+        </div>
+      </div>
+
+      <div id="attMonthlyKpiStrip" class="dept-kpi-row" style="margin-bottom:12px;"></div>
+
+      <div style="overflow-x:auto; max-height:280px;">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>EMP ID & Name</th>
+              <th>Designation</th>
+              <th>Today IN Time</th>
+              <th>Today OUT Time</th>
+              <th>Month Present</th>
+              <th>Month Absent</th>
+            </tr>
+          </thead>
+          <tbody id="monthlyStaffSummaryBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    if (regCard) regCard.insertAdjacentElement('afterend', sumCard);
+    else attSec.appendChild(sumCard);
+
+    // 2. Add Hospital Phone Field inside Employee Registration Form so it encodes into QR/Barcode
+    const hospAddrInp = document.getElementById('empCardHospAddr');
+    if (hospAddrInp && !document.getElementById('empCardHospPhone')) {
+      const phoneDiv = document.createElement('div');
+      phoneDiv.innerHTML = `
+        <label>Hospital Telephone (Encoded in Card Scan)</label>
+        <input type="text" id="empCardHospPhone" value="0945-821666 / 0303-9000076">
+      `;
+      hospAddrInp.parentElement.insertAdjacentElement('afterend', phoneDiv);
+    }
+  })();
+</script>
+<!-- ====== REAL SCANNABLE CODE-128 BARCODE, VIP ID CARD & MONTHLY PRESENT/ABSENT SUMMARY (PART 2: LOGIC) ====== -->
+<script>
+  // Update saveEmployeeIdProfile to also save Hospital Phone
+  const prevSaveEmpProf = window.saveEmployeeIdProfile;
+  window.saveEmployeeIdProfile = function() {
+    const hPhone = (document.getElementById('empCardHospPhone')?.value || '0945-821666 / 0303-9000076').trim();
+    const empIdVal = (document.getElementById('empCardId')?.value || '').trim().toUpperCase();
+    if (prevSaveEmpProf) prevSaveEmpProf();
+    if (empIdVal && Array.isArray(window.employeeIdProfiles)) {
+      const rec = window.employeeIdProfiles.find(x => (x.empId || '').toUpperCase() === empIdVal);
+      if (rec) {
+        rec.hospPhone = hPhone;
+        localStorage.setItem('dh_emp_profiles', JSON.stringify(window.employeeIdProfiles));
+      }
+    }
+    renderMonthlyStaffSummary();
+  };
+
+  // Generate Real Standard Code-128 Barcode Data URI using JsBarcode
+  function generateRealCode128Image(textValue) {
+    try {
+      const canvas = document.createElement('canvas');
+      if (typeof JsBarcode === 'function') {
+        JsBarcode(canvas, textValue, {
+          format: 'CODE128',
+          width: 1.8,
+          height: 36,
+          displayValue: true,
+          fontSize: 11,
+          margin: 2,
+          background: '#ffffff',
+          lineColor: '#0f172a'
+        });
+        return `<img src="${canvas.toDataURL('image/png')}" style="max-width:210px; height:auto; display:block; margin:0 auto;">`;
+      }
+    } catch (e) {}
+    return `<div style="font-family:monospace; font-weight:800; font-size:13px; letter-spacing:2px; padding:6px; border:1px solid #0f172a;">*${textValue}*</div>`;
+  }
+
+  // Generate Scannable QR Code containing Full Hospital Name, Telephone, Employee Details & Authorized Signature
+  function generateScannableQrImage(qrPayload) {
+    const encoded = encodeURIComponent(qrPayload);
+    const qrSrc = `https://qrserver.com{encoded}`;
+    return `<img src="${qrSrc}" crossorigin="anonymous" style="width:68px; height:68px; border:1px solid #cbd5e1; border-radius:6px; padding:2px; background:#ffffff;">`;
+  }
+
+  // Exact VIP Curve-Wave Design + Real Scannable Code-128 Barcode + Scannable QR Code + Dr. Zia Ur Rahman Stamp
+  window.openOfficialEmpIdCard = function(id, mode) {
+    const e = (window.employeeIdProfiles || []).find(x => x.id === id);
+    if (!e) return;
+
+    const hospName = 'DOCTORS HOSPITAL TIMERGARA';
+    const hospAddr = e.hospAddr || 'Doctors Hospital Timergara, Lower Dir';
+    const hospPhone = e.hospPhone || '0945-821666 / 0303-9000076';
+
+    const photoHtml = e.photo
+      ? `<img src="${e.photo}" style="width:104px; height:104px; border-radius:50%; object-fit:cover; border:4px solid #ffffff;">`
+      : `<div style="width:104px; height:104px; border-radius:50%; background:#e0f2fe; border:4px solid #ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:34px; font-weight:900; color:#0f766e;">${(e.name || 'DHT')[0]}</div>`;
+
+    // 1D Code-128 Barcode encodes exact EMP ID so USB Barcode Scanners read it instantly
+    const realBarcodeHtml = generateRealCode128Image(e.empId || 'DHT-001');
+
+    // 2D QR Code encodes Hospital Name, Phone, Employee Details & Authorized Signatory for Mobile Camera Scan
+    const fullScanText =
+      `HOSPITAL: ${hospName}\n` +
+      `ADDRESS: ${hospAddr}\n` +
+      `TELEPHONE: ${hospPhone}\n` +
+      `EMP ID: ${e.empId}\n` +
+      `NAME: ${e.name}\n` +
+      `FATHER: ${e.father || '-'}\n` +
+      `DESIGNATION: ${e.desig}\n` +
+      `CNIC: ${e.cnic || '-'}\n` +
+      `MOBILE: ${e.mobile || '-'}\n` +
+      `BLOOD GROUP: ${e.blood || '-'}\n` +
+      `VALID: ${e.issueDate || ''} to ${e.expiryDate || ''}\n` +
+      `AUTHORIZED BY: Dr. Zia Ur Rahman (Managing Director, Doctor Hospital Timergara, Dir Lower)`;
+
+    const realQrHtml = generateScannableQrImage(fullScanText);
+
+    const mdSignatureAndStamp = `
+      <div style="margin-top:4px; text-align:center;">
+        <svg xmlns="http://w3.org" width="155" height="40" viewBox="0 0 220 60" style="display:block; margin:0 auto;">
+          <path d="M18,42 C35,12 115,4 135,18 C148,28 128,48 105,40 C85,33 135,28 195,26 M98,25 L98,42 M98,17 A1.5,1.5 0 1,1 98.1,17 M142,20 L146,38 L153,22 L158,38 L166,18 L172,39 M182,14 A1.5,1.5 0 1,1 182.1,14" fill="none" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="font-size:9.5px; font-weight:800; color:#0f172a; margin-top:-5px;">Dr Zia Ur Rahman</div>
+        <div style="font-size:8px; font-weight:700; color:#334155;">Managing Director • Doctor Hospital Timergara</div>
+        <div style="display:inline-block; margin-top:2px; padding:2px 7px; border:1.5px solid #1d4ed8; border-radius:4px; color:#1d4ed8; font-size:7.5px; font-weight:800; transform:rotate(-2deg); background:#eff6ff;">
+          MANAGING DIRECTOR<br>Doctor Hospital Timergara, Dir Lower
+        </div>
+      </div>
+    `;
+
+    const cardDocHtml = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+      <head>
+        <meta charset='utf-8'>
+        <title>DHT Official ID Card - ${e.name}</title>
+        <style>
+          @media print {
+            body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          }
+        </style>
+      </head>
+      <body style="font-family:'Segoe UI', Arial, sans-serif; background:#e2e8f0; padding:18px;">
+        <table style="margin:0 auto; border-spacing:24px;">
+          <tr>
+            <!-- FRONT SIDE -->
+            <td style="width:278px; height:445px; border:2px solid #0284c7; border-radius:16px; background:linear-gradient(180deg, #bae6fd 0%, #ffffff 38%, #dcfce7 100%); vertical-align:top; padding:0; text-align:center; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.16);">
+              <div style="background:linear-gradient(135deg, #0369a1 0%, #0284c7 45%, #16a34a 100%); color:#ffffff; padding:11px 10px 20px; border-bottom-left-radius:50% 24px; border-bottom-right-radius:50% 24px;">
+                <div style="font-size:24px; font-weight:900; letter-spacing:1.5px;">DHT</div>
+                <div style="font-size:11px; font-weight:700;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:9.5px; font-weight:800; letter-spacing:0.5px; margin-top:2px;">${hospName}</div>
+              </div>
+
+              <div style="margin:-16px auto 6px; width:112px; height:112px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #16a34a); padding:4px; box-sizing:border-box;">
+                ${photoHtml}
+              </div>
+
+              <div style="padding:0 10px;">
+                <div style="font-size:20px; font-weight:900; color:#0f172a; text-transform:uppercase;">${e.name}</div>
+                <div style="display:inline-block; background:linear-gradient(135deg,#0284c7,#16a34a); color:#ffffff; font-size:11.5px; font-weight:800; padding:3px 14px; border-radius:99px; margin-top:3px; text-transform:uppercase;">${e.desig}</div>
+                <div style="font-size:12.5px; font-weight:800; color:#0369a1; margin-top:5px;">EMP ID: ${e.empId}</div>
+              </div>
+
+              <!-- Real Scannable Code-128 Barcode -->
+              <div style="margin:8px 14px 6px; padding:5px 4px 2px; background:#ffffff; border:1px solid #7dd3fc; border-radius:8px;">
+                ${realBarcodeHtml}
+              </div>
+
+              <div style="background:linear-gradient(90deg, #0369a1, #16a34a); color:#ffffff; font-size:8.5px; font-weight:700; padding:5px 8px; margin-top:6px;">
+                📞 ${hospPhone} • ${hospAddr}
+              </div>
+            </td>
+
+            <!-- BACK SIDE -->
+            <td style="width:278px; height:445px; border:2px solid #16a34a; border-radius:16px; background:linear-gradient(180deg, #dcfce7 0%, #ffffff 42%, #e0f2fe 100%); vertical-align:top; padding:0; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.16);">
+              <div style="background:linear-gradient(135deg, #15803d 0%, #16a34a 52%, #0284c7 100%); color:#ffffff; padding:9px; text-align:center; border-bottom-left-radius:45% 16px; border-bottom-right-radius:45% 16px;">
+                <div style="font-size:18px; font-weight:900; letter-spacing:1px;">DHT</div>
+                <div style="font-size:10px; font-weight:700;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:9px; font-weight:800;">${hospName}</div>
+              </div>
+
+              <div style="padding:7px 12px 2px;">
+                <table style="width:100%; font-size:11px; color:#0f172a; border-collapse:collapse;">
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:3px 0; color:#0369a1;"><b>F.Name:</b></td><td style="padding:3px 0; font-weight:700;">${e.father || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:3px 0; color:#0369a1;"><b>CNIC:</b></td><td style="padding:3px 0; font-weight:700;">${e.cnic || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:3px 0; color:#0369a1;"><b>Mobile:</b></td><td style="padding:3px 0; font-weight:700;">${e.mobile || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:3px 0; color:#0369a1;"><b>D.O.Birth:</b></td><td style="padding:3px 0; font-weight:700;">${e.dob || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:3px 0; color:#0369a1;"><b>Blood:</b></td><td style="padding:3px 0;"><b style="color:#dc2626;">${e.blood || '-'}</b></td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:3px 0; color:#0369a1;"><b>Issue / Exp:</b></td><td style="padding:3px 0; font-weight:700;">${e.issueDate || '-'} to ${e.expiryDate || '-'}</td></tr>
+                  <tr><td style="padding:3px 0; color:#0369a1; vertical-align:top;"><b>Address:</b></td><td style="padding:3px 0; font-weight:700;">${e.empAddr || 'Timergara Dir Lower'}</td></tr>
+                </table>
+              </div>
+
+              <div style="padding:4px 10px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                <div style="text-align:center;">${realQrHtml}</div>
+                <div style="flex:1;">${mdSignatureAndStamp}</div>
+              </div>
+
+              <div style="background:linear-gradient(90deg, #16a34a, #0284c7); color:#ffffff; font-size:8px; font-weight:700; text-align:center; padding:5px; margin-top:6px;">
+                Tel: ${hospPhone} • ${hospAddr}
+              </div>
+            </td>
+          </tr>
+        </table>
+        ${mode === 'print' ? '<script>window.onload=function(){setTimeout(function(){window.print();}, 400);}<\/script>' : ''}
+      </body>
+      </html>
+    `;
+
+    if (mode === 'word') {
+      const blob = new Blob(['\ufeff', cardDocHtml], { type: 'application/msword' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_Official_ID_${e.empId}_${e.name.replace(/\s+/g, '_')}.doc`;
+      link.click();
+    } else {
+      const w = window.open('', '_blank');
+      w.document.write(cardDocHtml);
+      w.document.close();
+    }
+  };
+
+  // Calculate Monthly Present Days, Absent Days, and Today's IN/OUT Time per Employee
+  window.renderMonthlyStaffSummary = function() {
+    const tbody = document.getElementById('monthlyStaffSummaryBody');
+    const kpiStrip = document.getElementById('attMonthlyKpiStrip');
+    const selMonth = document.getElementById('attSummaryMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const profiles = Array.isArray(window.employeeIdProfiles) ? window.employeeIdProfiles : [];
+    const logs = Array.isArray(window.staffAttendanceList) ? window.staffAttendanceList : JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+    const [yr, mo] = selMonth.split('-').map(Number);
+    const now = new Date();
+    const isCurrentMonth = (now.getFullYear() === yr && (now.getMonth() + 1) === mo);
+    const totalDaysElapsed = isCurrentMonth ? now.getDate() : new Date(yr, mo, 0).getDate();
+
+    let totalPresentToday = 0;
+    let totalAbsentToday = 0;
+
+    const rowsHtml = profiles.map(emp => {
+      const empLogs = logs.filter(l =>
+        (l.date || '').startsWith(selMonth) &&
+        ((l.empId || '').toLowerCase() === (emp.empId || '').toLowerCase() || (l.name || '').toLowerCase().includes((emp.name || '').toLowerCase()))
+      );
+
+      const presentDates = new Set(empLogs.filter(l => l.status !== 'Absent').map(l => l.date));
+      const explicitAbsentDates = new Set(empLogs.filter(l => l.status === 'Absent').map(l => l.date));
+
+      const presentCount = presentDates.size;
+      const absentCount = Math.max(explicitAbsentDates.size, Math.max(0, totalDaysElapsed - presentCount));
+
+      const todayLog = empLogs.find(l => l.date === todayStr);
+      const inT = todayLog && todayLog.inTime ? todayLog.inTime : (todayLog && todayLog.status === 'Present' ? 'Marked' : '--');
+      const outT = todayLog && todayLog.outTime ? todayLog.outTime : '--';
+
+      if (todayLog && todayLog.status !== 'Absent') totalPresentToday++;
+      else totalAbsentToday++;
+
+      return `
+        <tr>
+          <td><b>${emp.empId}</b> — <b>${emp.name}</b></td>
+          <td><span class="pill pill-blue">${emp.desig}</span></td>
+          <td><b style="color:#15803d;">${inT}</b></td>
+          <td><b style="color:#b45309;">${outT}</b></td>
+          <td><span class="pill pill-green">${presentCount} Days Present</span></td>
+          <td><span class="pill" style="background:#fee2e2; color:#dc2626; font-weight:800;">${absentCount} Days Absent</span></td>
+        </tr>
+      `;
+    }).join('');
+
+    if (kpiStrip) {
+      kpiStrip.innerHTML = `
+        <div class="dept-kpi-box" style="border-left:4px solid #1e3a8a;"><span>👥 Total Registered Staff</span><h4>${profiles.length}</h4><small>Active ID Profiles</small></div>
+        <div class="dept-kpi-box" style="border-left:4px solid #16a34a;"><span>✅ Today Present</span><h4 style="color:#15803d;">${totalPresentToday}</h4><small>Scanned IN Today</small></div>
+        <div class="dept-kpi-box" style="border-left:4px solid #dc2626;"><span>❌ Today Absent</span><h4 style="color:#dc2626;">${totalAbsentToday}</h4><small>Not Scanned Today</small></div>
+        <div class="dept-kpi-box" style="border-left:4px solid #0284c7;"><span>📆 Month Elapsed Days</span><h4>${totalDaysElapsed} Days</h4><small>Month: ${selMonth}</small></div>
+      `;
+    }
+
+    if (tbody) {
+      tbody.innerHTML = profiles.length === 0
+        ? '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:14px;">Register employees above to track monthly Present, Absent & IN/OUT times.</td></tr>'
+        : rowsHtml;
+    }
+  };
+
+  window.exportMonthlyAttSummaryWord = function() {
+    const tableEl = document.getElementById('monthlyStaffSummaryBody')?.closest('table');
+    const selMonth = document.getElementById('attSummaryMonthPicker')?.value || '';
+    if (!tableEl) return;
+    const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#1e3a8a;">DOCTORS HOSPITAL TIMERGARA - MONTHLY STAFF DUTY SUMMARY (${selMonth})</h2>${tableEl.outerHTML}</body></html>`;
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `DHT_Monthly_Attendance_Summary_${selMonth}.doc`;
+    link.click();
+  };
+
+  const prevRenderAtt = window.renderSeparateAttendanceTable;
+  window.renderSeparateAttendanceTable = function() {
+    if (prevRenderAtt) prevRenderAtt();
+    renderMonthlyStaffSummary();
+  };
+
+  renderMonthlyStaffSummary();
+</script>
 </body>
 </html>
