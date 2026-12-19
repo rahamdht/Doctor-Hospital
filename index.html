@@ -13925,5 +13925,143 @@
 
   renderEmployeeIdDirectory();
 </script>
+<!-- ====== VIP COLORFUL DHT EMPLOYEE ID CARD DESIGN & DR. ZIA UR RAHMAN SIGNATURE/STAMP ====== -->
+<script>
+  window.openOfficialEmpIdCard = function(id, mode) {
+    const e = (window.employeeIdProfiles || []).find(x => x.id === id);
+    if (!e) return;
+
+    const photoHtml = e.photo
+      ? `<img src="${e.photo}" style="width:106px; height:106px; border-radius:50%; object-fit:cover; border:4px solid #ffffff; box-shadow:0 4px 12px rgba(2,132,199,0.35);">`
+      : `<div style="width:106px; height:106px; border-radius:50%; background:linear-gradient(135deg,#e0f2fe,#dcfce7); border:4px solid #ffffff; box-shadow:0 4px 12px rgba(2,132,199,0.35); display:inline-flex; align-items:center; justify-content:center; font-size:34px; font-weight:900; color:#0f766e;">${(e.name || 'DHT')[0]}</div>`;
+
+    // Crisp SVG Barcode
+    const encodedText = e.barcodeData || `${e.empId}|${e.name}|${e.cnic}|${e.mobile}`;
+    let bars = '';
+    let x = 6;
+    for (let i = 0; i < encodedText.length; i++) {
+      const code = encodedText.charCodeAt(i);
+      const w1 = (code % 3) + 1;
+      const gap = ((code >> 2) % 2) + 1;
+      bars += `<rect x="${x}" y="2" width="${w1}" height="38" fill="#0f172a"/>`;
+      x += w1 + gap;
+      if (x > 215) break;
+    }
+    const barcodeSvg = `<svg xmlns="http://w3.org" width="225" height="44" viewBox="0 0 225 44">${bars}</svg>`;
+
+    // Vector Blue Ink Signature of Dr. Zia Ur Rahman + Official Blue Managing Director Stamp
+    const mdSignatureAndStamp = `
+      <div style="position:relative; height:64px; margin-top:6px;">
+        <svg xmlns="http://w3.org" width="170" height="46" viewBox="0 0 220 60" style="display:block; margin:0 auto;">
+          <path d="M18,42 C35,12 115,4 135,18 C148,28 128,48 105,40 C85,33 135,28 195,26 M98,25 L98,42 M98,17 A1.5,1.5 0 1,1 98.1,17 M142,20 L146,38 L153,22 L158,38 L166,18 L172,39 M182,14 A1.5,1.5 0 1,1 182.1,14" fill="none" stroke="#1d4ed8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div style="font-size:10px; font-weight:800; color:#0f172a; margin-top:-6px;">Dr Zia Ur Rahman</div>
+        <div style="font-size:8.5px; font-weight:700; color:#334155;">Managing Director • Doctor Hospital Timergara</div>
+        <div style="display:inline-block; margin-top:3px; padding:2px 8px; border:1.5px solid #1d4ed8; border-radius:4px; color:#1d4ed8; font-size:8px; font-weight:800; letter-spacing:0.3px; transform:rotate(-3deg); background:rgba(239,246,255,0.85);">
+          MANAGING DIRECTOR<br>Doctor Hospital Timergara, Dir Lower
+        </div>
+      </div>
+    `;
+
+    const cardDocHtml = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+      <head>
+        <meta charset='utf-8'>
+        <title>DHT ID Card - ${e.name}</title>
+        <style>
+          @media print {
+            body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          }
+        </style>
+      </head>
+      <body style="font-family:'Segoe UI', Arial, sans-serif; background:#e2e8f0; padding:20px;">
+        <table style="margin:0 auto; border-spacing:26px;">
+          <tr>
+            <!-- COLORFUL VIP FRONT SIDE -->
+            <td style="width:276px; height:435px; border:2px solid #0284c7; border-radius:16px; background:linear-gradient(180deg, #e0f2fe 0%, #ffffff 42%, #f0fdf4 100%); vertical-align:top; padding:0; text-align:center; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.15);">
+              <!-- Curved Teal-Blue to Emerald-Green Header -->
+              <div style="background:linear-gradient(135deg, #0369a1 0%, #0284c7 48%, #16a34a 100%); color:#ffffff; padding:12px 10px 18px; border-bottom-left-radius:50% 22px; border-bottom-right-radius:50% 22px; box-shadow:0 4px 10px rgba(2,132,199,0.25);">
+                <div style="font-size:24px; font-weight:900; letter-spacing:1.5px; text-shadow:0 1px 3px rgba(0,0,0,0.25);">DHT</div>
+                <div style="font-size:11.5px; font-weight:700; margin-top:1px;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:10px; font-weight:800; letter-spacing:0.6px; margin-top:2px; background:rgba(255,255,255,0.18); display:inline-block; padding:2px 8px; border-radius:99px;">DOCTORS HOSPITAL TIMERGARA</div>
+              </div>
+
+              <!-- Photo Ring -->
+              <div style="margin:-14px auto 8px; width:114px; height:114px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #16a34a); padding:4px; box-sizing:border-box;">
+                ${photoHtml}
+              </div>
+
+              <!-- Name & Designation -->
+              <div style="padding:0 12px;">
+                <div style="font-size:21px; font-weight:900; color:#0f172a; letter-spacing:0.3px; text-transform:uppercase;">${e.name}</div>
+                <div style="display:inline-block; background:linear-gradient(135deg,#0284c7,#16a34a); color:#ffffff; font-size:12px; font-weight:800; padding:3px 14px; border-radius:99px; margin-top:4px; letter-spacing:0.5px; text-transform:uppercase;">${e.desig}</div>
+                <div style="font-size:13px; font-weight:800; color:#0369a1; margin-top:7px;">EMP ID: ${e.empId}</div>
+              </div>
+
+              <!-- Barcode Strip -->
+              <div style="margin:12px 14px 8px; padding:7px 6px 4px; background:#ffffff; border:1px solid #bae6fd; border-radius:10px;">
+                ${barcodeSvg}
+                <div style="font-size:9px; font-weight:700; color:#475569;">${e.empId} • ${e.cnic || ''} • ${e.mobile || ''}</div>
+              </div>
+
+              <!-- Bottom Colorful Accent Bar -->
+              <div style="background:linear-gradient(90deg, #0369a1, #0284c7, #16a34a); color:#ffffff; font-size:9px; font-weight:700; padding:6px 8px; margin-top:6px;">
+                ${e.hospAddr || 'Doctors Hospital Timergara, Lower Dir'}
+              </div>
+            </td>
+
+            <!-- COLORFUL VIP BACK SIDE WITH DR. ZIA UR RAHMAN SIGNATURE & STAMP -->
+            <td style="width:276px; height:435px; border:2px solid #16a34a; border-radius:16px; background:linear-gradient(180deg, #f0fdf4 0%, #ffffff 45%, #e0f2fe 100%); vertical-align:top; padding:0; overflow:hidden; box-shadow:0 10px 25px rgba(0,0,0,0.15);">
+              <!-- Top Green-Teal Header -->
+              <div style="background:linear-gradient(135deg, #15803d 0%, #16a34a 52%, #0284c7 100%); color:#ffffff; padding:10px; text-align:center; border-bottom-left-radius:45% 16px; border-bottom-right-radius:45% 16px;">
+                <div style="font-size:19px; font-weight:900; letter-spacing:1px;">DHT</div>
+                <div style="font-size:10.5px; font-weight:700;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:9.5px; font-weight:800; letter-spacing:0.5px;">DOCTORS HOSPITAL TIMERGARA</div>
+              </div>
+
+              <!-- Employee Details Table -->
+              <div style="padding:10px 14px 4px;">
+                <table style="width:100%; font-size:11.5px; color:#0f172a; border-collapse:collapse;">
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>F.Name:</b></td><td style="padding:4px 0; font-weight:700;">${e.father || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>CNIC:</b></td><td style="padding:4px 0; font-weight:700;">${e.cnic || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>Mobile:</b></td><td style="padding:4px 0; font-weight:700;">${e.mobile || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>D.O.Birth:</b></td><td style="padding:4px 0; font-weight:700;">${e.dob || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>Blood Group:</b></td><td style="padding:4px 0;"><b style="color:#dc2626; background:#fee2e2; padding:1px 7px; border-radius:99px;">${e.blood || '-'}</b></td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>Date of Issue:</b></td><td style="padding:4px 0; font-weight:700;">${e.issueDate || '-'}</td></tr>
+                  <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:4px 0; color:#0369a1;"><b>Date of Expiry:</b></td><td style="padding:4px 0; font-weight:700;">${e.expiryDate || '-'}</td></tr>
+                  <tr><td style="padding:4px 0; color:#0369a1; vertical-align:top;"><b>Address:</b></td><td style="padding:4px 0; font-weight:700;">${e.empAddr || 'Timergara Dir Lower'}</td></tr>
+                </table>
+              </div>
+
+              <!-- Dr. Zia Ur Rahman Signature & Stamp -->
+              <div style="padding:2px 12px 8px; text-align:center;">
+                ${mdSignatureAndStamp}
+              </div>
+
+              <!-- Bottom Bar -->
+              <div style="background:linear-gradient(90deg, #16a34a, #0284c7); color:#ffffff; font-size:8.5px; font-weight:700; text-align:center; padding:5px; margin-top:16px;">
+                If found, please return to Doctors Hospital Timergara
+              </div>
+            </td>
+          </tr>
+        </table>
+        ${mode === 'print' ? '<script>window.onload=function(){window.print();}<\/script>' : ''}
+      </body>
+      </html>
+    `;
+
+    if (mode === 'word') {
+      const blob = new Blob(['\ufeff', cardDocHtml], { type: 'application/msword' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_VIP_ID_Card_${e.empId}_${e.name.replace(/\s+/g, '_')}.doc`;
+      link.click();
+    } else {
+      const w = window.open('', '_blank');
+      w.document.write(cardDocHtml);
+      w.document.close();
+    }
+  };
+</script>
 </body>
 </html>
