@@ -13451,5 +13451,479 @@
     renderUnifiedBillingLedger();
   })();
 </script>
+<!-- ====== EMPLOYEE ID CARD GENERATOR, BARCODE IN/OUT SCANNER & MS WORD EXPORT (PART 1: UI) ====== -->
+<style>
+  .emp-id-form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px; margin-bottom: 12px;
+  }
+  .emp-id-form-grid label {
+    font-size: 11.5px; font-weight: 700; color: #334155; display: block; margin-bottom: 3px;
+  }
+  .emp-id-form-grid input, .emp-id-form-grid select {
+    width: 100%; padding: 7px 10px; border: 1px solid #94a3b8; border-radius: 8px;
+    font-size: 12.5px; box-sizing: border-box; background: #ffffff;
+  }
+  .scanner-box-dht {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: white; border-radius: 14px; padding: 16px; margin-bottom: 16px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+  }
+</style>
+
+<script>
+  (function() {
+    const attSec = document.getElementById('staffAttendanceSection');
+    if (!attSec || document.getElementById('dhtBarcodeScannerBox')) return;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const nextYearStr = new Date(new Date().setFullYear(new Date().getFullYear() + 2)).toISOString().slice(0, 10);
+
+    // 1. Live Barcode Card Scanner Box (Duty IN / Duty OUT Punch) at Top of Staff Attendance
+    const scanDiv = document.createElement('div');
+    scanDiv.id = 'dhtBarcodeScannerBox';
+    scanDiv.className = 'scanner-box-dht';
+    scanDiv.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+          <h4 style="margin:0; font-size:16px; color:#ffffff;">📷 Employee ID Card Barcode Attendance Scanner (IN / OUT Punch)</h4>
+          <small style="color:#cbd5e1;">Scan Employee ID Card Barcode or type EMP ID / CNIC and press Enter to record IN Time & OUT Time</small>
+        </div>
+        <span id="liveDigitalClockBadge" style="background:rgba(255,255,255,0.16); padding:6px 12px; border-radius:99px; font-size:12.5px; font-weight:800;">🕒 Live Clock</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="text" id="empBarcodeScanInput" placeholder="🔫 Scan ID Card Barcode here (or enter EMP ID e.g. DHT-009 / CNIC)..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); processEmployeeCardScan(); }" style="flex:1; min-width:240px; padding:11px 14px; border:2px solid #38bdf8; border-radius:10px; font-size:14px; font-weight:700; color:#0f172a; background:#ffffff;">
+        <button type="button" onclick="processEmployeeCardScan()" style="background:#16a34a; color:white; border:none; padding:11px 20px; border-radius:10px; font-size:13.5px; font-weight:800; cursor:pointer;">✅ Punch IN / OUT</button>
+      </div>
+      <div id="lastScanFeedbackMsg" style="margin-top:8px; font-size:12.5px; font-weight:700; color:#86efac;"></div>
+    `;
+    attSec.insertAdjacentElement('afterbegin', scanDiv);
+
+    // 2. Employee Complete Profile & ID Card Registration Card
+    const regCard = document.createElement('div');
+    regCard.id = 'empIdRegistryCard';
+    regCard.className = 'card';
+    regCard.style.marginBottom = '16px';
+    regCard.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h4 style="margin:0; color:#1e3a8a;">🪪 Employee Complete Profile & Official ID Card Generator</h4>
+          <small style="color:#64748b;">Register staff with photo, CNIC, blood group & barcode • Download printable / MS Word Front & Back ID Card</small>
+        </div>
+        <span id="totalEmpProfilesBadge" style="background:#e0e7ff; color:#1e3a8a; padding:5px 12px; border-radius:99px; font-size:12px; font-weight:800;">Registered Staff: 0</span>
+      </div>
+
+      <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px; margin-bottom:14px;">
+        <div class="emp-id-form-grid">
+          <div>
+            <label>Employee ID (EMP ID) *</label>
+            <input type="text" id="empCardId" placeholder="e.g. DHT-009">
+          </div>
+          <div>
+            <label>Employee Full Name *</label>
+            <input type="text" id="empCardName" placeholder="e.g. Raham Diyar">
+          </div>
+          <div>
+            <label>Designation / Department *</label>
+            <input type="text" id="empCardDesig" placeholder="e.g. Administrator / Pharmacist">
+          </div>
+          <div>
+            <label>Father Name *</label>
+            <input type="text" id="empCardFather" placeholder="e.g. Rahim Gul Bacha">
+          </div>
+          <div>
+            <label>CNIC Number *</label>
+            <input type="text" id="empCardCnic" placeholder="e.g. 15302-6236732-5">
+          </div>
+          <div>
+            <label>Mobile Number *</label>
+            <input type="text" id="empCardMobile" placeholder="e.g. 0303-9000076">
+          </div>
+          <div>
+            <label>Date of Birth (D.O.Birth)</label>
+            <input type="date" id="empCardDob">
+          </div>
+          <div>
+            <label>Blood Group</label>
+            <select id="empCardBlood">
+              <option value="B (+ve)">B (+ve)</option>
+              <option value="B (-ve)">B (-ve)</option>
+              <option value="A (+ve)">A (+ve)</option>
+              <option value="A (-ve)">A (-ve)</option>
+              <option value="O (+ve)">O (+ve)</option>
+              <option value="O (-ve)">O (-ve)</option>
+              <option value="AB (+ve)">AB (+ve)</option>
+              <option value="AB (-ve)">AB (-ve)</option>
+            </select>
+          </div>
+          <div>
+            <label>Date of Issue (App Date)</label>
+            <input type="date" id="empCardIssue" value="${todayStr}">
+          </div>
+          <div>
+            <label>Date of Expiry</label>
+            <input type="date" id="empCardExpiry" value="${nextYearStr}">
+          </div>
+          <div>
+            <label>Employee Address</label>
+            <input type="text" id="empCardEmpAddr" value="Timergara Dir Lower">
+          </div>
+          <div>
+            <label>Hospital Address (Printed on Card)</label>
+            <input type="text" id="empCardHospAddr" value="Doctors Hospital Timergara, Lower Dir">
+          </div>
+          <div>
+            <label>Upload Staff Photo (Passport Size)</label>
+            <input type="file" id="empCardPhotoFile" accept="image/*" onchange="previewEmpCardPhoto(this)">
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img id="empPhotoPreviewImg" src="" alt="" style="width:46px; height:46px; border-radius:50%; object-fit:cover; border:2px solid #0284c7; display:none;">
+            <small id="empPhotoStatusTxt" style="color:#64748b;">Upload a clear portrait photo for the circular ID card badge</small>
+          </div>
+          <button type="button" onclick="saveEmployeeIdProfile()" style="background:#16a34a; color:white; border:none; padding:10px 18px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer;">💾 Save Employee & Generate ID Card</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <input type="text" id="empDirSearchInput" placeholder="🔍 Search Registered Staff by Name, EMP ID, CNIC or Designation..." oninput="renderEmployeeIdDirectory()" style="flex:1; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+      </div>
+
+      <div style="overflow-x:auto; max-height:320px;">
+        <table style="font-size:12px;">
+          <thead>
+            <tr>
+              <th>Photo & EMP ID</th>
+              <th>Name & Father Name</th>
+              <th>Designation</th>
+              <th>CNIC & Mobile</th>
+              <th>Blood & DOB</th>
+              <th>Issue / Expiry</th>
+              <th>ID Card & Actions</th>
+            </tr>
+          </thead>
+          <tbody id="empIdDirectoryBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    scanDiv.insertAdjacentElement('afterend', regCard);
+  })();
+</script>
+<!-- ====== EMPLOYEE ID CARD GENERATOR, BARCODE IN/OUT SCANNER & MS WORD EXPORT (PART 2: LOGIC) ====== -->
+<script>
+  window.employeeIdProfiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+  window.tempUploadedEmpPhoto = '';
+
+  // Live digital clock inside Barcode Scanner header
+  setInterval(function() {
+    const clk = document.getElementById('liveDigitalClockBadge');
+    if (clk) {
+      const now = new Date();
+      clk.textContent = '🕒 ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+  }, 1000);
+
+  // Resize & compress uploaded portrait photo so it syncs fast across Cloud
+  window.previewEmpCardPhoto = function(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const maxSide = 220;
+        let w = img.width, h = img.height;
+        if (w > h) { if (w > maxSide) { h = Math.round(h * maxSide / w); w = maxSide; } }
+        else { if (h > maxSide) { w = Math.round(w * maxSide / h); h = maxSide; } }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        window.tempUploadedEmpPhoto = canvas.toDataURL('image/jpeg', 0.8);
+
+        const prev = document.getElementById('empPhotoPreviewImg');
+        const txt = document.getElementById('empPhotoStatusTxt');
+        if (prev) { prev.src = window.tempUploadedEmpPhoto; prev.style.display = 'inline-block'; }
+        if (txt) txt.textContent = 'Photo ready for ID Card!';
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  window.saveEmployeeIdProfile = function() {
+    const empId = (document.getElementById('empCardId')?.value || '').trim().toUpperCase();
+    const name = (document.getElementById('empCardName')?.value || '').trim();
+    const desig = (document.getElementById('empCardDesig')?.value || '').trim();
+    const father = (document.getElementById('empCardFather')?.value || '').trim();
+    const cnic = (document.getElementById('empCardCnic')?.value || '').trim();
+    const mobile = (document.getElementById('empCardMobile')?.value || '').trim();
+    const dob = document.getElementById('empCardDob')?.value || '';
+    const blood = document.getElementById('empCardBlood')?.value || 'B (+ve)';
+    const issueDate = document.getElementById('empCardIssue')?.value || '';
+    const expiryDate = document.getElementById('empCardExpiry')?.value || '';
+    const empAddr = (document.getElementById('empCardEmpAddr')?.value || '').trim();
+    const hospAddr = (document.getElementById('empCardHospAddr')?.value || '').trim();
+
+    if (!empId || !name || !desig) {
+      alert('Please enter Employee ID (e.g. DHT-009), Full Name, and Designation.');
+      return;
+    }
+
+    const barcodePayload = `${empId}|${name}|${cnic}|${mobile}`;
+    const existingIdx = window.employeeIdProfiles.findIndex(x => (x.empId || '').toUpperCase() === empId);
+
+    const record = {
+      id: existingIdx >= 0 ? window.employeeIdProfiles[existingIdx].id : Date.now(),
+      empId, name, desig, father, cnic, mobile, dob, blood,
+      issueDate, expiryDate, empAddr, hospAddr,
+      barcodeData: barcodePayload,
+      photo: window.tempUploadedEmpPhoto || (existingIdx >= 0 ? window.employeeIdProfiles[existingIdx].photo : '')
+    };
+
+    if (existingIdx >= 0) window.employeeIdProfiles[existingIdx] = record;
+    else window.employeeIdProfiles.unshift(record);
+
+    localStorage.setItem('dh_emp_profiles', JSON.stringify(window.employeeIdProfiles));
+
+    // Reset inputs
+    ['empCardId', 'empCardName', 'empCardDesig', 'empCardFather', 'empCardCnic', 'empCardMobile', 'empCardDob', 'empCardPhotoFile'].forEach(id => {
+      if (document.getElementById(id)) document.getElementById(id).value = '';
+    });
+    window.tempUploadedEmpPhoto = '';
+    const prev = document.getElementById('empPhotoPreviewImg');
+    if (prev) prev.style.display = 'none';
+
+    renderEmployeeIdDirectory();
+    alert(`Employee Profile Saved! EMP ID: ${empId} (${name})\nYou can now Print or Download MS Word ID Card.`);
+  };
+
+  window.deleteEmployeeIdProfile = function(id) {
+    if (!confirm('Delete this employee ID profile?')) return;
+    window.employeeIdProfiles = (window.employeeIdProfiles || []).filter(x => x.id !== id);
+    localStorage.setItem('dh_emp_profiles', JSON.stringify(window.employeeIdProfiles));
+    renderEmployeeIdDirectory();
+  };
+
+  window.renderEmployeeIdDirectory = function() {
+    const tbody = document.getElementById('empIdDirectoryBody');
+    const badge = document.getElementById('totalEmpProfilesBadge');
+    const list = Array.isArray(window.employeeIdProfiles) ? window.employeeIdProfiles : [];
+    if (badge) badge.textContent = 'Registered Staff: ' + list.length;
+    if (!tbody) return;
+
+    const q = (document.getElementById('empDirSearchInput')?.value || '').trim().toLowerCase();
+    const filtered = list.filter(e =>
+      !q || `${e.empId} ${e.name} ${e.father} ${e.desig} ${e.cnic} ${e.mobile}`.toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:14px;">No employee ID profiles registered yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(e => {
+      const avatar = e.photo
+        ? `<img src="${e.photo}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1.5px solid #0284c7; vertical-align:middle; margin-right:6px;">`
+        : `<span style="display:inline-flex; width:36px; height:36px; border-radius:50%; background:#e0e7ff; color:#1e3a8a; font-weight:800; align-items:center; justify-content:center; margin-right:6px;">${(e.name || 'E')[0]}</span>`;
+      return `
+        <tr>
+          <td>${avatar}<b>${e.empId}</b></td>
+          <td><b>${e.name}</b><br><small>S/O: ${e.father || '-'}</small></td>
+          <td><span class="pill pill-blue">${e.desig}</span></td>
+          <td>${e.cnic || '-'}<br><small>${e.mobile || '-'}</small></td>
+          <td><b style="color:#dc2626;">${e.blood || '-'}</b><br><small>DOB: ${e.dob || '-'}</small></td>
+          <td><small>Iss: ${e.issueDate || '-'}<br>Exp: ${e.expiryDate || '-'}</small></td>
+          <td>
+            <button type="button" onclick="openOfficialEmpIdCard(${e.id}, 'print')" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-bottom:3px;">🪪 Print ID</button>
+            <button type="button" onclick="openOfficialEmpIdCard(${e.id}, 'word')" style="background:#2563eb; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-bottom:3px;">📄 MS Word</button>
+            <button type="button" onclick="deleteEmployeeIdProfile(${e.id})" style="background:#ef4444; color:white; border:none; padding:4px 7px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🗑️</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  // Generate crisp SVG Barcode bars encoding EMP ID + Name + CNIC + Mobile
+  function buildSvgBarcode(encodedText) {
+    let bars = '';
+    let x = 6;
+    for (let i = 0; i < encodedText.length; i++) {
+      const code = encodedText.charCodeAt(i);
+      const w1 = (code % 3) + 1;
+      const gap = ((code >> 2) % 2) + 1;
+      bars += `<rect x="${x}" y="2" width="${w1}" height="42" fill="#0f172a"/>`;
+      x += w1 + gap;
+      if (x > 225) break;
+    }
+    return `<svg xmlns="http://w3.org" width="235" height="48" viewBox="0 0 235 48">${bars}</svg>`;
+  }
+
+  // Official DHT Front & Back Employee ID Card (Print or Download MS Word .doc)
+  window.openOfficialEmpIdCard = function(id, mode) {
+    const e = (window.employeeIdProfiles || []).find(x => x.id === id);
+    if (!e) return;
+
+    const photoHtml = e.photo
+      ? `<img src="${e.photo}" style="width:104px; height:104px; border-radius:50%; object-fit:cover; border:3px solid #0284c7;">`
+      : `<div style="width:104px; height:104px; border-radius:50%; background:#e2e8f0; border:3px solid #0284c7; display:inline-flex; align-items:center; justify-content:center; font-size:32px; font-weight:bold; color:#1e3a8a;">${(e.name || 'DHT')[0]}</div>`;
+
+    const barcodeSvg = buildSvgBarcode(e.barcodeData || `${e.empId}|${e.name}|${e.cnic}|${e.mobile}`);
+
+    const cardDocHtml = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+      <head><meta charset='utf-8'><title>ID Card - ${e.name}</title></head>
+      <body style="font-family:Arial, sans-serif; background:#f8fafc; padding:20px;">
+        <table style="margin:0 auto; border-spacing:24px;">
+          <tr>
+            <!-- FRONT SIDE OF ID CARD -->
+            <td style="width:270px; height:420px; border:2px solid #0284c7; border-radius:14px; background:#ffffff; vertical-align:top; padding:14px; text-align:center;">
+              <div style="background:linear-gradient(135deg,#0284c7,#16a34a); color:white; padding:8px; border-radius:8px; margin-bottom:12px;">
+                <div style="font-size:20px; font-weight:900; letter-spacing:1px;">DHT</div>
+                <div style="font-size:11px; font-weight:700;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:10.5px; font-weight:800; letter-spacing:0.5px;">DOCTORS HOSPITAL TIMERGARA</div>
+              </div>
+
+              <div style="margin:10px 0;">${photoHtml}</div>
+
+              <div style="font-size:22px; font-weight:800; color:#0f172a; margin-top:8px;">${e.name}</div>
+              <div style="font-size:14px; font-weight:700; color:#334155; margin-top:2px;">${e.desig}</div>
+              <div style="font-size:13px; font-weight:800; color:#1e3a8a; margin-top:4px;">EMP ID: ${e.empId}</div>
+
+              <div style="margin-top:12px; padding-top:8px; border-top:1px dashed #cbd5e1;">
+                ${barcodeSvg}
+                <div style="font-size:9.5px; color:#475569; margin-top:2px;">${e.empId} • ${e.cnic || ''} • ${e.mobile || ''}</div>
+              </div>
+            </td>
+
+            <!-- BACK SIDE OF ID CARD -->
+            <td style="width:270px; height:420px; border:2px solid #16a34a; border-radius:14px; background:#ffffff; vertical-align:top; padding:14px;">
+              <div style="text-align:center; border-bottom:2px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+                <div style="font-size:18px; font-weight:900; color:#16a34a;">DHT</div>
+                <div style="font-size:10.5px; font-weight:700; color:#1e3a8a;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                <div style="font-size:10px; font-weight:800; color:#15803d;">DOCTORS HOSPITAL TIMERGARA</div>
+              </div>
+
+              <table style="width:100%; font-size:12px; color:#0f172a; line-height:1.75;">
+                <tr><td><b>F.Name:</b></td><td>${e.father || '-'}</td></tr>
+                <tr><td><b>CNIC:</b></td><td>${e.cnic || '-'}</td></tr>
+                <tr><td><b>Mobile:</b></td><td>${e.mobile || '-'}</td></tr>
+                <tr><td><b>D.O.Birth:</b></td><td>${e.dob || '-'}</td></tr>
+                <tr><td><b>Blood Group:</b></td><td><b style="color:#dc2626;">${e.blood || '-'}</b></td></tr>
+                <tr><td><b>Date of Issue:</b></td><td>${e.issueDate || '-'}</td></tr>
+                <tr><td><b>Date of Expiry:</b></td><td>${e.expiryDate || '-'}</td></tr>
+                <tr><td style="vertical-align:top;"><b>Address:</b></td><td>${e.empAddr || 'Timergara Dir Lower'}</td></tr>
+              </table>
+
+              <div style="margin-top:18px; border-top:1px solid #94a3b8; padding-top:6px; font-size:10.5px; color:#334155; text-align:center;">
+                <b>Authorized Signature</b><br>
+                <small>${e.hospAddr || 'Doctors Hospital Timergara, Lower Dir'}</small>
+              </div>
+            </td>
+          </tr>
+        </table>
+        ${mode === 'print' ? '<script>window.onload=function(){window.print();}<\/script>' : ''}
+      </body>
+      </html>
+    `;
+
+    if (mode === 'word') {
+      const blob = new Blob(['\ufeff', cardDocHtml], { type: 'application/msword' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_ID_Card_${e.empId}_${e.name.replace(/\s+/g, '_')}.doc`;
+      link.click();
+    } else {
+      const w = window.open('', '_blank');
+      w.document.write(cardDocHtml);
+      w.document.close();
+    }
+  };
+
+  // Barcode Card Scanner Punch Logic: First Scan = IN Time, Second Scan = OUT Time
+  window.processEmployeeCardScan = function() {
+    const inp = document.getElementById('empBarcodeScanInput');
+    const fb = document.getElementById('lastScanFeedbackMsg');
+    const rawScan = (inp?.value || '').trim();
+    if (!rawScan) return;
+
+    const parts = rawScan.split('|').map(s => s.trim());
+    const token = (parts[0] || '').toLowerCase();
+    const list = Array.isArray(window.employeeIdProfiles) ? window.employeeIdProfiles : [];
+
+    const emp = list.find(e =>
+      (e.empId || '').toLowerCase() === token ||
+      (e.cnic || '').replace(/-/g, '') === token.replace(/-/g, '') ||
+      (e.name || '').toLowerCase() === token
+    );
+
+    if (!emp) {
+      if (fb) {
+        fb.style.color = '#fca5a5';
+        fb.textContent = `❌ Unknown Barcode / EMP ID: "${rawScan}". Please register employee profile first.`;
+      }
+      inp.value = '';
+      inp.focus();
+      return;
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    if (!Array.isArray(window.staffAttendanceList)) {
+      window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+    }
+
+    const openShift = window.staffAttendanceList.find(a =>
+      a.date === todayStr &&
+      (a.empId === emp.empId || a.name === emp.name) &&
+      !a.outTime
+    );
+
+    if (openShift) {
+      openShift.outTime = nowTime;
+      openShift.shift = `IN: ${openShift.inTime} | OUT: ${nowTime}`;
+      openShift.status = 'Present';
+      if (fb) {
+        fb.style.color = '#fde047';
+        fb.textContent = `🚪 DUTY OUT RECORDED: ${emp.name} (${emp.empId}) • IN: ${openShift.inTime} → OUT: ${nowTime}`;
+      }
+    } else {
+      window.staffAttendanceList.unshift({
+        id: Date.now(),
+        date: todayStr,
+        empId: emp.empId,
+        name: `${emp.name} (${emp.empId})`,
+        dept: emp.desig,
+        inTime: nowTime,
+        outTime: '',
+        shift: `IN: ${nowTime} | OUT: --`,
+        status: 'Present'
+      });
+      if (fb) {
+        fb.style.color = '#86efac';
+        fb.textContent = `✅ DUTY IN RECORDED: ${emp.name} (${emp.empId} - ${emp.desig}) arrived at ${nowTime}`;
+      }
+    }
+
+    localStorage.setItem('dh_staff_attendance', JSON.stringify(window.staffAttendanceList));
+    if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+    inp.value = '';
+    inp.focus();
+  };
+
+  const origSetEmp = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetEmp(k, v);
+    if (k === 'dh_emp_profiles' && typeof window.renderEmployeeIdDirectory === 'function') {
+      renderEmployeeIdDirectory();
+    }
+  };
+
+  renderEmployeeIdDirectory();
+</script>
 </body>
 </html>
