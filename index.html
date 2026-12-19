@@ -13187,5 +13187,269 @@
   populateOtaAndAnesDropdowns();
   renderOtaAnesLedger();
 </script>
+<!-- ====== UNIFIED ALL-IN-ONE BILLING & SHARE REPORTS INSIDE "ALL REPORTS" ====== -->
+<script>
+  (function() {
+    // 1. Hide the separate sidebar tab for OTA & Anesthesia so everything lives cleanly inside All Reports
+    const oldOaNav = document.getElementById('navOtaAnesLedger');
+    if (oldOaNav) oldOaNav.remove();
+
+    const masterSec = document.getElementById('masterReportsSection');
+    if (!masterSec || document.getElementById('unifiedBillingShareCard')) return;
+
+    // 2. Build Unified Doctor, OT, OTA, Anesthesia & Room Billing Report Card inside All Reports
+    const card = document.createElement('div');
+    card.id = 'unifiedBillingShareCard';
+    card.className = 'card';
+    card.style.marginTop = '16px';
+
+    const curMonth = new Date().toISOString().slice(0, 7);
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+          <h4 style="margin:0; color:#1e3a8a;">💳 Unified Surgeon, OT, OTA, Anesthesia & Room Payment Reports</h4>
+          <small style="color:#64748b;">Search & print separate Daily, Monthly, Yearly, Sehat Card or Private reports from one place</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" onclick="printUnifiedBillingReport()" style="background:#0f172a; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">🖨️ Print Report</button>
+          <button type="button" onclick="exportUnifiedBillingReport('excel')" style="background:#10b981; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📥 Export Excel</button>
+          <button type="button" onclick="exportUnifiedBillingReport('word')" style="background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📄 Export MS Word</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:14px;">
+        <div>
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">1. Select Payment Head:</label>
+          <select id="ubHeadFilter" onchange="renderUnifiedBillingLedger()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+            <option value="ALL">📊 All Charges (Combined)</option>
+            <option value="SURGEON">🩺 Doctor / Surgeon Fees</option>
+            <option value="OT">🏥 OT (Theater) Charges</option>
+            <option value="OTA">🛠️ OTA (USMAN / NASAR Javeed)</option>
+            <option value="ANESTHESIA">💉 Anesthesia (SAFI / ISRAR)</option>
+            <option value="ROOM">🛏️ Room / Ward Charges</option>
+            <option value="LAB_XRAY">🧪 Lab & 🩻 X-Ray Charges</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">2. Period Type:</label>
+          <select id="ubPeriodFilter" onchange="onUbPeriodChange()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+            <option value="MONTH">📆 Monthly Report</option>
+            <option value="DAY">📅 Daily (Single Date)</option>
+            <option value="YEAR">🗓️ Yearly Report</option>
+            <option value="ALL">📋 All-Time Records</option>
+          </select>
+        </div>
+        <div id="ubMonthBox">
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">Select Month:</label>
+          <input type="month" id="ubMonthVal" value="${curMonth}" onchange="renderUnifiedBillingLedger()" style="width:100%; padding:6px 8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        </div>
+        <div id="ubDayBox" style="display:none;">
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">Select Date:</label>
+          <input type="date" id="ubDayVal" value="${todayStr}" onchange="renderUnifiedBillingLedger()" style="width:100%; padding:6px 8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        </div>
+        <div id="ubYearBox" style="display:none;">
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">Select Year:</label>
+          <input type="number" id="ubYearVal" value="${todayStr.slice(0,4)}" onchange="renderUnifiedBillingLedger()" style="width:100%; padding:6px 8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        </div>
+        <div>
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">3. Category:</label>
+          <select id="ubCatFilter" onchange="renderUnifiedBillingLedger()" style="width:100%; padding:7px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+            <option value="ALL">All (Sehat Card + Private)</option>
+            <option value="Sehat Card">💳 Sehat Card Only</option>
+            <option value="Private">🏥 Private Only</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:3px;">4. Search Doctor / OTA / Anes / Patient:</label>
+          <input type="text" id="ubSearchInput" placeholder="🔍 USMAN, NASAR, SAFI, ISRAR, Dr..." oninput="renderUnifiedBillingLedger()" style="width:100%; padding:7px 10px; border:1px solid #635bff; border-radius:8px; font-size:12.5px;">
+        </div>
+      </div>
+
+      <div id="ubSummaryKpis" class="dept-kpi-row" style="margin-bottom:14px;"></div>
+
+      <div style="overflow-x:auto;">
+        <table id="ubReportTable" style="font-size:12px;">
+          <thead>
+            <tr>
+              <th>Date & MR#</th>
+              <th>Patient & Category</th>
+              <th>Surgery / Procedure</th>
+              <th>Surgeon & Fee</th>
+              <th>OT Fee</th>
+              <th>OTA & Fee</th>
+              <th>Anesthesia & Fee</th>
+              <th>Room Fee</th>
+              <th>Selected Total</th>
+            </tr>
+          </thead>
+          <tbody id="ubLedgerBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    masterSec.appendChild(card);
+
+    window.onUbPeriodChange = function() {
+      const p = document.getElementById('ubPeriodFilter')?.value || 'MONTH';
+      document.getElementById('ubMonthBox').style.display = (p === 'MONTH') ? 'block' : 'none';
+      document.getElementById('ubDayBox').style.display = (p === 'DAY') ? 'block' : 'none';
+      document.getElementById('ubYearBox').style.display = (p === 'YEAR') ? 'block' : 'none';
+      renderUnifiedBillingLedger();
+    };
+
+    function getUnifiedFilteredRows() {
+      const head = document.getElementById('ubHeadFilter')?.value || 'ALL';
+      const period = document.getElementById('ubPeriodFilter')?.value || 'MONTH';
+      const mVal = document.getElementById('ubMonthVal')?.value || '';
+      const dVal = document.getElementById('ubDayVal')?.value || '';
+      const yVal = String(document.getElementById('ubYearVal')?.value || '');
+      const cat = document.getElementById('ubCatFilter')?.value || 'ALL';
+      const q = (document.getElementById('ubSearchInput')?.value || '').trim().toLowerCase();
+
+      return (Array.isArray(patients) ? patients : []).map(p => {
+        const b = p.billBreakdown || {};
+        const surgeonFee = Number(b.surgeon !== undefined ? b.surgeon : (p.fee || 0));
+        const otFee = Number(b.ot || 0);
+        const otaFee = Number(b.otAssist || 0);
+        const anesFee = Number(b.anesthesia || 0);
+        const roomFee = Number(b.room !== undefined ? b.room : (p.roomCharges || 0));
+        const labXrayFee = Number(b.lab || p.labCharges || 0) + Number(b.xray || p.xrayCharges || 0);
+
+        let selectedAmt = surgeonFee + otFee + otaFee + anesFee + roomFee + labXrayFee;
+        if (head === 'SURGEON') selectedAmt = surgeonFee;
+        else if (head === 'OT') selectedAmt = otFee;
+        else if (head === 'OTA') selectedAmt = otaFee;
+        else if (head === 'ANESTHESIA') selectedAmt = anesFee;
+        else if (head === 'ROOM') selectedAmt = roomFee;
+        else if (head === 'LAB_XRAY') selectedAmt = labXrayFee;
+
+        return {
+          p, surgeonFee, otFee, otaFee, anesFee, roomFee, labXrayFee, selectedAmt, head
+        };
+      }).filter(row => {
+        const p = row.p;
+        if (period === 'MONTH' && mVal && !(p.date || '').startsWith(mVal)) return false;
+        if (period === 'DAY' && dVal && (p.date || '') !== dVal) return false;
+        if (period === 'YEAR' && yVal && !(p.date || '').startsWith(yVal)) return false;
+        if (cat !== 'ALL' && (p.category || 'Private') !== cat) return false;
+
+        if (row.head === 'OT' && row.otFee === 0) return false;
+        if (row.head === 'OTA' && row.otaFee === 0 && !(p.otaName || '').trim()) return false;
+        if (row.head === 'ANESTHESIA' && row.anesFee === 0 && !(p.anesthesiaDoctor || '').trim()) return false;
+        if (row.head === 'ROOM' && row.roomFee === 0) return false;
+        if (row.head === 'LAB_XRAY' && row.labXrayFee === 0) return false;
+
+        if (q) {
+          const blob = `${p.mrNo || ''} ${p.name || ''} ${p.doctor || ''} ${p.otaName || ''} ${p.anesthesiaDoctor || ''} ${p.proc || ''} ${p.location || ''}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    window.renderUnifiedBillingLedger = function() {
+      const rows = getUnifiedFilteredRows();
+      const kpiBox = document.getElementById('ubSummaryKpis');
+      const tbody = document.getElementById('ubLedgerBody');
+
+      let sumSurgeon = 0, sumOT = 0, sumOTA = 0, sumAnes = 0, sumRoom = 0, sumSelected = 0;
+      rows.forEach(r => {
+        sumSurgeon += r.surgeonFee;
+        sumOT += r.otFee;
+        sumOTA += r.otaFee;
+        sumAnes += r.anesFee;
+        sumRoom += r.roomFee;
+        sumSelected += r.selectedAmt;
+      });
+
+      if (kpiBox) {
+        kpiBox.innerHTML = `
+          <div class="dept-kpi-box" style="border-left:4px solid #635bff;"><span>🩺 Surgeon Total</span><h4>Rs. ${sumSurgeon.toLocaleString()}</h4><small>${rows.length} Cases</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #0284c7;"><span>🏥 OT Charges</span><h4>Rs. ${sumOT.toLocaleString()}</h4><small>Theater Total</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #4f46e5;"><span>🛠️ OTA Total</span><h4>Rs. ${sumOTA.toLocaleString()}</h4><small>USMAN / NASAR</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #0ea5e9;"><span>💉 Anesthesia Total</span><h4>Rs. ${sumAnes.toLocaleString()}</h4><small>SAFI / ISRAR</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #8b5cf6;"><span>🛏️ Room Charges</span><h4>Rs. ${sumRoom.toLocaleString()}</h4><small>Ward / Room</small></div>
+          <div class="dept-kpi-box" style="border-left:4px solid #16a34a; background:#f0fdf4;"><span>💰 Selected Report Total</span><h4 style="color:#15803d;">Rs. ${sumSelected.toLocaleString()}</h4><small>Filtered Net Total</small></div>
+        `;
+      }
+
+      if (!tbody) return;
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#94a3b8; padding:16px;">No billing records match the selected filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const p = r.p;
+        const isSehat = p.category === 'Sehat Card';
+        return `
+          <tr>
+            <td><b>${p.date}</b><br><small>MR#${p.mrNo || '-'}</small></td>
+            <td><b>${p.name}</b><br><span class="pill ${isSehat ? 'pill-green' : 'pill-purple'}">${p.category || 'Private'}</span></td>
+            <td><b>${p.proc}</b><br><small>${p.location || ''}</small></td>
+            <td>${p.doctor || '-'}<br><b style="color:#4338ca;">Rs. ${r.surgeonFee.toLocaleString()}</b></td>
+            <td><b>Rs. ${r.otFee.toLocaleString()}</b></td>
+            <td>${p.otaName || '-'}<br><b style="color:#4f46e5;">Rs. ${r.otaFee.toLocaleString()}</b></td>
+            <td>${p.anesthesiaDoctor || '-'}<br><b style="color:#0369a1;">Rs. ${r.anesFee.toLocaleString()}</b></td>
+            <td><b>Rs. ${r.roomFee.toLocaleString()}</b></td>
+            <td><b style="color:#15803d; font-size:13px;">Rs. ${r.selectedAmt.toLocaleString()}</b></td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.printUnifiedBillingReport = function() {
+      const rows = getUnifiedFilteredRows();
+      if (rows.length === 0) { alert('No records to print.'); return; }
+      const headSel = document.getElementById('ubHeadFilter');
+      const titleText = headSel ? headSel.options[headSel.selectedIndex].text : 'Hospital Billing Report';
+      const total = rows.reduce((s, r) => s + r.selectedAmt, 0);
+
+      const trHtml = rows.map(r => `<tr><td style="border:1px solid #333;padding:5px;">${r.p.date} (#${r.p.mrNo || '-'})</td><td style="border:1px solid #333;padding:5px;">${r.p.name} (${r.p.category || 'Private'})</td><td style="border:1px solid #333;padding:5px;">${r.p.proc}</td><td style="border:1px solid #333;padding:5px;">${r.p.doctor || '-'} (Rs.${r.surgeonFee})</td><td style="border:1px solid #333;padding:5px;">Rs.${r.otFee}</td><td style="border:1px solid #333;padding:5px;">${r.p.otaName || '-'} (Rs.${r.otaFee})</td><td style="border:1px solid #333;padding:5px;">${r.p.anesthesiaDoctor || '-'} (Rs.${r.anesFee})</td><td style="border:1px solid #333;padding:5px;">Rs.${r.roomFee}</td><td style="border:1px solid #333;padding:5px;"><b>Rs.${r.selectedAmt}</b></td></tr>`).join('');
+
+      const w = window.open('', '_blank');
+      w.document.write(`<html><head><title>${titleText}</title></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#1e3a8a;margin-bottom:4px;">DOCTORS HOSPITAL TIMERGARA</h2><h4 style="text-align:center;margin-top:0;">${titleText}</h4><table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead><tr style="background:#e2e8f0;"><th style="border:1px solid #333;padding:5px;">Date / MR#</th><th style="border:1px solid #333;padding:5px;">Patient</th><th style="border:1px solid #333;padding:5px;">Surgery</th><th style="border:1px solid #333;padding:5px;">Surgeon</th><th style="border:1px solid #333;padding:5px;">OT</th><th style="border:1px solid #333;padding:5px;">OTA</th><th style="border:1px solid #333;padding:5px;">Anesthesia</th><th style="border:1px solid #333;padding:5px;">Room</th><th style="border:1px solid #333;padding:5px;">Amount</th></tr></thead><tbody>${trHtml}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="8" style="border:1px solid #333;padding:5px;text-align:right;">TOTAL REPORT AMOUNT:</td><td style="border:1px solid #333;padding:5px;">Rs. ${total.toLocaleString()}</td></tr></tbody></table><script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    };
+
+    window.exportUnifiedBillingReport = function(fmt) {
+      const rows = getUnifiedFilteredRows();
+      if (rows.length === 0) { alert('No records to export.'); return; }
+      const stamp = new Date().toISOString().slice(0, 10);
+      const total = rows.reduce((s, r) => s + r.selectedAmt, 0);
+
+      if (fmt === 'excel') {
+        let csv = 'Date,MR#,Patient,Category,Surgery,Surgeon,Surgeon Fee,OT Fee,OTA,OTA Fee,Anesthesia,Anesthesia Fee,Room Fee,Selected Total\n';
+        rows.forEach(r => {
+          csv += `"${r.p.date}","${r.p.mrNo || ''}","${r.p.name}","${r.p.category || 'Private'}","${r.p.proc}","${r.p.doctor || ''}","${r.surgeonFee}","${r.otFee}","${r.p.otaName || ''}","${r.otaFee}","${r.p.anesthesiaDoctor || ''}","${r.anesFee}","${r.roomFee}","${r.selectedAmt}"\n`;
+        });
+        csv += `"","","","","","","","","","","","","GRAND TOTAL","${total}"\n`;
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Billing_Share_Report_${stamp}.csv`;
+        link.click();
+      } else {
+        const trHtml = rows.map(r => `<tr><td style="border:1px solid #333;padding:5px;">${r.p.date}</td><td style="border:1px solid #333;padding:5px;">${r.p.name} (${r.p.category || 'Private'})</td><td style="border:1px solid #333;padding:5px;">${r.p.proc}</td><td style="border:1px solid #333;padding:5px;">${r.p.doctor || '-'} (Rs.${r.surgeonFee})</td><td style="border:1px solid #333;padding:5px;">${r.p.otaName || '-'} (Rs.${r.otaFee})</td><td style="border:1px solid #333;padding:5px;">${r.p.anesthesiaDoctor || '-'} (Rs.${r.anesFee})</td><td style="border:1px solid #333;padding:5px;">Rs.${r.roomFee}</td><td style="border:1px solid #333;padding:5px;"><b>Rs.${r.selectedAmt}</b></td></tr>`).join('');
+        const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body style="font-family:Arial;"><h2 style="text-align:center;color:#1e3a8a;">DOCTORS HOSPITAL TIMERGARA - BILLING & SHARE REPORT</h2><table style="width:100%;border-collapse:collapse;font-size:11.5px;"><thead><tr style="background:#e2e8f0;"><th style="border:1px solid #333;padding:5px;">Date</th><th style="border:1px solid #333;padding:5px;">Patient</th><th style="border:1px solid #333;padding:5px;">Surgery</th><th style="border:1px solid #333;padding:5px;">Surgeon</th><th style="border:1px solid #333;padding:5px;">OTA</th><th style="border:1px solid #333;padding:5px;">Anesthesia</th><th style="border:1px solid #333;padding:5px;">Room</th><th style="border:1px solid #333;padding:5px;">Total</th></tr></thead><tbody>${trHtml}<tr style="background:#f1f5f9;font-weight:bold;"><td colspan="7" style="border:1px solid #333;padding:5px;text-align:right;">GRAND TOTAL:</td><td style="border:1px solid #333;padding:5px;">Rs. ${total.toLocaleString()}</td></tr></tbody></table></body></html>`;
+        const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Billing_Share_Report_${stamp}.doc`;
+        link.click();
+      }
+    };
+
+    const prevOpenRep = window.openSeparateReportsTab;
+    window.openSeparateReportsTab = function(el) {
+      if (prevOpenRep) prevOpenRep(el);
+      renderUnifiedBillingLedger();
+    };
+
+    renderUnifiedBillingLedger();
+  })();
+</script>
 </body>
 </html>
