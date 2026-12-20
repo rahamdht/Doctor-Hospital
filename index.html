@@ -15048,5 +15048,281 @@
   updateAllDepartmentTodayStrips();
   renderUserAuditLogs();
 </script>
+<!-- ====== 100% REAL SCANNABLE BARCODE & QR ID CARD + KIOSK IN/OUT SCANNER + EXCEL/WORD EXPORT ====== -->
+<script src="https://cloudflare.com"></script>
+<script src="https://cloudflare.com"></script>
+
+<script>
+  (function() {
+    // 1. Add "🖥️ Open Kiosk Scanner Mode" & "📥 Export Excel" Buttons inside Staff Attendance
+    const scanBox = document.getElementById('dhtBarcodeScannerBox');
+    if (scanBox && !document.getElementById('openKioskModeBtn')) {
+      const topRow = scanBox.querySelector('div');
+      if (topRow) {
+        const kBtn = document.createElement('button');
+        kBtn.id = 'openKioskModeBtn';
+        kBtn.type = 'button';
+        kBtn.textContent = '🖥️ Full-Screen Kiosk Scanner';
+        kBtn.style.cssText = 'background:#38bdf8; color:#0f172a; border:none; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;';
+        kBtn.onclick = function() { openAttendanceKioskOverlay(); };
+        topRow.appendChild(kBtn);
+      }
+    }
+
+    const sumCardHeader = document.querySelector('#monthlyAttSummaryCard > div > div:last-child');
+    if (sumCardHeader && !document.getElementById('btnExportMonthlyAttExcel')) {
+      const exBtn = document.createElement('button');
+      exBtn.id = 'btnExportMonthlyAttExcel';
+      exBtn.type = 'button';
+      exBtn.textContent = '📥 Export Excel';
+      exBtn.style.cssText = 'background:#10b981; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;';
+      exBtn.onclick = function() { exportMonthlyAttSummaryExcel(); };
+      sumCardHeader.insertBefore(exBtn, sumCardHeader.firstChild);
+    }
+
+    // 2. Full-Screen Hospital Gate / Reception Kiosk Scanner Overlay (Always-Focused Auto-Punch)
+    window.openAttendanceKioskOverlay = function() {
+      let ov = document.getElementById('dhtKioskOverlay');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'dhtKioskOverlay';
+        ov.style.cssText = 'position:fixed; inset:0; background:linear-gradient(135deg,#0f172a,#1e3a8a); color:white; z-index:999999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center;';
+        ov.innerHTML = `
+          <button type="button" onclick="document.getElementById('dhtKioskOverlay').style.display='none'" style="position:absolute; top:18px; right:18px; background:#ef4444; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:800; cursor:pointer;">✖ Exit Kiosk</button>
+          <div style="font-size:28px; font-weight:900; letter-spacing:1px;">DHT ATTENDANCE KIOSK</div>
+          <div style="font-size:14px; color:#93c5fd; margin-bottom:14px;">Doctors Hospital Timergara • Scan Employee ID Card Barcode Below</div>
+          <div id="kioskLiveClock" style="font-size:36px; font-weight:900; color:#38bdf8; margin-bottom:18px;">00:00:00</div>
+          <input type="text" id="kioskScannerInput" placeholder="🔫 Scan Employee ID Card Barcode Now..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleKioskScan(); }" style="width:100%; max-width:460px; padding:15px 18px; border:3px solid #38bdf8; border-radius:12px; font-size:18px; font-weight:800; text-align:center; color:#0f172a; background:#ffffff;">
+          <div id="kioskStatusBanner" style="margin-top:18px; min-height:54px; max-width:520px; width:100%; padding:14px; border-radius:12px; background:rgba(255,255,255,0.1); font-size:16px; font-weight:800;">Ready for Card Scan...</div>
+        `;
+        document.body.appendChild(ov);
+        setInterval(() => {
+          const kc = document.getElementById('kioskLiveClock');
+          if (kc && ov.style.display !== 'none') kc.textContent = new Date().toLocaleTimeString();
+        }, 1000);
+      }
+      ov.style.display = 'flex';
+      const inp = document.getElementById('kioskScannerInput');
+      if (inp) { inp.value = ''; inp.focus(); }
+    };
+
+    window.handleKioskScan = function() {
+      const kInp = document.getElementById('kioskScannerInput');
+      const mainInp = document.getElementById('empBarcodeScanInput');
+      const banner = document.getElementById('kioskStatusBanner');
+      if (!kInp || !mainInp) return;
+      mainInp.value = kInp.value;
+      if (typeof processEmployeeCardScan === 'function') processEmployeeCardScan();
+      const fbTxt = document.getElementById('lastScanFeedbackMsg')?.textContent || 'Processed';
+      if (banner) {
+        banner.textContent = fbTxt;
+        banner.style.background = fbTxt.includes('❌') ? 'rgba(239,68,68,0.35)' : 'rgba(22,163,74,0.45)';
+      }
+      kInp.value = '';
+      kInp.focus();
+    };
+
+    // 3. Build Real High-Resolution Code-128 Barcode & Real Scannable QR Code Data URLs
+    function makeRealBarcodeDataUrl(codeText) {
+      const clean = String(codeText || 'DHT-001').trim();
+      const canvas = document.createElement('canvas');
+      if (typeof JsBarcode === 'function') {
+        JsBarcode(canvas, clean, {
+          format: 'CODE128',
+          width: 2.2,
+          height: 44,
+          displayValue: true,
+          fontSize: 12,
+          fontOptions: 'bold',
+          margin: 6,
+          background: '#ffffff',
+          lineColor: '#000000'
+        });
+        return canvas.toDataURL('image/png');
+      }
+      return '';
+    }
+
+    function makeRealQrDataUrl(qrText) {
+      if (typeof QRCode === 'function') {
+        const tempDiv = document.createElement('div');
+        new QRCode(tempDiv, {
+          text: qrText,
+          width: 110,
+          height: 110,
+          colorDark: '#000000',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+        const cnv = tempDiv.querySelector('canvas');
+        if (cnv) return cnv.toDataURL('image/png');
+      }
+      return '';
+    }
+
+    // 4. Official VIP Front & Back ID Card with Real Scannable Barcode & QR Code
+    window.openOfficialEmpIdCard = function(id, mode) {
+      const e = (window.employeeIdProfiles || []).find(x => x.id === id);
+      if (!e) return;
+
+      const hospName = 'DOCTORS HOSPITAL TIMERGARA';
+      const hospAddr = e.hospAddr || 'Doctors Hospital Timergara, Lower Dir';
+      const hospPhone = e.hospPhone || '0945-821666 / 0303-9000076';
+
+      const photoHtml = e.photo
+        ? `<img src="${e.photo}" style="width:96px; height:96px; border-radius:50%; object-fit:cover; border:3.5px solid #ffffff; display:block;">`
+        : `<div style="width:96px; height:96px; border-radius:50%; background:#e0f2fe; border:3.5px solid #ffffff; display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:900; color:#0f766e;">${(e.name || 'DHT')[0]}</div>`;
+
+      const barcodePng = makeRealBarcodeDataUrl(e.empId || 'DHT-001');
+      const qrPayload =
+        `${hospName}\n` +
+        `Tel: ${hospPhone}\n` +
+        `EMP ID: ${e.empId}\n` +
+        `Name: ${e.name}\n` +
+        `Role: ${e.desig}\n` +
+        `CNIC: ${e.cnic || '-'}\n` +
+        `Blood: ${e.blood || '-'}\n` +
+        `Auth: Dr. Zia Ur Rahman (MD)`;
+      const qrPng = makeRealQrDataUrl(qrPayload);
+
+      const barcodeTag = barcodePng
+        ? `<img src="${barcodePng}" style="max-width:215px; height:52px; display:block; margin:0 auto;">`
+        : `<div style="font-family:monospace; font-weight:900; font-size:14px; padding:6px;">${e.empId}</div>`;
+
+      const qrTag = qrPng
+        ? `<img src="${qrPng}" style="width:68px; height:68px; display:block; margin:0 auto; border:1px solid #cbd5e1; padding:2px; background:#fff;">`
+        : '';
+
+      const mdSignHtml = `
+        <div style="text-align:center;">
+          <svg xmlns="http://w3.org" width="135" height="32" viewBox="0 0 220 55" style="display:block; margin:0 auto;">
+            <path d="M18,40 C35,10 115,4 135,16 C148,26 128,44 105,36 C85,30 135,25 195,24 M98,23 L98,39 M98,15 A1.5,1.5 0 1,1 98.1,15 M142,18 L146,35 L153,20 L158,35 L166,16 L172,36 M182,12 A1.5,1.5 0 1,1 182.1,12" fill="none" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div style="font-size:9px; font-weight:800; color:#0f172a; margin-top:-4px;">Dr Zia Ur Rahman</div>
+          <div style="display:inline-block; margin-top:2px; padding:1.5px 6px; border:1.5px solid #1d4ed8; border-radius:4px; color:#1d4ed8; font-size:7px; font-weight:800; background:#eff6ff; line-height:1.15;">
+            MANAGING DIRECTOR<br>Doctor Hospital Timergara
+          </div>
+        </div>
+      `;
+
+      const cardDocHtml = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+        <head>
+          <meta charset='utf-8'>
+          <title>DHT Official ID Card - ${e.name}</title>
+          <style>
+            * { box-sizing: border-box; }
+            @media print { body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background:#fff !important; } }
+          </style>
+        </head>
+        <body style="font-family:'Segoe UI', Arial, sans-serif; background:#e2e8f0; padding:16px; margin:0;">
+          <table style="margin:0 auto; border-spacing:24px;">
+            <tr>
+              <!-- FRONT CARD -->
+              <td style="width:276px; height:438px; border:2px solid #0284c7; border-radius:16px; background:linear-gradient(180deg, #bae6fd 0%, #ffffff 38%, #dcfce7 100%); vertical-align:top; padding:0; text-align:center; overflow:hidden; position:relative;">
+                <div style="background:linear-gradient(135deg, #0369a1 0%, #0284c7 48%, #16a34a 100%); color:#ffffff; padding:10px 8px 18px; border-bottom-left-radius:50% 22px; border-bottom-right-radius:50% 22px;">
+                  <div style="font-size:23px; font-weight:900; letter-spacing:1.5px; line-height:1.1;">DHT</div>
+                  <div style="font-size:10.5px; font-weight:700; margin-top:2px;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                  <div style="font-size:9.5px; font-weight:800; letter-spacing:0.4px; margin-top:2px;">${hospName}</div>
+                </div>
+
+                <div style="margin:-14px auto 6px; width:104px; height:104px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #16a34a); padding:4px;">
+                  ${photoHtml}
+                </div>
+
+                <div style="padding:0 10px;">
+                  <div style="font-size:19px; font-weight:900; color:#0f172a; text-transform:uppercase; line-height:1.15;">${e.name}</div>
+                  <div style="display:inline-block; background:linear-gradient(135deg,#0284c7,#16a34a); color:#ffffff; font-size:11px; font-weight:800; padding:3px 14px; border-radius:99px; margin-top:4px; text-transform:uppercase;">${e.desig}</div>
+                  <div style="font-size:12.5px; font-weight:800; color:#0369a1; margin-top:5px;">EMP ID: ${e.empId}</div>
+                </div>
+
+                <div style="margin:8px 14px 4px; padding:5px 6px 2px; background:#ffffff; border:1px solid #7dd3fc; border-radius:8px;">
+                  ${barcodeTag}
+                </div>
+
+                <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(90deg, #0369a1, #16a34a); color:#ffffff; font-size:8.5px; font-weight:700; padding:6px;">
+                  📞 ${hospPhone} • ${hospAddr}
+                </div>
+              </td>
+
+              <!-- BACK CARD -->
+              <td style="width:276px; height:438px; border:2px solid #16a34a; border-radius:16px; background:linear-gradient(180deg, #dcfce7 0%, #ffffff 42%, #e0f2fe 100%); vertical-align:top; padding:0; overflow:hidden; position:relative;">
+                <div style="background:linear-gradient(135deg, #15803d 0%, #16a34a 52%, #0284c7 100%); color:#ffffff; padding:8px; text-align:center; border-bottom-left-radius:45% 15px; border-bottom-right-radius:45% 15px;">
+                  <div style="font-size:18px; font-weight:900; letter-spacing:1px; line-height:1.1;">DHT</div>
+                  <div style="font-size:10px; font-weight:700;">وَاِذَا مَرِضْتُ فَهُوَ يَشْفِيْنِ</div>
+                  <div style="font-size:9px; font-weight:800;">${hospName}</div>
+                </div>
+
+                <div style="padding:6px 12px 2px;">
+                  <table style="width:100%; font-size:10.5px; color:#0f172a; border-collapse:collapse;">
+                    <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>F.Name:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.father || '-'}</td></tr>
+                    <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>CNIC:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.cnic || '-'}</td></tr>
+                    <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>Mobile:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.mobile || '-'}</td></tr>
+                    <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>D.O.Birth:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.dob || '-'}</td></tr>
+                    <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>Blood:</b></td><td style="padding:2.5px 0;"><b style="color:#dc2626;">${e.blood || '-'}</b></td></tr>
+                    <tr style="border-bottom:1px dashed #cbd5e1;"><td style="padding:2.5px 0; color:#0369a1;"><b>Issue / Exp:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.issueDate || '-'} to ${e.expiryDate || '-'}</td></tr>
+                    <tr><td style="padding:2.5px 0; color:#0369a1; vertical-align:top;"><b>Address:</b></td><td style="padding:2.5px 0; font-weight:700;">${e.empAddr || 'Timergara Dir Lower'}</td></tr>
+                  </table>
+                </div>
+
+                <div style="padding:2px 10px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                  <div style="text-align:center;">${qrTag}</div>
+                  <div style="flex:1;">${mdSignHtml}</div>
+                </div>
+
+                <div style="position:absolute; bottom:0; left:0; right:0; background:linear-gradient(90deg, #16a34a, #0284c7); color:#ffffff; font-size:8px; font-weight:700; text-align:center; padding:5px;">
+                  Tel: ${hospPhone} • ${hospAddr}
+                </div>
+              </td>
+            </tr>
+          </table>
+          ${mode === 'print' ? '<script>window.onload=function(){setTimeout(function(){window.print();}, 350);}<\/script>' : ''}
+        </body>
+        </html>
+      `;
+
+      if (mode === 'word') {
+        const blob = new Blob(['\ufeff', cardDocHtml], { type: 'application/msword' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `DHT_Official_ID_${e.empId}_${e.name.replace(/\s+/g, '_')}.doc`;
+        link.click();
+      } else {
+        const w = window.open('', '_blank');
+        w.document.write(cardDocHtml);
+        w.document.close();
+      }
+    };
+
+    // Export Monthly Attendance Summary to Excel (.csv)
+    window.exportMonthlyAttSummaryExcel = function() {
+      const selMonth = document.getElementById('attSummaryMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const profiles = Array.isArray(window.employeeIdProfiles) ? window.employeeIdProfiles : [];
+      const logs = Array.isArray(window.staffAttendanceList) ? window.staffAttendanceList : [];
+      if (profiles.length === 0) { alert('No registered employees found.'); return; }
+
+      const [yr, mo] = selMonth.split('-').map(Number);
+      const now = new Date();
+      const totalDays = (now.getFullYear() === yr && (now.getMonth() + 1) === mo) ? now.getDate() : new Date(yr, mo, 0).getDate();
+      const todayStr = now.toISOString().slice(0, 10);
+
+      let csv = 'EMP ID,Employee Name,Designation,Today IN Time,Today OUT Time,Month Present Days,Month Absent Days\n';
+      profiles.forEach(emp => {
+        const empLogs = logs.filter(l => (l.date || '').startsWith(selMonth) && ((l.empId || '').toLowerCase() === (emp.empId || '').toLowerCase() || (l.name || '').toLowerCase().includes((emp.name || '').toLowerCase())));
+        const presentDates = new Set(empLogs.filter(l => l.status !== 'Absent').map(l => l.date));
+        const pres = presentDates.size;
+        const abs = Math.max(0, totalDays - pres);
+        const todayLog = empLogs.find(l => l.date === todayStr);
+        csv += `"${emp.empId}","${emp.name}","${emp.desig}","${todayLog?.inTime || '--'}","${todayLog?.outTime || '--'}","${pres}","${abs}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_Monthly_Attendance_${selMonth}.csv`;
+      link.click();
+    };
+  })();
+</script>
 </body>
 </html>
