@@ -14566,5 +14566,186 @@
     }
   };
 </script>
+<!-- ====== MASTER REAL-TIME 1.5-SECOND CLOUD SYNC ENGINE (NO OVERWRITE, INSTANT LIVE UPDATE) ====== -->
+<script>
+  (function() {
+    // 1. Kill every old background interval from previous patches
+    for (let i = 1; i < 999999; i++) { window.clearInterval(i); }
+
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const LIVE_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const ALL_SYNC_KEYS = [
+      'dh_patients',
+      'dh_doctors',
+      'dh_staff',
+      'dh_pharm_stock',
+      'dh_pharm_sales',
+      'dh_staff_attendance',
+      'dh_xray_sales',
+      'dh_emp_profiles',
+      'dh_xray_rates',
+      'dh_ota_staff',
+      'dh_anes_staff',
+      'dh_super_hospitals'
+    ];
+
+    let isUploading = false;
+    let isDownloading = false;
+    let lastLocalChangeTs = Number(localStorage.getItem('dh_last_local_ts') || '0');
+    let lastAppliedCloudTs = 0;
+
+    // Update Topbar Pill + Add Manual "🔄 Sync Now" Button
+    function setMasterPill(txt, bg, col) {
+      let b = document.getElementById('cloudSyncBadge');
+      if (!b) {
+        const tb = document.querySelector('.topbar');
+        if (tb) {
+          b = document.createElement('span');
+          b.id = 'cloudSyncBadge';
+          const ub = document.getElementById('activeUserBadge');
+          if (ub) ub.insertAdjacentElement('beforebegin', b);
+        }
+      }
+      if (b) {
+        b.textContent = txt;
+        b.style.cssText = `font-size:11px;font-weight:800;padding:4px 10px;border-radius:99px;background:${bg};color:${col};cursor:pointer;white-space:nowrap;`;
+        b.title = 'Click to force instant sync across all devices';
+        b.onclick = function() { forceSyncNow(); };
+      }
+    }
+
+    function reloadAllAppArraysFromStorage() {
+      try {
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+        if (typeof walkInXraySales !== 'undefined') window.walkInXraySales = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]');
+        if (typeof employeeIdProfiles !== 'undefined') window.employeeIdProfiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+        if (typeof refreshDoctorDropdown === 'function') refreshDoctorDropdown();
+        if (typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+        if (typeof renderPharmAdmittedBoard === 'function') renderPharmAdmittedBoard();
+        if (typeof renderRadiologyBoard === 'function') renderRadiologyBoard();
+        if (typeof renderXrayPaymentLedger === 'function') renderXrayPaymentLedger();
+        if (typeof renderPostponedRegister === 'function') renderPostponedRegister();
+        if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+        if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+        if (typeof renderUnifiedBillingLedger === 'function') renderUnifiedBillingLedger();
+        if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard();
+      } catch (e) {}
+    }
+
+    function sendCloudXHR(method, url, jsonObj, cb) {
+      const x = new XMLHttpRequest();
+      x.open(method, url, true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.onreadystatechange = function() {
+        if (x.readyState === 4) cb(x.status, x.responseText);
+      };
+      x.onerror = function() { cb(0, ''); };
+      x.send(jsonObj ? JSON.stringify(jsonObj) : null);
+    }
+
+    // Push local changes immediately to Firebase
+    function instantPushToCloud() {
+      if (isDownloading) return;
+      isUploading = true;
+      setMasterPill('☁️ Saving Live...', '#fef3c7', '#b45309');
+
+      const nowTs = Date.now();
+      lastLocalChangeTs = nowTs;
+      rawStorageSet('dh_last_local_ts', String(nowTs));
+
+      const payload = { updatedAt: nowTs };
+      ALL_SYNC_KEYS.forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          try { payload[k] = JSON.parse(raw); } catch (e) {}
+        }
+      });
+
+      sendCloudXHR('PATCH', LIVE_CLOUD_URL, payload, function(status) {
+        isUploading = false;
+        if (status >= 200 && status < 300) {
+          lastAppliedCloudTs = nowTs;
+          setMasterPill('☁️ Live Synced', '#dcfce7', '#15803d');
+        } else {
+          setMasterPill('⚠️ Retry Sync', '#fee2e2', '#dc2626');
+        }
+      });
+    }
+
+    // Pull latest data from Firebase every 1.5 seconds
+    function instantPullFromCloud(initialLoad) {
+      if (isUploading) return;
+      sendCloudXHR('GET', LIVE_CLOUD_URL + '?nocache=' + Date.now(), null, function(status, resp) {
+        if (status < 200 || status >= 300) return;
+        let data = null;
+        try { data = JSON.parse(resp); } catch (e) {}
+
+        if (!data || typeof data !== 'object') {
+          if (initialLoad) instantPushToCloud();
+          setMasterPill('☁️ Live Synced', '#dcfce7', '#15803d');
+          return;
+        }
+
+        const cloudTs = Number(data.updatedAt || 0);
+
+        // If local device has newer unsaved changes than cloud, push local first
+        if (initialLoad && lastLocalChangeTs > cloudTs) {
+          instantPushToCloud();
+          return;
+        }
+
+        // Only update screen if cloud has newer data than what we already displayed
+        if (cloudTs > lastAppliedCloudTs || initialLoad) {
+          isDownloading = true;
+          ALL_SYNC_KEYS.forEach(k => {
+            if (data[k] !== undefined && data[k] !== null) {
+              rawStorageSet(k, JSON.stringify(data[k]));
+            }
+          });
+          lastAppliedCloudTs = cloudTs;
+          lastLocalChangeTs = cloudTs;
+          rawStorageSet('dh_last_local_ts', String(cloudTs));
+          isDownloading = false;
+
+          reloadAllAppArraysFromStorage();
+        }
+        setMasterPill('☁️ Live Synced', '#dcfce7', '#15803d');
+      });
+    }
+
+    window.forceSyncNow = function() {
+      lastAppliedCloudTs = 0;
+      instantPullFromCloud(false);
+    };
+
+    // Intercept every localStorage.setItem cleanly at the lowest level
+    const rawStorageSet = Storage.prototype.setItem.bind(localStorage);
+    Storage.prototype.setItem = function(key, val) {
+      rawStorageSet(key, val);
+      if (ALL_SYNC_KEYS.includes(key) && !isDownloading) {
+        clearTimeout(window._instantPushDebounce);
+        window._instantPushDebounce = setTimeout(instantPushToCloud, 80);
+      }
+    };
+
+    // Start instant live sync right now and poll every 1.5 seconds
+    instantPullFromCloud(true);
+    setInterval(function() { instantPullFromCloud(false); }, 1500);
+  })();
+</script>
 </body>
 </html>
