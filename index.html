@@ -14747,5 +14747,306 @@
     setInterval(function() { instantPullFromCloud(false); }, 1500);
   })();
 </script>
+<!-- ====== DEPARTMENT TODAY SEHAT/PRIVATE COUNTERS & USER EDIT AUDIT LOG (PART 1: UI) ====== -->
+<style>
+  .dept-today-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px; background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+    border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 12px; margin-bottom: 14px;
+  }
+  .dept-today-item {
+    background: #ffffff; border-radius: 9px; padding: 10px 12px; border: 1px solid #e2e8f0;
+  }
+  .dept-today-item span { font-size: 11px; font-weight: 700; color: #64748b; display: block; }
+  .dept-today-item b { font-size: 18px; font-weight: 900; color: #0f172a; }
+</style>
+
+<script>
+  (function() {
+    // 1. Inject Today's Patients (Total, Sehat Card, Private) Bar at top of every department section
+    const targetSections = [
+      { id: 'patientsList', title: '🏥 Reception / Admissions (Today)' },
+      { id: 'pharmacySection', title: '💊 Pharmacy Department (Today)' },
+      { id: 'labSection', title: '🧪 Laboratory Department (Today)' },
+      { id: 'radiologySection', title: '🩻 X-Ray & Ultrasound Dept (Today)' },
+      { id: 'wards', title: '🛏️ Wards, Rooms & OT (Today)' },
+      { id: 'accounts', title: '💰 Accounts & Billing (Today)' }
+    ];
+
+    targetSections.forEach(sec => {
+      const el = document.getElementById(sec.id);
+      if (!el || el.querySelector('.dept-today-strip')) return;
+      const strip = document.createElement('div');
+      strip.className = 'dept-today-strip';
+      strip.setAttribute('data-dept-strip', sec.id);
+      strip.innerHTML = `
+        <div class="dept-today-item" style="border-left:4px solid #2563eb;">
+          <span>${sec.title}</span>
+          <b class="dt-total" style="color:#1e3a8a;">0 Patients</b>
+        </div>
+        <div class="dept-today-item" style="border-left:4px solid #16a34a;">
+          <span>💳 Today Sehat Card</span>
+          <b class="dt-sehat" style="color:#15803d;">0 Patients</b>
+        </div>
+        <div class="dept-today-item" style="border-left:4px solid #7c3aed;">
+          <span>🏥 Today Private</span>
+          <b class="dt-private" style="color:#6d28d9;">0 Patients</b>
+        </div>
+      `;
+      el.insertAdjacentElement('afterbegin', strip);
+    });
+
+    // 2. Add "🕵️ Activity & Edit Log" Tab in Sidebar & Section for Owner
+    const sidebar = document.getElementById('sidebar');
+    const contentDiv = document.querySelector('.content');
+    if (sidebar && contentDiv && !document.getElementById('userAuditLogSection')) {
+      const navLog = document.createElement('div');
+      navLog.className = 'nav-item';
+      navLog.id = 'navUserAuditLog';
+      navLog.innerHTML = '🕵️ Activity & Edit Log';
+      navLog.onclick = function() {
+        if (typeof switchTab === 'function') switchTab('userAuditLogSection', navLog);
+        renderUserAuditLogs();
+      };
+      sidebar.appendChild(navLog);
+
+      const sec = document.createElement('div');
+      sec.id = 'userAuditLogSection';
+      sec.className = 'section';
+      sec.innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+              <h4 style="margin:0; color:#1e3a8a;">🕵️ Staff Activity, Admission & Edit History Log</h4>
+              <small style="color:#64748b;">Tracks every user's Name, Username, Role, Exact Date/Time, and changes made in the software</small>
+            </div>
+            <button type="button" onclick="exportAuditLogsExcel()" style="background:#10b981; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">📥 Export Log Excel</button>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            <input type="date" id="auditDateFilter" onchange="renderUserAuditLogs()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+            <input type="text" id="auditSearchInput" placeholder="🔍 Search Staff Name, Username, Role, Patient MR# or Action..." oninput="renderUserAuditLogs()" style="flex:1; min-width:220px; padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+            <button type="button" onclick="document.getElementById('auditDateFilter').value=''; document.getElementById('auditSearchInput').value=''; renderUserAuditLogs();" style="background:#64748b; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">Show All</button>
+          </div>
+
+          <div style="overflow-x:auto; max-height:420px;">
+            <table style="font-size:12.5px;">
+              <thead>
+                <tr>
+                  <th>Date & Exact Time</th>
+                  <th>Staff Name</th>
+                  <th>Username & Role</th>
+                  <th>Action / Edition Performed</th>
+                </tr>
+              </thead>
+              <tbody id="userAuditLogBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      contentDiv.appendChild(sec);
+    }
+  })();
+</script>
+<!-- ====== DEPARTMENT TODAY SEHAT/PRIVATE COUNTERS & USER EDIT AUDIT LOG (PART 2: LOGIC) ====== -->
+<script>
+  window.userAuditLogs = JSON.parse(localStorage.getItem('dh_audit_logs') || '[]');
+
+  // Helper to get active logged-in user's Name, Username & Role
+  function getActiveUserDetail() {
+    const sess = (typeof currentSession !== 'undefined' && currentSession) ? currentSession : { role: 'Owner', name: 'Owner / Admin' };
+    const role = sess.role || 'Owner';
+    const name = sess.name || role;
+    let username = role.toLowerCase();
+    if (role !== 'Owner' && Array.isArray(staffList)) {
+      const st = staffList.find(s => s.role === role && s.name === name);
+      if (st && st.username) username = st.username;
+    } else if (role === 'Owner') {
+      username = 'admin_owner';
+    }
+    return { name, username, role };
+  }
+
+  // Record every action/edit with exact Date, Time, Staff Name, Username & Role
+  window.recordUserAuditAction = function(actionText) {
+    const u = getActiveUserDetail();
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10);
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    if (!Array.isArray(window.userAuditLogs)) {
+      window.userAuditLogs = JSON.parse(localStorage.getItem('dh_audit_logs') || '[]');
+    }
+
+    window.userAuditLogs.unshift({
+      id: Date.now(),
+      date: dateStr,
+      time: timeStr,
+      staffName: u.name,
+      username: u.username,
+      role: u.role,
+      action: actionText
+    });
+
+    if (window.userAuditLogs.length > 500) window.userAuditLogs.length = 500;
+    localStorage.setItem('dh_audit_logs', JSON.stringify(window.userAuditLogs));
+    renderUserAuditLogs();
+  };
+
+  // Update Today's Total, Sehat Card & Private Patient Counters inside Every Department
+  window.updateAllDepartmentTodayStrips = function() {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const allPats = Array.isArray(patients) ? patients : [];
+    const todayPats = allPats.filter(p => (p.date || '') === todayStr);
+
+    // Filter per department's own today cases
+    const deptFilterMap = {
+      patientsList: todayPats,
+      wards: todayPats.filter(p => (p.status || 'Admitted') !== 'Discharged'),
+      accounts: todayPats,
+      labSection: todayPats.filter(p => Array.isArray(p.labTests) && p.labTests.length > 0),
+      radiologySection: todayPats.filter(p => (p.xrayOrders && p.xrayOrders.trim() !== '') || Number(p.xrayCharges || 0) > 0),
+      pharmacySection: todayPats
+    };
+
+    Object.keys(deptFilterMap).forEach(secId => {
+      const strip = document.querySelector(`.dept-today-strip[data-dept-strip="${secId}"]`);
+      if (!strip) return;
+      const list = deptFilterMap[secId] || [];
+      let totalCnt = list.length;
+      let sehatCnt = list.filter(p => p.category === 'Sehat Card').length;
+      let privCnt = list.filter(p => p.category !== 'Sehat Card').length;
+
+      // Include today's walk-in X-Rays as Private in Radiology counter
+      if (secId === 'radiologySection') {
+        const walkX = (Array.isArray(window.walkInXraySales) ? window.walkInXraySales : []).filter(w => w.date === todayStr).length;
+        totalCnt += walkX;
+        privCnt += walkX;
+      }
+
+      const tEl = strip.querySelector('.dt-total');
+      const sEl = strip.querySelector('.dt-sehat');
+      const pEl = strip.querySelector('.dt-private');
+      if (tEl) tEl.textContent = `${totalCnt} Patients`;
+      if (sEl) sEl.textContent = `${sehatCnt} Sehat Card`;
+      if (pEl) pEl.textContent = `${privCnt} Private`;
+    });
+  };
+
+  // Hook into Admission, Edit Admission, Postpone, Discount, Radiology & Pharmacy Actions for Automatic Audit Trail
+  const prevSavePatAudit = window.savePatient;
+  window.savePatient = function() {
+    const oldLen = Array.isArray(patients) ? patients.length : 0;
+    if (prevSavePatAudit) prevSavePatAudit();
+    if (Array.isArray(patients) && patients.length > oldLen) {
+      const p = patients[0];
+      recordUserAuditAction(`Admitted New Patient: ${p.name} (MR#${p.mrNo || '-'}) • Category: ${p.category} • Surgery: ${p.proc}`);
+    }
+    updateAllDepartmentTodayStrips();
+  };
+
+  const prevEditSaveAudit = window.saveEditedPatientAdmission;
+  window.saveEditedPatientAdmission = function() {
+    const pid = Number(document.getElementById('editPatInternalId')?.value || 0);
+    const pBefore = (patients || []).find(x => x.id === pid);
+    const labelBefore = pBefore ? `${pBefore.name} (MR#${pBefore.mrNo || '-'})` : `ID#${pid}`;
+    if (prevEditSaveAudit) prevEditSaveAudit();
+    recordUserAuditAction(`Edited Patient Record / Tests / Surgery / Charges for: ${labelBefore}`);
+    updateAllDepartmentTodayStrips();
+  };
+
+  const prevPostponeAudit = window.postponeSehatSurgery;
+  window.postponeSehatSurgery = function(patientId) {
+    const p = (patients || []).find(x => x.id === patientId);
+    const oldCat = p ? p.category : '';
+    if (prevPostponeAudit) prevPostponeAudit(patientId);
+    if (p && oldCat === 'Sehat Card' && p.status === 'Postponed') {
+      recordUserAuditAction(`Postponed Sehat Card Surgery & Converted to Private: ${p.name} (MR#${p.mrNo || '-'}) • Reason: ${p.postponedReason}`);
+    }
+    updateAllDepartmentTodayStrips();
+  };
+
+  const prevDiscAudit = window.editPatientDiscountAndCharges;
+  window.editPatientDiscountAndCharges = function(patientId) {
+    const p = (patients || []).find(x => x.id === patientId);
+    if (prevDiscAudit) prevDiscAudit(patientId);
+    if (p) {
+      recordUserAuditAction(`Updated Bill / Discount / Advance for: ${p.name} (MR#${p.mrNo || '-'}) • Net Fee: Rs.${p.fee}`);
+    }
+    updateAllDepartmentTodayStrips();
+  };
+
+  const prevRadCompAudit = window.completeRadiologyOrder;
+  window.completeRadiologyOrder = function(id) {
+    const p = (patients || []).find(x => x.id === id);
+    if (prevRadCompAudit) prevRadCompAudit(id);
+    if (p) {
+      recordUserAuditAction(`Saved X-Ray / Ultrasound Report for: ${p.name} (MR#${p.mrNo || '-'})`);
+    }
+    updateAllDepartmentTodayStrips();
+  };
+
+  window.renderUserAuditLogs = function() {
+    const tbody = document.getElementById('userAuditLogBody');
+    if (!tbody) return;
+    const dF = document.getElementById('auditDateFilter')?.value || '';
+    const qF = (document.getElementById('auditSearchInput')?.value || '').trim().toLowerCase();
+    const list = Array.isArray(window.userAuditLogs) ? window.userAuditLogs : JSON.parse(localStorage.getItem('dh_audit_logs') || '[]');
+
+    const filtered = list.filter(item => {
+      if (dF && item.date !== dF) return false;
+      if (qF && !`${item.date} ${item.time} ${item.staffName} ${item.username} ${item.role} ${item.action}`.toLowerCase().includes(qF)) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#94a3b8; padding:16px;">No staff activity or edit logs found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(item => `
+      <tr>
+        <td><b>${item.date}</b><br><small style="color:#0369a1; font-weight:700;">🕒 ${item.time}</small></td>
+        <td><b>${item.staffName}</b></td>
+        <td><span class="pill pill-blue">${item.role}</span><br><small>User: <code>${item.username}</code></small></td>
+        <td>${item.action}</td>
+      </tr>
+    `).join('');
+  };
+
+  window.exportAuditLogsExcel = function() {
+    const list = Array.isArray(window.userAuditLogs) ? window.userAuditLogs : [];
+    if (list.length === 0) { alert('No audit logs available to export.'); return; }
+    let csv = 'Date,Time,Staff Name,Username,Role,Action Performed\n';
+    list.forEach(i => {
+      csv += `"${i.date}","${i.time}","${i.staffName}","${i.username}","${i.role}","${i.action.replace(/"/g, '""')}"\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `DHT_User_Activity_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  // Restrict Activity & Edit Log Tab to Owner & Manager Only
+  const prevPermAudit = window.applyRolePermissions;
+  window.applyRolePermissions = function(role, name) {
+    if (prevPermAudit) prevPermAudit(role, name);
+    const navEl = document.getElementById('navUserAuditLog');
+    if (navEl) {
+      navEl.style.display = ['Owner', 'Manager'].includes(role) ? 'flex' : 'none';
+    }
+    updateAllDepartmentTodayStrips();
+  };
+
+  const prevDashAudit = window.refreshDashboard;
+  window.refreshDashboard = function(filterText = '') {
+    if (prevDashAudit) prevDashAudit(filterText);
+    updateAllDepartmentTodayStrips();
+  };
+
+  updateAllDepartmentTodayStrips();
+  renderUserAuditLogs();
+</script>
 </body>
 </html>
