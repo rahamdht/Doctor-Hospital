@@ -15938,5 +15938,70 @@
     };
   })();
 </script>
+<!-- ====== REMEMBER & RESTORE EXACT ACTIVE PAGE ON REFRESH ====== -->
+<script>
+  (function() {
+    const TAB_KEY = 'dh_last_active_section';
+    const NAV_KEY = 'dh_last_active_nav_id';
+
+    // 1. Save active section every time user switches tabs
+    const origSwitchTab = window.switchTab;
+    window.switchTab = function(secId, navEl) {
+      if (origSwitchTab) origSwitchTab(secId, navEl);
+      if (secId) {
+        sessionStorage.setItem(TAB_KEY, secId);
+        if (navEl && navEl.id) sessionStorage.setItem(NAV_KEY, navEl.id);
+        else sessionStorage.removeItem(NAV_KEY);
+      }
+    };
+
+    // 2. Restore the saved page after login / role permissions apply on refresh
+    function restoreSavedActivePage() {
+      const savedSec = sessionStorage.getItem(TAB_KEY);
+      if (!savedSec || savedSec === 'dashboard') return;
+
+      const secEl = document.getElementById(savedSec);
+      if (!secEl) return;
+
+      const savedNavId = sessionStorage.getItem(NAV_KEY);
+      const navEl = savedNavId
+        ? document.getElementById(savedNavId)
+        : Array.from(document.querySelectorAll('.sidebar .nav-item')).find(n => (n.getAttribute('onclick') || '').includes(savedSec));
+
+      // Only restore if this tab is allowed/visible for the current user's role
+      if (navEl && navEl.style.display === 'none') return;
+
+      if (origSwitchTab) origSwitchTab(savedSec, navEl || null);
+
+      // Refresh data inside the restored tab
+      if (savedSec === 'patientsList' && typeof runPatTabFilter === 'function') runPatTabFilter();
+      else if (savedSec === 'pharmacySection' && typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+      else if (savedSec === 'radiologySection' && typeof renderRadiologyBoard === 'function') renderRadiologyBoard();
+      else if (savedSec === 'postponedSection' && typeof renderPostponedRegister === 'function') renderPostponedRegister();
+      else if (savedSec === 'staffAttendanceSection' && typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+      else if (savedSec === 'masterReportsSection' && typeof renderUnifiedBillingLedger === 'function') renderUnifiedBillingLedger();
+      else if (savedSec === 'userAuditLogSection' && typeof renderUserAuditLogs === 'function') renderUserAuditLogs();
+      else if (savedSec === 'superClientManagerSection' && typeof renderSuperClientsTable === 'function') renderSuperClientsTable();
+      else if (savedSec === 'doctorsStaff' && typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+    }
+
+    const prevPermRestore = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermRestore) prevPermRestore(role, name);
+      setTimeout(restoreSavedActivePage, 60);
+    };
+
+    // Clear saved tab on explicit Logout
+    const lockBtn = document.querySelector('.lock-btn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', function() {
+        sessionStorage.removeItem(TAB_KEY);
+        sessionStorage.removeItem(NAV_KEY);
+      }, true);
+    }
+
+    setTimeout(restoreSavedActivePage, 150);
+  })();
+</script>
 </body>
 </html>
