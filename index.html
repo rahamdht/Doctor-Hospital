@@ -15324,5 +15324,153 @@
     };
   })();
 </script>
+<!-- ====== V8 ENTERPRISE UI & GLASSMORPHISM UPGRADE (PRESERVES YOUR EXACT COLORS & DATA) ====== -->
+<style id="v8EnterpriseThemeStyles">
+  :root {
+    --v8-radius-lg: 16px;
+    --v8-radius-md: 11px;
+    --v8-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+    --v8-shadow-md: 0 10px 28px -6px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(99, 91, 255, 0.05);
+    --v8-border: 1px solid rgba(203, 213, 225, 0.85);
+  }
+
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+    background: #f1f5f9 !important;
+    letter-spacing: -0.01em;
+  }
+
+  /* V8 Frosted Glass Topbar */
+  .topbar {
+    background: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-bottom: 1px solid rgba(203, 213, 225, 0.9) !important;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  /* V8 Sidebar Precision Navigation */
+  .sidebar {
+    border-right: 1px solid rgba(203, 213, 225, 0.9) !important;
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.03) !important;
+  }
+  .sidebar .nav-item {
+    border-radius: var(--v8-radius-md) !important;
+    margin: 3px 8px !important;
+    padding: 10px 13px !important;
+    font-weight: 600 !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+  .sidebar .nav-item:hover {
+    transform: translateX(3px);
+  }
+  .sidebar .nav-item.active {
+    box-shadow: 0 6px 16px rgba(99, 91, 255, 0.28) !important;
+    font-weight: 800 !important;
+  }
+
+  /* V8 Enterprise Cards with Top Accent Line */
+  .card {
+    border-radius: var(--v8-radius-lg) !important;
+    border: var(--v8-border) !important;
+    box-shadow: var(--v8-shadow-md) !important;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #635bff, #0284c7, #10b981);
+    opacity: 0.85;
+  }
+
+  /* V8 KPI Boxes */
+  .dept-kpi-box, .stat-card, .kpi-card {
+    border-radius: 14px !important;
+    border: var(--v8-border) !important;
+    box-shadow: var(--v8-shadow-sm) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+  }
+  .dept-kpi-box:hover, .stat-card:hover, .kpi-card:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: var(--v8-shadow-md) !important;
+  }
+
+  /* V8 Precision Tables */
+  table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+  table thead th {
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+    color: #334155 !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    padding: 11px 10px !important;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+  }
+  table tbody tr {
+    transition: background-color 0.15s ease !important;
+  }
+  table tbody tr:hover {
+    background-color: #f8fafc !important;
+  }
+  table tbody td {
+    padding: 10px !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+  }
+
+  /* V8 Modern Inputs, Selects & Buttons */
+  input[type="text"], input[type="number"], input[type="date"], input[type="month"], input[type="password"], select, textarea {
+    border-radius: 10px !important;
+    border: 1.5px solid #cbd5e1 !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none !important;
+    border-color: #635bff !important;
+    box-shadow: 0 0 0 3.5px rgba(99, 91, 255, 0.14) !important;
+  }
+  button {
+    border-radius: 10px !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease !important;
+  }
+  button:hover {
+    filter: brightness(1.04);
+  }
+  button:active {
+    transform: scale(0.98);
+  }
+
+  /* V8 Status Pills */
+  .pill {
+    border-radius: 999px !important;
+    padding: 3px 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.2px !important;
+  }
+</style>
+
+<script>
+  (function() {
+    // Add subtle V8 Enterprise Edition tag in topbar if not present
+    const topbar = document.querySelector('.topbar');
+    if (topbar && !document.getElementById('v8EditionBadge')) {
+      const v8Tag = document.createElement('span');
+      v8Tag.id = 'v8EditionBadge';
+      v8Tag.textContent = 'V8 ENTERPRISE UI';
+      v8Tag.style.cssText = 'font-size:10px; font-weight:800; letter-spacing:0.6px; padding:3px 9px; border-radius:99px; background:#eef2ff; color:#4f46e5; border:1px solid #c7d2fe;';
+      const syncPill = document.getElementById('cloudSyncBadge');
+      if (syncPill) syncPill.insertAdjacentElement('beforebegin', v8Tag);
+    }
+  })();
+</script>
 </body>
 </html>
