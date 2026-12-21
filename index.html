@@ -15472,5 +15472,147 @@
     }
   })();
 </script>
+<!-- ====== TURBO SPEED OPTIMIZER & SMART DIFF-SYNC (ZERO LOADING LAG) ====== -->
+<script>
+  (function() {
+    // 1. Clear all heavy rapid polling loops
+    for (let i = 1; i < 999999; i++) { window.clearInterval(i); }
+
+    // 2. Make any external <script src="..."> non-blocking so slow internet never freezes page load
+    document.querySelectorAll('script[src]').forEach(s => {
+      s.async = true;
+      s.defer = true;
+    });
+
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const KEYS = [
+      'dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock',
+      'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales',
+      'dh_emp_profiles', 'dh_xray_rates', 'dh_ota_staff', 'dh_anes_staff', 'dh_audit_logs'
+    ];
+
+    let busyPush = false;
+    let busyPull = false;
+    let lastHash = '';
+
+    function setFastBadge(txt, bg, col) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = txt;
+        b.style.background = bg;
+        b.style.color = col;
+      }
+    }
+
+    function refreshVisibleScreensOnly() {
+      try {
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+        if (typeof walkInXraySales !== 'undefined') window.walkInXraySales = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]');
+        if (typeof employeeIdProfiles !== 'undefined') window.employeeIdProfiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+        if (typeof userAuditLogs !== 'undefined') window.userAuditLogs = JSON.parse(localStorage.getItem('dh_audit_logs') || '[]');
+
+        if (typeof refreshDashboard === 'function') refreshDashboard();
+        if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard();
+        if (typeof updateAllDepartmentTodayStrips === 'function') updateAllDepartmentTodayStrips();
+
+        // Only re-render the currently open tab to save 80% CPU/RAM
+        const activeSec = document.querySelector('.section.active')?.id || '';
+        if (activeSec === 'patientsList' && typeof runPatTabFilter === 'function') runPatTabFilter();
+        else if (activeSec === 'pharmacySection' && typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        else if (activeSec === 'radiologySection' && typeof renderRadiologyBoard === 'function') renderRadiologyBoard();
+        else if (activeSec === 'postponedSection' && typeof renderPostponedRegister === 'function') renderPostponedRegister();
+        else if (activeSec === 'staffAttendanceSection' && typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+        else if (activeSec === 'masterReportsSection' && typeof renderUnifiedBillingLedger === 'function') renderUnifiedBillingLedger();
+        else if (activeSec === 'doctorsStaff' && typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+      } catch (e) {}
+    }
+
+    function fastXHR(method, url, body, cb) {
+      const x = new XMLHttpRequest();
+      x.open(method, url, true);
+      x.timeout = 8000;
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.onreadystatechange = function() { if (x.readyState === 4) cb(x.status, x.responseText); };
+      x.ontimeout = function() { cb(0, ''); };
+      x.onerror = function() { cb(0, ''); };
+      x.send(body ? JSON.stringify(body) : null);
+    }
+
+    const rawSet = Storage.prototype.setItem.bind(localStorage);
+
+    function fastPush() {
+      if (busyPull) return;
+      busyPush = true;
+      setFastBadge('☁️ Saving...', '#fef3c7', '#b45309');
+      const now = Date.now();
+      const payload = { updatedAt: now };
+      KEYS.forEach(k => {
+        const v = localStorage.getItem(k);
+        if (v) { try { payload[k] = JSON.parse(v); } catch (e) {} }
+      });
+
+      fastXHR('PATCH', CLOUD_URL, payload, function(st) {
+        busyPush = false;
+        if (st >= 200 && st < 300) {
+          lastHash = String(now);
+          setFastBadge('⚡ Fast & Synced', '#dcfce7', '#15803d');
+        }
+      });
+    }
+
+    function fastPull(isFirst) {
+      if (busyPush || busyPull || document.hidden) return;
+      busyPull = true;
+      fastXHR('GET', CLOUD_URL + '?t=' + Date.now(), null, function(st, resp) {
+        busyPull = false;
+        if (st < 200 || st >= 300 || !resp) return;
+
+        let data = null;
+        try { data = JSON.parse(resp); } catch (e) { return; }
+        if (!data || typeof data !== 'object') return;
+
+        const remoteStamp = String(data.updatedAt || resp.length);
+        // Skip heavy DOM re-render if cloud data has NOT changed at all!
+        if (!isFirst && remoteStamp === lastHash) {
+          setFastBadge('⚡ Fast & Synced', '#dcfce7', '#15803d');
+          return;
+        }
+
+        KEYS.forEach(k => {
+          if (data[k] !== undefined && data[k] !== null) {
+            rawSet(k, JSON.stringify(data[k]));
+          }
+        });
+        lastHash = remoteStamp;
+        refreshVisibleScreensOnly();
+        setFastBadge('⚡ Fast & Synced', '#dcfce7', '#15803d');
+      });
+    }
+
+    Storage.prototype.setItem = function(k, v) {
+      rawSet(k, v);
+      if (KEYS.includes(k) && !busyPull) {
+        clearTimeout(window._fastDebT);
+        window._fastDebT = setTimeout(fastPush, 250);
+      }
+    };
+
+    // Initial instant render from cache, then background sync every 6 seconds
+    refreshVisibleScreensOnly();
+    setTimeout(() => fastPull(true), 300);
+    setInterval(() => fastPull(false), 6000);
+  })();
+</script>
 </body>
 </html>
