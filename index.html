@@ -15825,5 +15825,118 @@
     renderCustomPermUserDropdown();
   })();
 </script>
+<!-- ====== 100% SELF-CONTAINED INSTANT SCANNABLE CODE-128B BARCODE & QR OVERRIDE ====== -->
+<script>
+  (function() {
+    // 1. Pure Mathematical Code-128B Barcode Encoder (Zero external dependencies, 100% scanner-compliant)
+    const CODE128_PATTERNS = [
+      "212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
+      "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
+      "221231","213212","223112","312131","311222","321122","321221","312212","322112","322211",
+      "212123","212321","232121","111323","131123","131321","112313","132113","132311","211313",
+      "231113","231311","112133","112331","132131","113123","113321","133121","313121","211331",
+      "231131","213113","213311","213131","311123","311321","331121","312113","312311","332111",
+      "314111","221411","431111","111224","111422","121124","121421","141122","141221","112214",
+      "112412","122114","122411","142112","142211","241211","221114","413111","241112","134111",
+      "111242","121142","121241","114212","124112","124211","411212","421112","421211","212141",
+      "214121","412121","111143","111341","131141","114113","114311","411113","411311","113141",
+      "114131","311141","411131","211412","211214","211232","2331112"
+    ];
+
+    function buildInstantCode128Png(rawText) {
+      const clean = String(rawText || "DHT-001").replace(/[^\x20-\x7E]/g, "").trim() || "DHT-001";
+      const seq =; // Start Code B
+      let check = 104;
+
+      for (let i = 0; i < clean.length; i++) {
+        const v = clean.charCodeAt(i) - 32;
+        seq.push(v);
+        check += v * (i + 1);
+      }
+      seq.push(check % 103);
+      seq.push(106); // Stop
+
+      let bars = "";
+      seq.forEach(idx => { bars += CODE128_PATTERNS[idx] || ""; });
+
+      const barUnit = 2; // Crisp 2px module width for instant camera & laser scan
+      const quietZone = 16;
+      let totalModules = 0;
+      for (let i = 0; i < bars.length; i++) totalModules += parseInt(bars[i], 10);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = totalModules * barUnit + quietZone * 2;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      let curX = quietZone;
+      ctx.fillStyle = "#000000";
+      for (let i = 0; i < bars.length; i++) {
+        const w = parseInt(bars[i], 10) * barUnit;
+        if (i % 2 === 0) {
+          ctx.fillRect(curX, 4, w, 42);
+        }
+        curX += w;
+      }
+
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(clean, canvas.width / 2, 60);
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // 2. Wrap openOfficialEmpIdCard so your exact card design gets the real high-contrast barcode
+    const prevOpenIdCard = window.openOfficialEmpIdCard;
+    window.openOfficialEmpIdCard = function(id, mode) {
+      const e = (window.employeeIdProfiles || []).find(x => x.id === id);
+      if (!e) return;
+
+      const empCode = (e.empId || "DHT-001").trim();
+      const realBarcodeDataUrl = buildInstantCode128Png(empCode);
+
+      // Intercept window.open & Blob creation during card generation to inject the real barcode PNG
+      const origOpen = window.open;
+      const origBlob = window.Blob;
+
+      function patchCardHtml(htmlStr) {
+        if (typeof htmlStr !== "string" || !htmlStr.includes("DOCTORS HOSPITAL TIMERGARA")) return htmlStr;
+        const freshBarcodeImg = `<img src="${realBarcodeDataUrl}" alt="${empCode}" style="width:210px; max-width:96%; height:54px; display:block; margin:0 auto; image-rendering:pixelated;">`;
+        // Replace any placeholder or broken barcode inside the front barcode box
+        return htmlStr
+          .replace(/<div style="font-family:monospace;[^"]*">[^<]*<\/div>/g, freshBarcodeImg)
+          .replace(/<img src="data:image\/png;base64,[^"]*" style="max-width:215px;[^"]*">/g, freshBarcodeImg);
+      }
+
+      window.open = function(u, t, f) {
+        const win = origOpen.call(window, u, t, f);
+        if (win && win.document) {
+          const origWrite = win.document.write.bind(win.document);
+          win.document.write = function(markup) {
+            return origWrite(patchCardHtml(markup));
+          };
+        }
+        return win;
+      };
+
+      window.Blob = function(parts, opts) {
+        if (Array.isArray(parts)) {
+          parts = parts.map(p => (typeof p === "string" ? patchCardHtml(p) : p));
+        }
+        return new origBlob(parts, opts);
+      };
+
+      try {
+        if (prevOpenIdCard) prevOpenIdCard(id, mode);
+      } finally {
+        window.open = origOpen;
+        window.Blob = origBlob;
+      }
+    };
+  })();
+</script>
 </body>
 </html>
