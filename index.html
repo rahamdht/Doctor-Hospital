@@ -15614,5 +15614,216 @@
     setInterval(() => fastPull(false), 6000);
   })();
 </script>
+<!-- ====== CUSTOM STAFF & DOCTOR DEPARTMENT PERMISSIONS MANAGER (ENGLISH UI + CLOUD SYNC) ====== -->
+<script>
+  (function() {
+    const ALL_MODULES = [
+      { key: 'dashboard', label: '📊 Dashboard' },
+      { key: 'addPatient', label: '➕ Admit Patient' },
+      { key: 'patientsList', label: '👥 Patients Record' },
+      { key: 'postponedSection', label: '⏸️ Postponed Cases' },
+      { key: 'wards', label: '🛏️ Wards & Beds' },
+      { key: 'pharmacySection', label: '💊 Pharmacy' },
+      { key: 'labSection', label: '🧪 Laboratory' },
+      { key: 'radiologySection', label: '🩻 X-Ray & USG' },
+      { key: 'accounts', label: '💰 Accounts' },
+      { key: 'masterReportsSection', label: '📑 All Reports' },
+      { key: 'staffAttendanceSection', label: '🕒 Attendance' },
+      { key: 'doctorsStaff', label: '👨‍⚕️ Doctors & Staff' }
+    ];
+
+    window.customUserPermissionsMap = JSON.parse(localStorage.getItem('dh_custom_user_perms') || '{}');
+
+    // 1. Inject Custom Permission Matrix Card inside Doctors & Staff Section (#doctorsStaff)
+    const docStaffSec = document.getElementById('doctorsStaff');
+    if (docStaffSec && !document.getElementById('customRolePermCard')) {
+      const card = document.createElement('div');
+      card.id = 'customRolePermCard';
+      card.className = 'card';
+      card.style.marginTop = '16px';
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h4 style="margin:0; color:#1e3a8a;">🔐 Staff & Doctor Department Access Permissions</h4>
+            <small style="color:#64748b;">Select any Staff or Doctor and tick which departments & actions they are allowed to view or edit</small>
+          </div>
+          <button type="button" onclick="renderCustomPermUserDropdown()" style="background:#e0e7ff; color:#1e3a8a; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">🔄 Refresh Staff List</button>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
+          <div style="flex:1; min-width:220px;">
+            <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Select Staff / Doctor Account:</label>
+            <select id="permTargetUserSelect" onchange="loadSelectedUserPermCheckboxes()" style="width:100%; padding:8px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:13px; font-weight:700;"></select>
+          </div>
+          <div style="display:flex; gap:8px; align-items:flex-end;">
+            <button type="button" onclick="toggleAllPermBoxes(true)" style="background:#0284c7; color:white; border:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">☑️ Select All</button>
+            <button type="button" onclick="toggleAllPermBoxes(false)" style="background:#64748b; color:white; border:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">⬜ Clear All</button>
+          </div>
+        </div>
+
+        <div id="permCheckboxesGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; margin-bottom:12px;"></div>
+
+        <div style="display:flex; gap:16px; flex-wrap:wrap; background:#fefce8; border:1px solid #fde047; padding:10px 12px; border-radius:9px; margin-bottom:12px;">
+          <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:800; color:#854d0e; cursor:pointer;">
+            <input type="checkbox" id="permCanEditChk" checked style="width:16px; height:16px; accent-color:#16a34a;">
+            ✏️ Allow Editing Records & Reports
+          </label>
+          <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; font-weight:800; color:#991b1b; cursor:pointer;">
+            <input type="checkbox" id="permCanDeleteChk" style="width:16px; height:16px; accent-color:#dc2626;">
+            🗑️ Allow Deleting Records
+          </label>
+        </div>
+
+        <button type="button" onclick="saveSelectedUserPermissions()" style="background:#16a34a; color:white; border:none; padding:10px 18px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer;">💾 Save Staff Permissions</button>
+      `;
+      docStaffSec.appendChild(card);
+    }
+
+    // 2. Also allow Doctor Accounts to log in cleanly via Login Screen
+    const loginRoleSel = document.getElementById('loginRoleSelect');
+    if (loginRoleSel && !Array.from(loginRoleSel.options).some(o => o.value === 'Doctor')) {
+      const opt = document.createElement('option');
+      opt.value = 'Doctor';
+      opt.textContent = '🩺 Consultant Doctor Portal';
+      loginRoleSel.appendChild(opt);
+    }
+
+    window.renderCustomPermUserDropdown = function() {
+      const sel = document.getElementById('permTargetUserSelect');
+      if (!sel) return;
+      const stList = Array.isArray(staffList) ? staffList : JSON.parse(localStorage.getItem('dh_staff') || '[]');
+      const docList = Array.isArray(doctorsList) ? doctorsList : JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+
+      let opts = '';
+      stList.forEach(s => {
+        const key = `${s.role}::${(s.username || s.name || '').trim().toLowerCase()}`;
+        opts += `<option value="${key}">${s.name} (${s.role} — User: ${s.username || '-'})</option>`;
+      });
+      docList.forEach(d => {
+        const dName = d.name || d;
+        const key = `Doctor::${String(dName).trim().toLowerCase()}`;
+        opts += `<option value="${key}">Dr. ${dName} (Consultant Doctor)</option>`;
+      });
+
+      sel.innerHTML = opts || '<option value="">No Staff or Doctors added yet</option>';
+      loadSelectedUserPermCheckboxes();
+    };
+
+    window.loadSelectedUserPermCheckboxes = function() {
+      const grid = document.getElementById('permCheckboxesGrid');
+      const userKey = document.getElementById('permTargetUserSelect')?.value || '';
+      if (!grid) return;
+
+      const saved = (window.customUserPermissionsMap || {})[userKey];
+      const allowedList = saved ? saved.modules : ALL_MODULES.map(m => m.key);
+
+      grid.innerHTML = ALL_MODULES.map(m => {
+        const isChk = allowedList.includes(m.key) ? 'checked' : '';
+        return `
+          <label style="display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; font-size:12.5px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" class="custom-mod-chk" value="${m.key}" ${isChk} style="width:16px; height:16px; accent-color:#635bff;">
+            ${m.label}
+          </label>
+        `;
+      }).join('');
+
+      const editChk = document.getElementById('permCanEditChk');
+      const delChk = document.getElementById('permCanDeleteChk');
+      if (editChk) editChk.checked = saved ? (saved.canEdit !== false) : true;
+      if (delChk) delChk.checked = saved ? (saved.canDelete === true) : false;
+    };
+
+    window.toggleAllPermBoxes = function(state) {
+      document.querySelectorAll('.custom-mod-chk').forEach(c => { c.checked = state; });
+    };
+
+    window.saveSelectedUserPermissions = function() {
+      const sel = document.getElementById('permTargetUserSelect');
+      const userKey = sel?.value || '';
+      if (!userKey) { alert('Please select a Staff or Doctor account first.'); return; }
+
+      const selectedMods = Array.from(document.querySelectorAll('.custom-mod-chk:checked')).map(c => c.value);
+      const canEdit = document.getElementById('permCanEditChk')?.checked !== false;
+      const canDelete = document.getElementById('permCanDeleteChk')?.checked === true;
+
+      window.customUserPermissionsMap[userKey] = {
+        modules: selectedMods,
+        canEdit: canEdit,
+        canDelete: canDelete
+      };
+
+      localStorage.setItem('dh_custom_user_perms', JSON.stringify(window.customUserPermissionsMap));
+      const label = sel.options[sel.selectedIndex]?.textContent || userKey;
+      alert(`Permissions saved and synced for:\n${label}\n\nAllowed Departments: ${selectedMods.length}`);
+    };
+
+    // 3. Enforce Custom Permissions Whenever Any Staff or Doctor Logs In
+    function enforceSavedCustomPermissions(role, name) {
+      if (role === 'Owner') return;
+
+      const map = JSON.parse(localStorage.getItem('dh_custom_user_perms') || '{}');
+      const stList = Array.isArray(staffList) ? staffList : JSON.parse(localStorage.getItem('dh_staff') || '[]');
+      const matchedSt = stList.find(s => s.role === role && s.name === name);
+      const userToken = (matchedSt?.username || name || '').trim().toLowerCase();
+      const lookupKey = `${role}::${userToken}`;
+
+      const rule = map[lookupKey];
+      if (!rule) return;
+
+      const allowed = rule.modules || [];
+      let firstAllowedNav = null;
+      let firstAllowedSec = null;
+
+      document.querySelectorAll('.sidebar .nav-item').forEach(nav => {
+        if (nav.id === 'navHospitalSetup' || nav.id === 'navSuperClientMgr') {
+          nav.style.display = 'none';
+          return;
+        }
+        const oc = nav.getAttribute('onclick') || '';
+        const id = nav.id || '';
+        const matchedMod = allowed.find(modKey => oc.includes(modKey) || id.toLowerCase().includes(modKey.toLowerCase()));
+        if (matchedMod) {
+          nav.style.display = 'flex';
+          if (!firstAllowedNav) {
+            firstAllowedNav = nav;
+            firstAllowedSec = matchedMod;
+          }
+        } else {
+          nav.style.display = 'none';
+        }
+      });
+
+      // Enforce Edit / Delete restrictions if Owner disabled them for this user
+      document.querySelectorAll('button').forEach(btn => {
+        const txt = (btn.textContent || '').toLowerCase();
+        const oc = (btn.getAttribute('onclick') || '').toLowerCase();
+        if (!rule.canDelete && (txt.includes('delete') || txt.includes('🗑️') || oc.includes('delete'))) {
+          btn.style.display = 'none';
+        }
+        if (!rule.canEdit && (txt.includes('edit') || txt.includes('✏️') || txt.includes('postpone'))) {
+          btn.style.display = 'none';
+        }
+      });
+
+      if (firstAllowedSec && typeof switchTab === 'function') {
+        switchTab(firstAllowedSec, firstAllowedNav);
+      }
+    }
+
+    const prevPermCustom = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermCustom) prevPermCustom(role, name);
+      enforceSavedCustomPermissions(role, name);
+    };
+
+    const prevRenderDocSt = window.renderDoctorsAndStaff;
+    window.renderDoctorsAndStaff = function() {
+      if (prevRenderDocSt) prevRenderDocSt();
+      renderCustomPermUserDropdown();
+    };
+
+    renderCustomPermUserDropdown();
+  })();
+</script>
 </body>
 </html>
