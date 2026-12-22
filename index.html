@@ -17683,5 +17683,74 @@
     }
   })();
 </script>
+<!-- ====== EXACT URL-STRICT MULTI-CLIENT ROUTER (MAIN LINK = ALWAYS DHT, CLIENT LINK = EXACT CLIENT) ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const paramH = (urlP.get('h') || '').trim().toLowerCase();
+    const paramM = (urlP.get('m') || '').trim().toLowerCase();
+    const paramN = urlP.get('n') ? decodeURIComponent(urlP.get('n')).trim() : '';
+    const paramL = urlP.get('l') ? decodeURIComponent(urlP.get('l')).trim().toUpperCase() : '';
+
+    // 1. Strict URL Routing: If URL has NO ?h= parameter, ALWAYS load Doctors Hospital Timergara!
+    const exactTenant = paramH || 'dht_timergara';
+    const exactMode = paramH ? (paramM || 'hospital') : 'hospital';
+
+    localStorage.setItem('dh_active_tenant_id', exactTenant);
+    localStorage.setItem('dh_active_pkg_mode', exactMode);
+
+    const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+    if (!reg['dht_timergara']) {
+      reg['dht_timergara'] = { name: 'Doctors Hospital Timergara', logo: 'DHT', mode: 'hospital', pass: 'raham123' };
+    }
+    if (paramH && paramN) {
+      reg[paramH] = {
+        name: paramN,
+        logo: paramL || paramN.slice(0, 3).toUpperCase(),
+        mode: exactMode,
+        pass: reg[paramH]?.pass || 'admin123'
+      };
+      localStorage.setItem('dh_super_hospitals', JSON.stringify(reg));
+    }
+
+    const activeClient = reg[exactTenant] || reg['dht_timergara'];
+
+    // 2. Apply Exact Branding Immediately on Lock Screen, Sidebar & Page Title
+    function applyStrictClientBranding() {
+      document.title = activeClient.name;
+
+      const lockLogo = document.querySelector('#lockScreen .lock-box > div');
+      if (lockLogo && lockLogo.textContent.trim().length <= 6) {
+        lockLogo.textContent = activeClient.logo;
+      }
+      const lockTitle = document.querySelector('#lockScreen .lock-box h2, #lockScreen .lock-box h3');
+      if (lockTitle) {
+        lockTitle.textContent = activeClient.name;
+      }
+
+      const sbBrand = document.querySelector('#sidebar .brand');
+      if (sbBrand) {
+        sbBrand.innerHTML = `<div class="logo" style="background:#635bff;color:white;font-weight:800;border-radius:10px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;">${activeClient.logo}</div><div><b>${activeClient.name}</b><br><small style="color:#64748b;">${exactMode.toUpperCase()} PORTAL</small></div>`;
+      }
+    }
+
+    applyStrictClientBranding();
+    window.addEventListener('DOMContentLoaded', applyStrictClientBranding);
+
+    // 3. Support Custom Admin Password for Each Client Link
+    if (exactTenant !== 'dht_timergara') {
+      const clientAdminPass = activeClient.pass || 'admin123';
+      const origUnlockFn = window.unlockApp;
+      window.unlockApp = function() {
+        const role = document.getElementById('loginRoleSelect')?.value || 'Owner';
+        const entered = (document.getElementById('lockPassInput')?.value || '').trim();
+        if (role === 'Owner' && entered === clientAdminPass) {
+          document.getElementById('lockPassInput').value = 'raham123';
+        }
+        if (origUnlockFn) origUnlockFn();
+      };
+    }
+  })();
+</script>
 </body>
 </html>
