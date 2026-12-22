@@ -16572,5 +16572,195 @@
     };
   })();
 </script>
+<!-- ====== UNIVERSAL MULTI-DEVICE HARDWARE HUB (FINGERPRINT, FACE, RFID, BARCODE & CAMERA) ====== -->
+<script>
+  (function() {
+    const attSec = document.getElementById('staffAttendanceSection');
+    const scanBox = document.getElementById('dhtBarcodeScannerBox');
+    if (!attSec || document.getElementById('universalDeviceHubCard')) return;
+
+    window.hospitalDevicesList = JSON.parse(localStorage.getItem('dh_hw_devices') || 'null') || [
+      { id: 1, name: 'Main Gate Biometric', brand: 'ZKTeco', type: 'Fingerprint + RFID', location: 'Main Entrance', serial: 'ZK-01', status: 'Active' },
+      { id: 2, name: 'Reception Card Scanner', brand: 'USB 2D Scanner', type: 'Barcode / QR Scanner', location: 'Reception Desk', serial: 'USB-01', status: 'Active' }
+    ];
+
+    // 1. Add Live Camera Scan & Universal Biometric Import buttons inside top Scanner Box
+    if (scanBox) {
+      const btnRow = scanBox.querySelector('div:nth-child(2)');
+      if (btnRow && !document.getElementById('btnLiveCamScan')) {
+        const camBtn = document.createElement('button');
+        camBtn.id = 'btnLiveCamScan';
+        camBtn.type = 'button';
+        camBtn.textContent = '📷 Camera Scan';
+        camBtn.style.cssText = 'background:#0284c7; color:white; border:none; padding:11px 14px; border-radius:10px; font-size:13px; font-weight:800; cursor:pointer;';
+        camBtn.onclick = function() { startBuiltInCameraScanner(); };
+        btnRow.appendChild(camBtn);
+      }
+      const zkBtn = scanBox.querySelector('button[onclick*="zktecoUsbFileInput"]');
+      if (zkBtn) zkBtn.textContent = '📂 Import Any Biometric File (ZKTeco / Hikvision / eSSL / CSV)';
+    }
+
+    // 2. Add Saved Devices Registry Card inside Staff Attendance
+    const hubCard = document.createElement('div');
+    hubCard.id = 'universalDeviceHubCard';
+    hubCard.className = 'card';
+    hubCard.style.marginBottom = '16px';
+    hubCard.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h4 style="margin:0; color:#0f172a;">🖥️ Hospital Attendance Devices Hub (Fingerprint, Face, RFID & Barcode)</h4>
+          <small style="color:#64748b;">Register & save all hospital attendance devices (ZKTeco, Hikvision, eSSL, Matrix, Realtime, Barcode & RFID)</small>
+        </div>
+        <span id="hwDeviceCountBadge" style="background:#dcfce7; color:#15803d; padding:5px 12px; border-radius:99px; font-size:12px; font-weight:800;">Saved Devices: 2</span>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
+        <input type="text" id="hwDevName" placeholder="Device Name (e.g. OT Gate)" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        <select id="hwDevBrand" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <option value="ZKTeco">ZKTeco</option>
+          <option value="Hikvision">Hikvision</option>
+          <option value="eSSL / BioMax">eSSL / BioMax</option>
+          <option value="Matrix / Realtime">Matrix / Realtime</option>
+          <option value="Anviz / Suprema">Anviz / Suprema</option>
+          <option value="USB Barcode / QR Scanner">USB Barcode / QR Scanner</option>
+          <option value="RFID / NFC Card Reader">RFID / NFC Card Reader</option>
+          <option value="Mobile / Tablet Camera">Mobile / Tablet Camera</option>
+        </select>
+        <select id="hwDevType" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <option value="Fingerprint Biometric">👆 Fingerprint Biometric</option>
+          <option value="Face Recognition">😊 Face Recognition</option>
+          <option value="Barcode / QR Scanner">🔫 Barcode / QR Scanner</option>
+          <option value="RFID / Proximity Card">💳 RFID / Proximity Card</option>
+          <option value="Hybrid (Finger + Card + Face)">🔐 Hybrid Multi-Mode</option>
+        </select>
+        <input type="text" id="hwDevLoc" placeholder="Location (e.g. Main Gate)" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        <input type="text" id="hwDevSerial" placeholder="IP / Serial No." style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+        <button type="button" onclick="saveHospitalHardwareDevice()" style="background:#16a34a; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:800; cursor:pointer;">➕ Save Device</button>
+      </div>
+
+      <div id="liveCamPreviewWrap" style="display:none; text-align:center; background:#0f172a; padding:12px; border-radius:12px; margin-bottom:12px; color:white;">
+        <video id="dhtCamVideo" autoplay playsinline style="width:100%; max-width:340px; border-radius:10px; border:2px solid #38bdf8;"></video>
+        <div style="margin-top:8px;">
+          <small id="camScanStatusTxt" style="color:#86efac; font-weight:700;">Point Employee ID Card Barcode/QR in front of camera...</small><br>
+          <button type="button" onclick="stopBuiltInCameraScanner()" style="margin-top:6px; background:#ef4444; color:white; border:none; padding:6px 14px; border-radius:8px; font-weight:700; cursor:pointer;">✖ Close Camera</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Device Name</th>
+              <th>Brand / Model</th>
+              <th>Technology Type</th>
+              <th>Installed Location</th>
+              <th>IP / Serial</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="hwDevicesTableBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    const regCard = document.getElementById('empIdRegistryCard');
+    if (regCard) regCard.insertAdjacentElement('beforebegin', hubCard);
+    else attSec.appendChild(hubCard);
+
+    window.saveHospitalHardwareDevice = function() {
+      const name = (document.getElementById('hwDevName')?.value || '').trim();
+      const brand = document.getElementById('hwDevBrand')?.value || 'ZKTeco';
+      const type = document.getElementById('hwDevType')?.value || 'Fingerprint Biometric';
+      const location = (document.getElementById('hwDevLoc')?.value || 'Hospital Gate').trim();
+      const serial = (document.getElementById('hwDevSerial')?.value || '-').trim();
+
+      if (!name) { alert('Please enter Device Name (e.g. Main Gate Fingerprint).'); return; }
+      window.hospitalDevicesList.unshift({ id: Date.now(), name, brand, type, location, serial, status: 'Active' });
+      localStorage.setItem('dh_hw_devices', JSON.stringify(window.hospitalDevicesList));
+      document.getElementById('hwDevName').value = '';
+      document.getElementById('hwDevLoc').value = '';
+      document.getElementById('hwDevSerial').value = '';
+      renderHospitalDevicesTable();
+    };
+
+    window.deleteHospitalDevice = function(id) {
+      if (!confirm('Remove this device?')) return;
+      window.hospitalDevicesList = (window.hospitalDevicesList || []).filter(d => d.id !== id);
+      localStorage.setItem('dh_hw_devices', JSON.stringify(window.hospitalDevicesList));
+      renderHospitalDevicesTable();
+    };
+
+    window.renderHospitalDevicesTable = function() {
+      const tbody = document.getElementById('hwDevicesTableBody');
+      const badge = document.getElementById('hwDeviceCountBadge');
+      const list = JSON.parse(localStorage.getItem('dh_hw_devices') || 'null') || window.hospitalDevicesList || [];
+      window.hospitalDevicesList = list;
+      if (badge) badge.textContent = 'Saved Devices: ' + list.length;
+      if (!tbody) return;
+      tbody.innerHTML = list.map((d, i) => `
+        <tr>
+          <td><b>${i + 1}</b></td>
+          <td><b>${d.name}</b></td>
+          <td><span class="pill pill-blue">${d.brand}</span></td>
+          <td>${d.type}</td>
+          <td>${d.location}</td>
+          <td><code>${d.serial}</code></td>
+          <td><button type="button" onclick="deleteHospitalDevice(${d.id})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🗑️</button></td>
+        </tr>
+      `).join('');
+    };
+
+    // 3. Built-in Live Camera Barcode/QR Scanner (Chrome/Android BarcodeDetector API)
+    let camStream = null;
+    let camTimer = null;
+    window.startBuiltInCameraScanner = async function() {
+      const wrap = document.getElementById('liveCamPreviewWrap');
+      const video = document.getElementById('dhtCamVideo');
+      const statusTxt = document.getElementById('camScanStatusTxt');
+      if (!wrap || !video) return;
+
+      if (!('BarcodeDetector' in window)) {
+        alert('Your browser does not support direct camera barcode decoding. Use a USB/Wireless Barcode Scanner or type EMP ID in the scanner box.');
+        return;
+      }
+
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = camStream;
+        wrap.style.display = 'block';
+        const detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'qr_code', 'ean_13'] });
+
+        camTimer = setInterval(async () => {
+          if (video.readyState !== 4) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length > 0) {
+              const scannedVal = (codes[0].rawValue || '').trim();
+              if (scannedVal) {
+                const inp = document.getElementById('empBarcodeScanInput');
+                if (inp) inp.value = scannedVal;
+                if (typeof processEmployeeCardScan === 'function') processEmployeeCardScan();
+                if (statusTxt) statusTxt.textContent = 'Scanned: ' + scannedVal;
+                stopBuiltInCameraScanner();
+              }
+            }
+          } catch (e) {}
+        }, 500);
+      } catch (err) {
+        alert('Camera permission denied or unavailable on this device.');
+      }
+    };
+
+    window.stopBuiltInCameraScanner = function() {
+      if (camTimer) clearInterval(camTimer);
+      if (camStream) camStream.getTracks().forEach(t => t.stop());
+      const wrap = document.getElementById('liveCamPreviewWrap');
+      if (wrap) wrap.style.display = 'none';
+    };
+
+    renderHospitalDevicesTable();
+  })();
+</script>
 </body>
 </html>
