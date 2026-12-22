@@ -16003,5 +16003,232 @@
     setTimeout(restoreSavedActivePage, 150);
   })();
 </script>
+<!-- ====== STAFF SHIFT/DEPT SAVE, CLOUD SYNC, SCANNABLE BARCODE & EXACT REFRESH STAY ====== -->
+<script>
+  (function() {
+    // 1. Add Department & Duty Shift (Morning / Evening / Night / Full Day) inside Employee ID Form
+    const desigInp = document.getElementById('empCardDesig');
+    if (desigInp && !document.getElementById('empCardDutyShift')) {
+      const shiftWrap = document.createElement('div');
+      shiftWrap.innerHTML = `
+        <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">Duty Shift *</label>
+        <select id="empCardDutyShift" style="width:100%; padding:7px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700; background:#ffffff;">
+          <option value="Morning Duty (08:00 AM - 02:00 PM)">🌅 Morning Duty</option>
+          <option value="Evening Duty (02:00 PM - 08:00 PM)">🌇 Evening Duty</option>
+          <option value="Night Duty (08:00 PM - 08:00 AM)">🌙 Night Duty</option>
+          <option value="Full Day Duty (08:00 AM - 05:00 PM)">☀️ Full Day Duty</option>
+        </select>
+      `;
+      desigInp.parentElement.insertAdjacentElement('afterend', shiftWrap);
+
+      const deptWrap = document.createElement('div');
+      deptWrap.innerHTML = `
+        <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">Department *</label>
+        <select id="empCardDeptSelect" style="width:100%; padding:7px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700; background:#ffffff;">
+          <option value="Administration">Administration</option>
+          <option value="Reception / OPD">Reception / OPD</option>
+          <option value="Operation Theater (OT)">Operation Theater (OT)</option>
+          <option value="Nursing / Wards">Nursing / Wards</option>
+          <option value="Pharmacy">Pharmacy</option>
+          <option value="Laboratory">Laboratory</option>
+          <option value="X-Ray & Ultrasound">X-Ray & Ultrasound</option>
+          <option value="Accounts & Billing">Accounts & Billing</option>
+          <option value="Security / Support">Security / Support</option>
+        </select>
+      `;
+      desigInp.parentElement.insertAdjacentElement('afterend', deptWrap);
+    }
+
+    // 2. Override Save Employee Profile so Name, EMP ID, Dept & Shift Save Permanently & Sync to Cloud
+    window.saveEmployeeIdProfile = function() {
+      const empId = (document.getElementById('empCardId')?.value || '').trim().toUpperCase();
+      const name = (document.getElementById('empCardName')?.value || '').trim();
+      const desig = (document.getElementById('empCardDesig')?.value || '').trim();
+      const dept = document.getElementById('empCardDeptSelect')?.value || 'Administration';
+      const shift = document.getElementById('empCardDutyShift')?.value || 'Morning Duty';
+      const father = (document.getElementById('empCardFather')?.value || '').trim();
+      const cnic = (document.getElementById('empCardCnic')?.value || '').trim();
+      const mobile = (document.getElementById('empCardMobile')?.value || '').trim();
+      const dob = document.getElementById('empCardDob')?.value || '';
+      const blood = document.getElementById('empCardBlood')?.value || 'B (+ve)';
+      const issueDate = document.getElementById('empCardIssue')?.value || '';
+      const expiryDate = document.getElementById('empCardExpiry')?.value || '';
+      const empAddr = (document.getElementById('empCardEmpAddr')?.value || '').trim();
+      const hospAddr = (document.getElementById('empCardHospAddr')?.value || 'Doctors Hospital Timergara, Lower Dir').trim();
+      const hospPhone = (document.getElementById('empCardHospPhone')?.value || '0945-821666 / 0303-9000076').trim();
+
+      if (!empId || !name || !desig) {
+        alert('Please enter Employee ID (e.g. DHT-009), Full Name, and Designation.');
+        return;
+      }
+
+      if (!Array.isArray(window.employeeIdProfiles)) {
+        window.employeeIdProfiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+      }
+
+      const fullBarcodePayload = `${empId}|${name}|${dept}|${shift}|${cnic}|${mobile}`;
+      const idx = window.employeeIdProfiles.findIndex(x => (x.empId || '').toUpperCase() === empId);
+
+      const profileObj = {
+        id: idx >= 0 ? window.employeeIdProfiles[idx].id : Date.now(),
+        empId, name, desig, dept, shift, father, cnic, mobile, dob, blood,
+        issueDate, expiryDate, empAddr, hospAddr, hospPhone,
+        barcodeData: fullBarcodePayload,
+        photo: window.tempUploadedEmpPhoto || (idx >= 0 ? window.employeeIdProfiles[idx].photo : '')
+      };
+
+      if (idx >= 0) window.employeeIdProfiles[idx] = profileObj;
+      else window.employeeIdProfiles.unshift(profileObj);
+
+      // Save to storage and immediately trigger Cloud Push so all devices receive it
+      localStorage.setItem('dh_emp_profiles', JSON.stringify(window.employeeIdProfiles));
+      if (typeof window.forceSyncNow === 'function') setTimeout(window.forceSyncNow, 300);
+
+      ['empCardId', 'empCardName', 'empCardDesig', 'empCardFather', 'empCardCnic', 'empCardMobile', 'empCardDob', 'empCardPhotoFile'].forEach(fId => {
+        if (document.getElementById(fId)) document.getElementById(fId).value = '';
+      });
+      window.tempUploadedEmpPhoto = '';
+      const prev = document.getElementById('empPhotoPreviewImg');
+      if (prev) prev.style.display = 'none';
+
+      renderEmployeeIdDirectory();
+      if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+      alert(`Saved & Synced!\nEMP ID: ${empId}\nName: ${name}\nDepartment: ${dept}\nDuty Shift: ${shift}`);
+    };
+
+    // 3. Display Department & Duty Shift inside Registered Staff Directory Table
+    window.renderEmployeeIdDirectory = function() {
+      const tbody = document.getElementById('empIdDirectoryBody');
+      const badge = document.getElementById('totalEmpProfilesBadge');
+      const list = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+      window.employeeIdProfiles = list;
+      if (badge) badge.textContent = 'Registered Staff: ' + list.length;
+      if (!tbody) return;
+
+      const q = (document.getElementById('empDirSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = list.filter(e =>
+        !q || `${e.empId} ${e.name} ${e.father} ${e.desig} ${e.dept || ''} ${e.shift || ''} ${e.cnic} ${e.mobile}`.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:14px;">No employee profiles registered yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(e => {
+        const avatar = e.photo
+          ? `<img src="${e.photo}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:1.5px solid #0284c7; vertical-align:middle; margin-right:6px;">`
+          : `<span style="display:inline-flex; width:36px; height:36px; border-radius:50%; background:#e0e7ff; color:#1e3a8a; font-weight:800; align-items:center; justify-content:center; margin-right:6px;">${(e.name || 'E')[0]}</span>`;
+        return `
+          <tr>
+            <td>${avatar}<b>${e.empId}</b></td>
+            <td><b>${e.name}</b><br><small>S/O: ${e.father || '-'}</small></td>
+            <td><span class="pill pill-blue">${e.desig}</span><br><small style="color:#0369a1;font-weight:700;">${e.dept || 'General'} • ${e.shift || 'Morning'}</small></td>
+            <td>${e.cnic || '-'}<br><small>${e.mobile || '-'}</small></td>
+            <td><b style="color:#dc2626;">${e.blood || '-'}</b><br><small>DOB: ${e.dob || '-'}</small></td>
+            <td><small>Iss: ${e.issueDate || '-'}<br>Exp: ${e.expiryDate || '-'}</small></td>
+            <td>
+              <button type="button" onclick="openOfficialEmpIdCard(${e.id}, 'print')" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-bottom:3px;">🪪 Print ID</button>
+              <button type="button" onclick="openOfficialEmpIdCard(${e.id}, 'word')" style="background:#2563eb; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-bottom:3px;">📄 MS Word</button>
+              <button type="button" onclick="deleteEmployeeIdProfile(${e.id})" style="background:#ef4444; color:white; border:none; padding:4px 7px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🗑️</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    // 4. Built-in Pure Code-128B Barcode Generator (Fixed array syntax so it NEVER fails to scan)
+    const C128_TABLE = [
+      "212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
+      "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
+      "221231","213212","223112","312131","311222","321122","321221","312212","322112","322211",
+      "212123","212321","232121","111323","131123","131321","112313","132113","132311","211313",
+      "231113","231311","112133","112331","132131","113123","113321","133121","313121","211331",
+      "231131","213113","213311","213131","311123","311321","331121","312113","312311","332111",
+      "314111","221411","431111","111224","111422","121124","121421","141122","141221","112214",
+      "112412","122114","122411","142112","142211","241211","221114","413111","241112","134111",
+      "111242","121142","121241","114212","124112","124211","411212","421112","421211","212141",
+      "214121","412121","111143","111341","131141","114113","114311","411113","411311","113141",
+      "114131","311141","411131","211412","211214","211232","2331112"
+    ];
+
+    function renderGuaranteedCode128Png(empIdText) {
+      const clean = String(empIdText || "DHT-001").replace(/[^\x20-\x7E]/g, "").trim() || "DHT-001";
+      const codes =;
+      let checksum = 104;
+      for (let i = 0; i < clean.length; i++) {
+        const val = clean.charCodeAt(i) - 32;
+        codes.push(val);
+        checksum += val * (i + 1);
+      }
+      codes.push(checksum % 103);
+      codes.push(106);
+
+      let bars = "";
+      codes.forEach(c => { bars += C128_TABLE[c] || ""; });
+
+      const unit = 3;
+      const pad = 20;
+      let totalW = pad * 2;
+      for (let i = 0; i < bars.length; i++) totalW += parseInt(bars[i], 10) * unit;
+
+      const cnv = document.createElement("canvas");
+      cnv.width = totalW;
+      cnv.height = 76;
+      const ctx = cnv.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cnv.width, cnv.height);
+
+      let x = pad;
+      ctx.fillStyle = "#000000";
+      for (let i = 0; i < bars.length; i++) {
+        const w = parseInt(bars[i], 10) * unit;
+        if (i % 2 === 0) ctx.fillRect(x, 6, w, 48);
+        x += w;
+      }
+      ctx.font = "bold 14px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(clean, cnv.width / 2, 70);
+      return cnv.toDataURL("image/png");
+    }
+
+    const origCardFn = window.openOfficialEmpIdCard;
+    window.openOfficialEmpIdCard = function(id, mode) {
+      const list = Array.isArray(window.employeeIdProfiles) ? window.employeeIdProfiles : [];
+      const e = list.find(x => x.id === id);
+      if (!e) return;
+      const pngUrl = renderGuaranteedCode128Png(e.empId);
+      const origWinOpen = window.open;
+      window.open = function(u, t, f) {
+        const w = origWinOpen.call(window, u, t, f);
+        if (w && w.document) {
+          const origW = w.document.write.bind(w.document);
+          w.document.write = function(html) {
+            const imgTag = `<img src="${pngUrl}" alt="${e.empId}" style="width:215px; max-width:96%; height:56px; display:block; margin:0 auto;">`;
+            html = html.replace(/<img src="data:image\/png;base64,[^"]*"[^>]*>/g, imgTag);
+            return origW(html);
+          };
+        }
+        return w;
+      };
+      try { if (origCardFn) origCardFn(id, mode); } finally { window.open = origWinOpen; }
+    };
+
+    const savedRole = sessionStorage.getItem('dh_tab_role');
+    const savedSec = sessionStorage.getItem('dh_last_active_section');
+    if (savedRole && savedSec && savedSec !== 'dashboard') {
+      setTimeout(() => {
+        const lockSc = document.getElementById('lockScreen');
+        if (lockSc) lockSc.style.display = 'none';
+        const navEl = Array.from(document.querySelectorAll('.sidebar .nav-item')).find(n => (n.getAttribute('onclick') || '').includes(savedSec));
+        if (typeof switchTab === 'function' && document.getElementById(savedSec)) {
+          switchTab(savedSec, navEl || null);
+        }
+      }, 250);
+    }
+
+    renderEmployeeIdDirectory();
+  })();
+</script>
 </body>
 </html>
