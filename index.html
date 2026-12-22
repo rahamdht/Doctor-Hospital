@@ -17527,5 +17527,105 @@
     renderCustomPermUserDropdown();
   })();
 </script>
+<!-- ====== GLASSY FLOATING NAVIGATION TABS & SPOTLIGHT GLOW (PRESERVES ORIGINAL COLORS) ====== -->
+<style id="glassySpotlightNavV5">
+  /* Frosted Glass Capsule Container for Sidebar Navigation */
+  .sidebar {
+    background: rgba(255, 255, 255, 0.78) !important;
+    backdrop-filter: blur(18px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.65) !important;
+    box-shadow: 0 12px 35px rgba(15, 23, 42, 0.08) !important;
+  }
+
+  /* Glassy Pill Navigation Items with Spotlight Beam */
+  .sidebar .nav-item {
+    position: relative !important;
+    border-radius: 999px !important;
+    margin: 5px 10px !important;
+    padding: 11px 16px !important;
+    background: rgba(248, 250, 252, 0.55) !important;
+    border: 1px solid rgba(203, 213, 225, 0.6) !important;
+    backdrop-filter: blur(10px) !important;
+    overflow: hidden !important;
+    transition: all 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  }
+
+  /* Top Glowing Light Line (Spotlight Source) */
+  .sidebar .nav-item::before {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 22% !important;
+    right: 22% !important;
+    height: 3px !important;
+    border-radius: 99px !important;
+    background: linear-gradient(90deg, transparent, #635bff, #38bdf8, transparent) !important;
+    opacity: 0 !important;
+    transition: opacity 0.25s ease !important;
+  }
+
+  /* Soft Spotlight Cone Glow on Hover & Active */
+  .sidebar .nav-item::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 10% !important;
+    right: 10% !important;
+    height: 100% !important;
+    background: radial-gradient(ellipse at top, rgba(99, 91, 255, 0.24) 0%, transparent 72%) !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 0.25s ease !important;
+  }
+
+  .sidebar .nav-item:hover {
+    transform: translateY(-2px) scale(1.015) !important;
+    border-color: rgba(99, 91, 255, 0.45) !important;
+    box-shadow: 0 8px 20px rgba(99, 91, 255, 0.14) !important;
+  }
+  .sidebar .nav-item:hover::before,
+  .sidebar .nav-item:hover::after {
+    opacity: 1 !important;
+  }
+
+  /* Elevated Floating Active Tab (Keeps your exact Indigo/Blue brand color) */
+  .sidebar .nav-item.active {
+    background: linear-gradient(135deg, rgba(99, 91, 255, 0.94), rgba(79, 70, 229, 0.96)) !important;
+    color: #ffffff !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+    transform: translateY(-3px) scale(1.03) !important;
+    box-shadow:
+      0 10px 24px -4px rgba(99, 91, 255, 0.45),
+      inset 0 2px 6px rgba(255, 255, 255, 0.35) !important;
+  }
+  .sidebar .nav-item.active::before {
+    background: linear-gradient(90deg, transparent, #ffffff, #a5f3fc, transparent) !important;
+    opacity: 1 !important;
+  }
+  .sidebar .nav-item.active::after {
+    background: radial-gradient(ellipse at top, rgba(255, 255, 255, 0.32) 0%, transparent 70%) !important;
+    opacity: 1 !important;
+  }
+
+  /* Mobile Horizontal Glassy Floating Capsule Ribbon */
+  @media (max-width: 820px) {
+    .sidebar {
+      border-radius: 999px !important;
+      margin: 8px 10px !important;
+      padding: 6px 8px !important;
+      background: rgba(255, 255, 255, 0.82) !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.75) !important;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14) !important;
+    }
+    .sidebar .nav-item {
+      margin: 0 4px !important;
+      padding: 8px 14px !important;
+    }
+    .sidebar .nav-item.active {
+      transform: translateY(-5px) scale(1.05) !important;
+    }
+  }
+</style>
 </body>
 </html>
