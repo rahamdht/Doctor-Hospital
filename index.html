@@ -16371,5 +16371,206 @@
     setInterval(backgroundPull, 8000);
   })();
 </script>
+<!-- ====== ZKTECO FINGERPRINT IMPORT + BARCODE + PERMANENT STAFF SHIFT REGISTRATION ====== -->
+<script>
+  (function() {
+    const attSec = document.getElementById('staffAttendanceSection');
+    const scanBox = document.getElementById('dhtBarcodeScannerBox');
+    if (!attSec) return;
+
+    // 1. Add ZKTeco Fingerprint Machine Import Bar right inside Scanner Box
+    if (scanBox && !document.getElementById('zktecoImportRow')) {
+      const zkDiv = document.createElement('div');
+      zkDiv.id = 'zktecoImportRow';
+      zkDiv.style.cssText = 'margin-top:12px; padding-top:12px; border-top:1px dashed rgba(255,255,255,0.3); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;';
+      zkDiv.innerHTML = `
+        <div>
+          <b style="font-size:13px; color:#fde047;">👆 ZKTeco Biometric Fingerprint / RFID Machine Sync</b><br>
+          <small style="color:#cbd5e1;">Upload USB attendance file (.dat / .txt / .csv) from your ZKTeco machine to auto-import IN & OUT times</small>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="file" id="zktecoUsbFileInput" accept=".dat,.txt,.csv,.xls" style="display:none;" onchange="importZKTecoFingerprintFile(this)">
+          <button type="button" onclick="document.getElementById('zktecoUsbFileInput').click()" style="background:#f59e0b; color:#0f172a; border:none; padding:9px 15px; border-radius:9px; font-size:12.5px; font-weight:800; cursor:pointer;">👆 Import ZKTeco Fingerprint File</button>
+        </div>
+      `;
+      scanBox.appendChild(zkDiv);
+    }
+
+    // 2. Ensure Department & Duty Shift (Morning / Evening / Night / Full Day) Inputs Always Exist & Save Cleanly
+    const desigInp = document.getElementById('empCardDesig');
+    if (desigInp && !document.getElementById('empCardDutyShift')) {
+      const shiftBox = document.createElement('div');
+      shiftBox.innerHTML = `
+        <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">Duty Shift *</label>
+        <select id="empCardDutyShift" style="width:100%; padding:7px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700; background:#ffffff;">
+          <option value="Morning Duty">🌅 Morning Duty</option>
+          <option value="Evening Duty">🌇 Evening Duty</option>
+          <option value="Night Duty">🌙 Night Duty</option>
+          <option value="Full Day Duty">☀️ Full Day Duty</option>
+        </select>
+      `;
+      desigInp.parentElement.insertAdjacentElement('afterend', shiftBox);
+
+      const deptBox = document.createElement('div');
+      deptBox.innerHTML = `
+        <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">Department *</label>
+        <select id="empCardDeptSelect" style="width:100%; padding:7px 10px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700; background:#ffffff;">
+          <option value="Administration">Administration</option>
+          <option value="Reception / OPD">Reception / OPD</option>
+          <option value="Operation Theater (OT)">Operation Theater (OT)</option>
+          <option value="Nursing / Wards">Nursing / Wards</option>
+          <option value="Pharmacy">Pharmacy</option>
+          <option value="Laboratory">Laboratory</option>
+          <option value="X-Ray & Ultrasound">X-Ray & Ultrasound</option>
+          <option value="Accounts & Billing">Accounts & Billing</option>
+        </select>
+      `;
+      desigInp.parentElement.insertAdjacentElement('afterend', deptBox);
+    }
+
+    // 3. Bulletproof Save Employee Profile (Saves EMP ID / ZKTeco ID, Name, Dept, Shift & Syncs Immediately)
+    window.saveEmployeeIdProfile = function() {
+      const empId = (document.getElementById('empCardId')?.value || '').trim().toUpperCase();
+      const name = (document.getElementById('empCardName')?.value || '').trim();
+      const desig = (document.getElementById('empCardDesig')?.value || 'Staff').trim();
+      const dept = document.getElementById('empCardDeptSelect')?.value || 'Administration';
+      const shift = document.getElementById('empCardDutyShift')?.value || 'Morning Duty';
+      const father = (document.getElementById('empCardFather')?.value || '').trim();
+      const cnic = (document.getElementById('empCardCnic')?.value || '').trim();
+      const mobile = (document.getElementById('empCardMobile')?.value || '').trim();
+      const dob = document.getElementById('empCardDob')?.value || '';
+      const blood = document.getElementById('empCardBlood')?.value || 'B (+ve)';
+      const issueDate = document.getElementById('empCardIssue')?.value || '';
+      const expiryDate = document.getElementById('empCardExpiry')?.value || '';
+      const empAddr = (document.getElementById('empCardEmpAddr')?.value || 'Timergara Dir Lower').trim();
+      const hospAddr = (document.getElementById('empCardHospAddr')?.value || 'Doctors Hospital Timergara, Lower Dir').trim();
+      const hospPhone = (document.getElementById('empCardHospPhone')?.value || '0945-821666 / 0303-9000076').trim();
+
+      if (!empId || !name) {
+        alert('Please enter Employee / ZKTeco ID (e.g. 101 or DHT-009) and Employee Full Name.');
+        return;
+      }
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+
+      const idx = list.findIndex(x => String(x.empId || '').trim().toUpperCase() === empId);
+      const profile = {
+        id: idx >= 0 ? list[idx].id : Date.now(),
+        empId, name, desig, dept, shift, father, cnic, mobile, dob, blood,
+        issueDate, expiryDate, empAddr, hospAddr, hospPhone,
+        barcodeData: empId,
+        photo: window.tempUploadedEmpPhoto || (idx >= 0 ? list[idx].photo : '')
+      };
+
+      if (idx >= 0) list[idx] = profile;
+      else list.unshift(profile);
+
+      window.employeeIdProfiles = list;
+      localStorage.setItem('dh_emp_profiles', JSON.stringify(list));
+
+      // Clear inputs cleanly
+      ['empCardId', 'empCardName', 'empCardDesig', 'empCardFather', 'empCardCnic', 'empCardMobile', 'empCardDob', 'empCardPhotoFile'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      window.tempUploadedEmpPhoto = '';
+      const prev = document.getElementById('empPhotoPreviewImg');
+      if (prev) prev.style.display = 'none';
+
+      if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+      if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+      alert(`Saved Successfully!\n• ID: ${empId}\n• Name: ${name}\n• Dept: ${dept}\n• Shift: ${shift}`);
+    };
+
+    // 4. Parse & Import ZKTeco Biometric Machine USB Log File (.dat / .txt / .csv)
+    window.importZKTecoFingerprintFile = function(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const rawText = ev.target.result || '';
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length === 0) {
+          alert('The selected ZKTeco file is empty.');
+          return;
+        }
+
+        const profiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+        let attLogs = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+        // Group punches by UserID + Date -> First punch = IN Time, Last punch = OUT Time
+        const grouped = {};
+        lines.forEach(line => {
+          // ZKTeco USB format: "101\t2026-12-22 08:05:12\t1\t1\t0\t0" or CSV
+          const parts = line.split(/[\t,;]+/).map(s => s.trim());
+          if (parts.length < 2) return;
+          const uid = parts[0].toUpperCase();
+          const dtMatch = line.match(/(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/);
+          if (!dtMatch) return;
+          const dStr = dtMatch[1];
+          const tStr = dtMatch[2];
+          const key = `${uid}__${dStr}`;
+          if (!grouped[key]) grouped[key] = { uid, date: dStr, times: [] };
+          grouped[key].times.push(tStr);
+        });
+
+        const keys = Object.keys(grouped);
+        if (keys.length === 0) {
+          alert('No valid timestamp entries found. Please export Attendance Log (.dat or .csv) from your ZKTeco machine.');
+          return;
+        }
+
+        let importedCount = 0;
+        keys.forEach(k => {
+          const item = grouped[k];
+          item.times.sort();
+          const inTime = item.times[0];
+          const outTime = item.times.length > 1 ? item.times[item.times.length - 1] : '';
+
+          const matchedEmp = profiles.find(p =>
+            String(p.empId || '').toUpperCase() === item.uid ||
+            String(p.empId || '').replace(/\D/g, '') === item.uid.replace(/\D/g, '')
+          );
+
+          const empLabel = matchedEmp ? `${matchedEmp.name} (${matchedEmp.empId})` : `ZKTeco ID #${item.uid}`;
+          const deptLabel = matchedEmp ? `${matchedEmp.dept || matchedEmp.desig} (${matchedEmp.shift || 'Duty'})` : 'Biometric Fingerprint';
+
+          const existing = attLogs.find(a => a.date === item.date && (a.empId === item.uid || a.name === empLabel));
+          if (existing) {
+            existing.inTime = inTime;
+            existing.outTime = outTime;
+            existing.shift = `IN: ${inTime} | OUT: ${outTime || '--'}`;
+            existing.status = 'Present';
+          } else {
+            attLogs.unshift({
+              id: Date.now() + importedCount,
+              date: item.date,
+              empId: matchedEmp ? matchedEmp.empId : item.uid,
+              name: empLabel,
+              dept: deptLabel,
+              inTime: inTime,
+              outTime: outTime,
+              shift: `IN: ${inTime} | OUT: ${outTime || '--'}`,
+              status: 'Present'
+            });
+          }
+          importedCount++;
+        });
+
+        window.staffAttendanceList = attLogs;
+        localStorage.setItem('dh_staff_attendance', JSON.stringify(attLogs));
+        if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+        if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+
+        input.value = '';
+        alert(`ZKTeco Fingerprint Attendance Imported!\n• Records Processed: ${importedCount}\n• All IN & OUT times saved & synced to Cloud.`);
+      };
+      reader.readAsText(file);
+    };
+  })();
+</script>
 </body>
 </html>
