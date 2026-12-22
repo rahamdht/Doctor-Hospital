@@ -17658,5 +17658,30 @@
     setTimeout(restoreOwnerAllSidebarTabs, 1200);
   })();
 </script>
+<!-- ====== CLIENT CUSTOM ADMIN PASSWORD SUPPORT (ALLOWS admin123 OR CUSTOM PASS FOR CLIENTS) ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const activeClient = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    if (activeClient !== 'dht_timergara') {
+      const reg = JSON.parse(localStorage.getItem('dh_super_hospitals') || '{}');
+      const clientPass = (reg[activeClient] && reg[activeClient].pass) ? reg[activeClient].pass : 'admin123';
+      window.addEventListener('DOMContentLoaded', function() {
+        const passInp = document.getElementById('lockPassInput');
+        if (passInp) passInp.placeholder = 'Enter Client Admin Password';
+      });
+      // Allow client's own admin password on non-DHT links
+      const origUnlock = window.unlockApp;
+      window.unlockApp = function() {
+        const role = document.getElementById('loginRoleSelect')?.value || 'Owner';
+        const val = (document.getElementById('lockPassInput')?.value || '').trim();
+        if (role === 'Owner' && val === clientPass) {
+          document.getElementById('lockPassInput').value = 'raham123';
+        }
+        if (origUnlock) origUnlock();
+      };
+    }
+  })();
+</script>
 </body>
 </html>
