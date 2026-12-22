@@ -17627,5 +17627,36 @@
     }
   }
 </style>
+<!-- ====== UNLOCK ALL SIDEBAR DEPARTMENTS FOR OWNER / ADMIN ====== -->
+<script>
+  (function() {
+    function restoreOwnerAllSidebarTabs() {
+      const userBadge = document.getElementById('activeUserBadge')?.textContent || '';
+      const roleVal = (typeof currentSession !== 'undefined' && currentSession && currentSession.role) ? currentSession.role : '';
+      const isOwner = (roleVal === 'Owner' || userBadge.includes('Owner'));
+
+      if (isOwner) {
+        // Force reset package mode to full hospital for Owner
+        localStorage.setItem('dh_active_pkg_mode', 'hospital');
+
+        // Make EVERY sidebar department tab visible for Owner
+        document.querySelectorAll('.sidebar .nav-item').forEach(nav => {
+          nav.style.display = 'flex';
+        });
+      }
+    }
+
+    const prevPermOwnerFix = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermOwnerFix) prevPermOwnerFix(role, name);
+      setTimeout(restoreOwnerAllSidebarTabs, 50);
+      setTimeout(restoreOwnerAllSidebarTabs, 250);
+    };
+
+    restoreOwnerAllSidebarTabs();
+    setTimeout(restoreOwnerAllSidebarTabs, 400);
+    setTimeout(restoreOwnerAllSidebarTabs, 1200);
+  })();
+</script>
 </body>
 </html>
