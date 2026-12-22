@@ -16762,5 +16762,102 @@
     renderHospitalDevicesTable();
   })();
 </script>
+<!-- ====== IRONCLAD SAME-PAGE LOCK ON REFRESH (BLOCKS AUTO-REDIRECT TO DASHBOARD) ====== -->
+<script>
+  (function() {
+    const STORE_SEC = 'dh_exact_page_lock';
+    const STORE_NAV = 'dh_exact_nav_lock';
+    const bootTime = Date.now();
+
+    // 1. Intercept switchTab so we remember the exact section AND block unwanted auto-resets to 'dashboard' on refresh
+    const baseSwitchTab = window.switchTab;
+    window.switchTab = function(secId, navEl) {
+      const lockedSec = localStorage.getItem(STORE_SEC) || '';
+      const isUserClick = !!(window.event && window.event.isTrusted);
+
+      // During the first 2.5 seconds after page refresh, block any automatic script from forcing 'dashboard'
+      if (!isUserClick && secId === 'dashboard' && lockedSec && lockedSec !== 'dashboard' && (Date.now() - bootTime) < 2500) {
+        return;
+      }
+
+      if (baseSwitchTab) baseSwitchTab(secId, navEl);
+
+      if (secId) {
+        localStorage.setItem(STORE_SEC, secId);
+        if (navEl && navEl.id) localStorage.setItem(STORE_NAV, navEl.id);
+        try { window.history.replaceState(null, '', '#' + secId); } catch (e) {}
+      }
+    };
+
+    // 2. Also track clicks on any sidebar item or department card directly
+    document.addEventListener('click', function(e) {
+      const nav = e.target.closest('.sidebar .nav-item');
+      if (nav) {
+        const oc = nav.getAttribute('onclick') || '';
+        const m = oc.match(/switchTab\(['"]([^'"]+)['"]/);
+        if (m && m[1]) {
+          localStorage.setItem(STORE_SEC, m[1]);
+          if (nav.id) localStorage.setItem(STORE_NAV, nav.id);
+        }
+      }
+    }, true);
+
+    // 3. Force restore the exact locked department/page after refresh
+    function enforceExactLockedPage() {
+      const hashSec = (window.location.hash || '').replace('#', '').trim();
+      const targetSec = hashSec || localStorage.getItem(STORE_SEC) || '';
+      if (!targetSec || targetSec === 'dashboard') return;
+
+      const secEl = document.getElementById(targetSec);
+      if (!secEl) return;
+
+      const navId = localStorage.getItem(STORE_NAV);
+      const navEl = navId
+        ? document.getElementById(navId)
+        : Array.from(document.querySelectorAll('.sidebar .nav-item')).find(n => (n.getAttribute('onclick') || '').includes(targetSec));
+
+      if (navEl && navEl.style.display === 'none') return;
+
+      // Hide dashboard & show exact locked section
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      secEl.classList.add('active');
+
+      document.querySelectorAll('.sidebar .nav-item').forEach(n => n.classList.remove('active'));
+      if (navEl) navEl.classList.add('active');
+
+      // Re-populate data for that specific department
+      if (targetSec === 'patientsList' && typeof runPatTabFilter === 'function') runPatTabFilter();
+      else if (targetSec === 'pharmacySection' && typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+      else if (targetSec === 'radiologySection' && typeof renderRadiologyBoard === 'function') renderRadiologyBoard();
+      else if (targetSec === 'postponedSection' && typeof renderPostponedRegister === 'function') renderPostponedRegister();
+      else if (targetSec === 'staffAttendanceSection') {
+        if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+        if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+        if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+      } else if (targetSec === 'masterReportsSection' && typeof renderUnifiedBillingLedger === 'function') {
+        renderUnifiedBillingLedger();
+      } else if (targetSec === 'userAuditLogSection' && typeof renderUserAuditLogs === 'function') {
+        renderUserAuditLogs();
+      } else if (targetSec === 'doctorsStaff' && typeof renderDoctorsAndStaff === 'function') {
+        renderDoctorsAndStaff();
+      }
+    }
+
+    // Run restoration right after startup scripts finish
+    setTimeout(enforceExactLockedPage, 100);
+    setTimeout(enforceExactLockedPage, 450);
+    setTimeout(enforceExactLockedPage, 1000);
+
+    // Clear page lock only when Logout button is clicked
+    const lockBtn = document.querySelector('.lock-btn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', function() {
+        localStorage.removeItem(STORE_SEC);
+        localStorage.removeItem(STORE_NAV);
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+      }, true);
+    }
+  })();
+</script>
 </body>
 </html>
