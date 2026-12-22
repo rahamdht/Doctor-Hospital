@@ -16859,5 +16859,113 @@
     }
   })();
 </script>
+<!-- ====== PERMANENT ACTIVE PAGE GUARD (NEVER JUMPS BACK TO DASHBOARD ON REFRESH) ====== -->
+<script>
+  (function() {
+    const KEY_PAGE = 'dh_pinned_active_section';
+    let userClickedDashboard = false;
+
+    // 1. Capture EVERY user click on sidebar items or dashboard shortcut cards
+    document.addEventListener('click', function(e) {
+      const target = e.target;
+      const nav = target.closest('.sidebar .nav-item');
+      if (nav) {
+        const oc = nav.getAttribute('onclick') || '';
+        const id = nav.id || '';
+
+        if (oc.includes("'dashboard'") || oc.includes('"dashboard"') || nav.textContent.includes('Dashboard')) {
+          userClickedDashboard = true;
+          localStorage.setItem(KEY_PAGE, 'dashboard');
+          return;
+        }
+
+        userClickedDashboard = false;
+        let detected = '';
+        const m = oc.match(/switchTab\(['"]([^'"]+)['"]/);
+        if (m && m[1]) detected = m[1];
+        else if (id === 'navMasterReports' || oc.includes('openSeparateReportsTab')) detected = 'masterReportsSection';
+        else if (id === 'navStaffAttendance' || oc.includes('openSeparateAttendanceTab')) detected = 'staffAttendanceSection';
+        else if (id === 'navPostponedCases' || oc.includes('openPostponedFileTab')) detected = 'postponedSection';
+        else if (id === 'navSuperClientMgr') detected = 'superClientManagerSection';
+        else if (id === 'navUserAuditLog') detected = 'userAuditLogSection';
+
+        if (detected) {
+          localStorage.setItem(KEY_PAGE, detected);
+        }
+      }
+    }, true);
+
+    // 2. Also wrap switchTab to keep KEY_PAGE updated and block non-user jumps to 'dashboard'
+    const prevSwitch = window.switchTab;
+    window.switchTab = function(secId, navEl) {
+      const pinned = localStorage.getItem(KEY_PAGE) || 'dashboard';
+      if (secId === 'dashboard' && pinned !== 'dashboard' && !userClickedDashboard) {
+        secId = pinned;
+      }
+      if (secId && secId !== 'dashboard') {
+        localStorage.setItem(KEY_PAGE, secId);
+      }
+      if (prevSwitch) prevSwitch(secId, navEl);
+    };
+
+    // 3. Enforce pinned page immediately and whenever Firebase Cloud refreshes data
+    function pinCurrentDepartmentScreen() {
+      const pinned = localStorage.getItem(KEY_PAGE);
+      if (!pinned || pinned === 'dashboard') return;
+
+      const targetSec = document.getElementById(pinned);
+      if (!targetSec) return;
+
+      // If dashboard mistakenly became active after refresh or cloud sync, flip it right back!
+      if (!targetSec.classList.contains('active')) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        targetSec.classList.add('active');
+
+        document.querySelectorAll('.sidebar .nav-item').forEach(n => {
+          const oc = n.getAttribute('onclick') || '';
+          const isMatch = oc.includes(pinned) ||
+            (pinned === 'masterReportsSection' && n.id === 'navMasterReports') ||
+            (pinned === 'staffAttendanceSection' && n.id === 'navStaffAttendance') ||
+            (pinned === 'postponedSection' && n.id === 'navPostponedCases') ||
+            (pinned === 'superClientManagerSection' && n.id === 'navSuperClientMgr') ||
+            (pinned === 'userAuditLogSection' && n.id === 'navUserAuditLog');
+          n.classList.toggle('active', isMatch);
+        });
+
+        if (pinned === 'patientsList' && typeof runPatTabFilter === 'function') runPatTabFilter();
+        else if (pinned === 'pharmacySection' && typeof refreshPharmacyAll === 'function') refreshPharmacyAll();
+        else if (pinned === 'radiologySection' && typeof renderRadiologyBoard === 'function') renderRadiologyBoard();
+        else if (pinned === 'postponedSection' && typeof renderPostponedRegister === 'function') renderPostponedRegister();
+        else if (pinned === 'staffAttendanceSection') {
+          if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+          if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+          if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+        } else if (pinned === 'masterReportsSection' && typeof renderUnifiedBillingLedger === 'function') {
+          renderUnifiedBillingLedger();
+        } else if (pinned === 'userAuditLogSection' && typeof renderUserAuditLogs === 'function') {
+          renderUserAuditLogs();
+        } else if (pinned === 'doctorsStaff' && typeof renderDoctorsAndStaff === 'function') {
+          renderDoctorsAndStaff();
+        }
+      }
+    }
+
+    // Check every 300ms for the first 5 seconds after load/refresh so nothing can override it
+    let checks = 0;
+    const bootGuard = setInterval(function() {
+      pinCurrentDepartmentScreen();
+      checks++;
+      if (checks > 18) clearInterval(bootGuard);
+    }, 300);
+
+    // Clear pinned page only on explicit Logout
+    const lockBtn = document.querySelector('.lock-btn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', function() {
+        localStorage.removeItem(KEY_PAGE);
+      }, true);
+    }
+  })();
+</script>
 </body>
 </html>
