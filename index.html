@@ -17130,5 +17130,195 @@
     setInterval(pullAndMergeStaffVault, 10000);
   })();
 </script>
+<!-- ====== FIXED CUSTOM USER DEPARTMENT PERMISSIONS + CLOUD SYNC ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const PERMS_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/userPermissions.json`
+      : `${FB_BASE}/hospitals/${tenantId}/userPermissions.json`;
+
+    const ALL_MOD_KEYS = [
+      'dashboard', 'addPatient', 'patientsList', 'postponedSection',
+      'wards', 'pharmacySection', 'labSection', 'radiologySection',
+      'accounts', 'masterReportsSection', 'staffAttendanceSection', 'doctorsStaff'
+    ];
+
+    function syncPermsToCloud(permsObj) {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', PERMS_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(permsObj));
+    }
+
+    function pullPermsFromCloud() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', PERMS_URL + '?t=' + Date.now(), true);
+      xhr.onloadend = function() {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            if (data && typeof data === 'object') {
+              localStorage.setItem('dh_custom_user_perms', JSON.stringify(data));
+              window.customUserPermissionsMap = data;
+              if (typeof currentSession !== 'undefined' && currentSession && currentSession.role !== 'Owner') {
+                applyUserCustomDeptAccess(currentSession.role, currentSession.name);
+              }
+            }
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+
+    // 1. Fixed Save Button Handler (Works reliably for every Staff & Doctor)
+    window.saveSelectedUserPermissions = function() {
+      const sel = document.getElementById('permTargetUserSelect');
+      const userKey = (sel?.value || '').trim().toLowerCase();
+      if (!userKey) {
+        alert('Please select a Staff or Doctor account first.');
+        return;
+      }
+
+      const selectedMods = Array.from(document.querySelectorAll('.custom-mod-chk:checked')).map(c => c.value);
+      const canEdit = document.getElementById('permCanEditChk')?.checked !== false;
+      const canDelete = document.getElementById('permCanDeleteChk')?.checked === true;
+
+      let map = {};
+      try { map = JSON.parse(localStorage.getItem('dh_custom_user_perms') || '{}'); } catch (e) { map = {}; }
+
+      map[userKey] = {
+        modules: selectedMods,
+        canEdit: canEdit,
+        canDelete: canDelete,
+        updatedAt: Date.now()
+      };
+
+      window.customUserPermissionsMap = map;
+      localStorage.setItem('dh_custom_user_perms', JSON.stringify(map));
+      syncPermsToCloud(map);
+
+      const label = sel.options[sel.selectedIndex]?.textContent || userKey;
+      alert(`✅ Access Saved & Synced to Cloud!\nUser: ${label}\nAllowed Departments: ${selectedMods.length}`);
+    };
+
+    // 2. Load Checkboxes reliably when user changes dropdown
+    window.loadSelectedUserPermCheckboxes = function() {
+      const grid = document.getElementById('permCheckboxesGrid');
+      const userKey = (document.getElementById('permTargetUserSelect')?.value || '').trim().toLowerCase();
+      if (!grid) return;
+
+      let map = {};
+      try { map = JSON.parse(localStorage.getItem('dh_custom_user_perms') || '{}'); } catch (e) {}
+      const saved = map[userKey];
+      const allowedList = (saved && Array.isArray(saved.modules)) ? saved.modules : ALL_MOD_KEYS;
+
+      const LABELS = {
+        dashboard: '📊 Dashboard',
+        addPatient: '➕ Admit Patient',
+        patientsList: '👥 Patients Record',
+        postponedSection: '⏸️ Postponed Cases',
+        wards: '🛏️ Wards & Beds',
+        pharmacySection: '💊 Pharmacy',
+        labSection: '🧪 Laboratory',
+        radiologySection: '🩻 X-Ray & USG',
+        accounts: '💰 Accounts',
+        masterReportsSection: '📑 All Reports',
+        staffAttendanceSection: '🕒 Attendance',
+        doctorsStaff: '👨‍⚕️ Doctors & Staff'
+      };
+
+      grid.innerHTML = ALL_MOD_KEYS.map(k => {
+        const isChk = allowedList.includes(k) ? 'checked' : '';
+        return `
+          <label style="display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; font-size:12.5px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" class="custom-mod-chk" value="${k}" ${isChk} style="width:16px; height:16px; accent-color:#635bff;">
+            ${LABELS[k] || k}
+          </label>
+        `;
+      }).join('');
+
+      const editChk = document.getElementById('permCanEditChk');
+      const delChk = document.getElementById('permCanDeleteChk');
+      if (editChk) editChk.checked = saved ? (saved.canEdit !== false) : true;
+      if (delChk) delChk.checked = saved ? (saved.canDelete === true) : false;
+    };
+
+    // 3. Apply Allowed Departments when Staff or Doctor Logs In (Supports All Departments + Selected Departments)
+    window.applyUserCustomDeptAccess = function(role, name) {
+      if (!role || role === 'Owner') return;
+
+      let map = {};
+      try { map = JSON.parse(localStorage.getItem('dh_custom_user_perms') || '{}'); } catch (e) {}
+
+      const stList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+      const matchedSt = stList.find(s => s.role === role && (s.name === name || s.username === name));
+      const uToken = (matchedSt?.username || name || '').trim().toLowerCase();
+      const nToken = (name || '').trim().toLowerCase();
+
+      const rule = map[`${role.toLowerCase()}::${uToken}`] || map[`${role.toLowerCase()}::${nToken}`];
+      if (!rule || !Array.isArray(rule.modules)) return;
+
+      const allowed = rule.modules;
+      let firstNav = null;
+      let firstSec = null;
+
+      document.querySelectorAll('.sidebar .nav-item').forEach(nav => {
+        if (nav.id === 'navHospitalSetup' || nav.id === 'navSuperClientMgr' || nav.id === 'navUserAuditLog') {
+          nav.style.display = 'none';
+          return;
+        }
+        const oc = nav.getAttribute('onclick') || '';
+        const id = nav.id || '';
+
+        const matchedKey = allowed.find(k =>
+          oc.includes(`'${k}'`) ||
+          oc.includes(`"${k}"`) ||
+          (k === 'masterReportsSection' && (id === 'navMasterReports' || oc.includes('openSeparateReportsTab'))) ||
+          (k === 'staffAttendanceSection' && (id === 'navStaffAttendance' || oc.includes('openSeparateAttendanceTab'))) ||
+          (k === 'postponedSection' && (id === 'navPostponedCases' || oc.includes('openPostponedFileTab')))
+        );
+
+        if (matchedKey) {
+          nav.style.display = 'flex';
+          if (!firstNav) {
+            firstNav = nav;
+            firstSec = matchedKey;
+          }
+        } else {
+          nav.style.display = 'none';
+        }
+      });
+
+      document.querySelectorAll('button').forEach(btn => {
+        const txt = (btn.textContent || '').toLowerCase();
+        const oc = (btn.getAttribute('onclick') || '').toLowerCase();
+        if (!rule.canDelete && (txt.includes('delete') || txt.includes('🗑️') || oc.includes('delete'))) {
+          btn.style.display = 'none';
+        }
+        if (!rule.canEdit && (txt.includes('edit') || txt.includes('✏️') || txt.includes('postpone'))) {
+          btn.style.display = 'none';
+        }
+      });
+
+      const currentActiveSec = document.querySelector('.section.active')?.id || '';
+      if (firstSec && !allowed.includes(currentActiveSec) && typeof switchTab === 'function') {
+        switchTab(firstSec, firstNav);
+      }
+    };
+
+    const prevPermHook = window.applyRolePermissions;
+    window.applyRolePermissions = function(role, name) {
+      if (prevPermHook) prevPermHook(role, name);
+      setTimeout(() => applyUserCustomDeptAccess(role, name), 80);
+    };
+
+    // Sync permissions immediately on load
+    pullPermsFromCloud();
+    if (typeof renderCustomPermUserDropdown === 'function') renderCustomPermUserDropdown();
+  })();
+</script>
 </body>
 </html>
