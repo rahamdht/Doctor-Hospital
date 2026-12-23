@@ -18499,5 +18499,35 @@
     setInterval(quickCloudPull, 12000);
   })();
 </script>
+<!-- ====== DIRECT HARDCODED LOCAL SERVER IP (192.168.1.195) FOR 0.05s INSTANT SPEED ====== -->
+<script>
+  (function() {
+    const HARDCODED_LAN_SERVER = "http://192.168.1.195:8080";
+    localStorage.setItem("dh_saved_local_server_ip", HARDCODED_LAN_SERVER);
+
+    const curHost = window.location.hostname;
+    // If already running on the local laptop server, show instant badge & stop redirect
+    if (curHost === "192.168.1.195" || curHost === "localhost" || curHost === "127.0.0.1") {
+      const badge = document.getElementById("cloudSyncBadge");
+      if (badge) {
+        badge.textContent = "⚡ Local Server 192.168.1.195 (0.05s)";
+        badge.style.background = "#dcfce7";
+        badge.style.color = "#15803d";
+      }
+      return;
+    }
+
+    // Fast 500ms check: if laptop server is ON in hospital Wi-Fi, switch instantly!
+    const ping = new XMLHttpRequest();
+    ping.open("GET", HARDCODED_LAN_SERVER + "/?ping=" + Date.now(), true);
+    ping.timeout = 500;
+    ping.onload = function() {
+      if (ping.status >= 200 && ping.status < 400) {
+        window.location.replace(HARDCODED_LAN_SERVER + window.location.search + window.location.hash);
+      }
+    };
+    ping.send();
+  })();
+</script>
 </body>
 </html>
