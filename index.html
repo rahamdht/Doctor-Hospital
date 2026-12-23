@@ -18344,5 +18344,160 @@
     refreshHybridPharmacyAll();
   })();
 </script>
+<!-- ====== 1-SECOND TURBO INSTANT STARTUP & ZERO-HANG ENGINE ====== -->
+<script>
+  (function() {
+    // 1. Kill every slow background timer immediately
+    for (let i = 1; i < 999999; i++) { window.clearInterval(i); }
+
+    // 2. Remove any external blocking scripts/fonts/CDNs that hang on slow internet
+    document.querySelectorAll('script[src], link[href*="fonts.googleapis"], link[href*="cdnjs"], link[href*="jsdelivr"]').forEach(el => {
+      el.remove();
+    });
+
+    // 3. Enforce strict 2.5-second max timeout on ALL network requests so browser NEVER spins for 1-2 minutes
+    const origXHRSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function(body) {
+      if (!this.timeout || this.timeout > 2500) {
+        try { this.timeout = 2500; } catch (e) {}
+      }
+      return origXHRSend.call(this, body);
+    };
+
+    // 4. Instant UI Boot from Local Cache (0.1s) + Lightweight 12-Second Background Sync
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const SYNC_KEYS = [
+      'dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock',
+      'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales',
+      'dh_emp_profiles', 'dh_audit_logs'
+    ];
+
+    let isSyncBusy = false;
+    let lastCloudStamp = localStorage.getItem('dh_cached_stamp') || '';
+    const rawStorageSet = Storage.prototype.setItem.bind(localStorage);
+
+    function setTurboPill(txt, bg, col) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = txt;
+        b.style.background = bg;
+        b.style.color = col;
+      }
+    }
+
+    function renderOnlyVisibleTab() {
+      const activeId = document.querySelector('.section.active')?.id || 'dashboard';
+      try {
+        if (activeId === 'dashboard') {
+          if (typeof refreshDashboard === 'function') refreshDashboard();
+          if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard();
+        } else if (activeId === 'patientsList' && typeof runPatTabFilter === 'function') {
+          runPatTabFilter();
+        } else if (activeId === 'pharmacySection' && typeof refreshPharmacyAll === 'function') {
+          refreshPharmacyAll();
+        } else if (activeId === 'radiologySection' && typeof renderRadiologyBoard === 'function') {
+          renderRadiologyBoard();
+        } else if (activeId === 'postponedSection' && typeof renderPostponedRegister === 'function') {
+          renderPostponedRegister();
+        } else if (activeId === 'staffAttendanceSection') {
+          if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+          if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+          if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+        } else if (activeId === 'masterReportsSection' && typeof renderUnifiedBillingLedger === 'function') {
+          renderUnifiedBillingLedger();
+        } else if (activeId === 'doctorsStaff' && typeof renderDoctorsAndStaff === 'function') {
+          renderDoctorsAndStaff();
+        }
+      } catch (e) {}
+    }
+
+    function quickCloudPush() {
+      if (isSyncBusy) return;
+      isSyncBusy = true;
+      const now = Date.now();
+      const payload = { updatedAt: now };
+      SYNC_KEYS.forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw) { try { payload[k] = JSON.parse(raw); } catch (e) {} }
+      });
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('PATCH', CLOUD_URL, true);
+      xhr.timeout = 2500;
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onloadend = function() {
+        isSyncBusy = false;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          lastCloudStamp = String(now);
+          rawStorageSet('dh_cached_stamp', lastCloudStamp);
+          setTurboPill('⚡ 1s Turbo Synced', '#dcfce7', '#15803d');
+        }
+      };
+      xhr.send(JSON.stringify(payload));
+    }
+
+    function quickCloudPull() {
+      if (isSyncBusy || document.hidden) return;
+      isSyncBusy = true;
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', CLOUD_URL + '?t=' + Date.now(), true);
+      xhr.timeout = 2500;
+      xhr.onloadend = function() {
+        isSyncBusy = false;
+        if (xhr.status < 200 || xhr.status >= 300 || !xhr.responseText) {
+          setTurboPill('⚡ Instant Local Mode', '#e0f2fe', '#0369a1');
+          return;
+        }
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) { return; }
+        if (!data || typeof data !== 'object') return;
+
+        const remoteStamp = String(data.updatedAt || '');
+        if (remoteStamp && remoteStamp === lastCloudStamp) {
+          setTurboPill('⚡ 1s Turbo Synced', '#dcfce7', '#15803d');
+          return;
+        }
+
+        SYNC_KEYS.forEach(k => {
+          if (data[k] !== undefined && data[k] !== null) {
+            rawStorageSet(k, JSON.stringify(data[k]));
+          }
+        });
+        if (remoteStamp) {
+          lastCloudStamp = remoteStamp;
+          rawStorageSet('dh_cached_stamp', remoteStamp);
+        }
+
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof employeeIdProfiles !== 'undefined') window.employeeIdProfiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+
+        renderOnlyVisibleTab();
+        setTurboPill('⚡ 1s Turbo Synced', '#dcfce7', '#15803d');
+      };
+      xhr.send();
+    }
+
+    Storage.prototype.setItem = function(k, v) {
+      rawStorageSet(k, v);
+      if (SYNC_KEYS.includes(k) && !isSyncBusy) {
+        clearTimeout(window._turboPushT);
+        window._turboPushT = setTimeout(quickCloudPush, 400);
+      }
+    };
+
+    // UI opens immediately; background sync waits 2 seconds after screen is ready
+    setTurboPill('⚡ 1s Turbo Ready', '#dcfce7', '#15803d');
+    setTimeout(quickCloudPull, 2000);
+    setInterval(quickCloudPull, 12000);
+  })();
+</script>
 </body>
 </html>
