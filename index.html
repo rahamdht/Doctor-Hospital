@@ -17752,5 +17752,206 @@
     }
   })();
 </script>
+<!-- ====== ENTERPRISE HYBRID PHARMACY POS, INVENTORY & PROFIT SYSTEM (PART 1: UI) ====== -->
+<style>
+  .pharm-hybrid-grid {
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .pharm-hybrid-grid { grid-template-columns: 1fr; } }
+  .pharm-box-card {
+    background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+  .pharm-inp-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-bottom: 10px;
+  }
+  .pharm-inp-row label { font-size: 11px; font-weight: 700; color: #334155; display: block; margin-bottom: 2px; }
+  .pharm-inp-row input, .pharm-inp-row select {
+    width: 100%; padding: 7px 9px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 12.5px; box-sizing: border-box;
+  }
+</style>
+
+<script>
+  (function() {
+    const pharmSec = document.getElementById('pharmacySection');
+    if (!pharmSec || document.getElementById('enterpriseHybridPharmHub')) return;
+
+    const hub = document.createElement('div');
+    hub.id = 'enterpriseHybridPharmHub';
+    hub.style.marginBottom = '18px';
+
+    hub.innerHTML = `
+      <!-- 1. Live Pharmacy KPIs (Sales, Net Profit, Low Stock & Expiry Alerts) -->
+      <div class="dept-kpi-row" style="margin-bottom:14px;">
+        <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+          <span>💰 Today Pharmacy Sales</span>
+          <h4 id="hyPharmTodaySales" style="color:#15803d;">Rs. 0</h4>
+          <small id="hyPharmTodayBills">0 Receipts today</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #635bff;">
+          <span>📈 Today Net Profit</span>
+          <h4 id="hyPharmTodayProfit" style="color:#4338ca;">Rs. 0</h4>
+          <small>Sale minus Purchase Cost</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #f59e0b;">
+          <span>⚠️ Low Stock Alerts</span>
+          <h4 id="hyPharmLowStockCnt" style="color:#b45309;">0 Items</h4>
+          <small>Stock below 10 units</small>
+        </div>
+        <div class="dept-kpi-box" style="border-left:4px solid #dc2626;">
+          <span>⏳ Near Expiry / Expired</span>
+          <h4 id="hyPharmExpiryCnt" style="color:#dc2626;">0 Items</h4>
+          <small>Expiring within 60 days</small>
+        </div>
+      </div>
+
+      <!-- 2. Split Hybrid POS Counter (Left) & Smart Stock Entry (Right) -->
+      <div class="pharm-hybrid-grid">
+        <!-- LEFT: BARCODE / SEARCH POS BILLING COUNTER -->
+        <div class="pharm-box-card" style="border-top:4px solid #16a34a;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h4 style="margin:0; color:#15803d;">🛒 Hybrid Pharmacy POS Counter (Walk-In & IPD Patient)</h4>
+            <span id="hyCartCountTag" style="background:#dcfce7; color:#15803d; padding:3px 10px; border-radius:99px; font-size:11.5px; font-weight:800;">Cart: 0 Items</span>
+          </div>
+
+          <div class="pharm-inp-row">
+            <div>
+              <label>Billing Mode *</label>
+              <select id="hyPosBillType" onchange="toggleHyPosPatientSelect()">
+                <option value="Walk-In">🚶 Walk-In / OPD Cash Customer</option>
+                <option value="Admitted">🏥 Admitted Patient (Add to IPD Bill)</option>
+              </select>
+            </div>
+            <div id="hyPosWalkNameBox">
+              <label>Customer / Patient Name</label>
+              <input type="text" id="hyPosCustName" placeholder="Walk-In Customer" value="Walk-In Customer">
+            </div>
+            <div id="hyPosIpdSelectBox" style="display:none;">
+              <label>Select Admitted Patient *</label>
+              <select id="hyPosAdmittedPatSelect"></select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <input type="text" id="hyPosScanSearch" placeholder="🔫 Scan Medicine Barcode or Search Name / Formula..." oninput="renderHyPosQuickMatches()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addFirstMatchedMedToCart(); }" style="flex:1; padding:9px 12px; border:2px solid #16a34a; border-radius:9px; font-size:13px; font-weight:700;">
+          </div>
+
+          <div id="hyPosQuickDropdown" style="max-height:130px; overflow-y:auto; margin-bottom:10px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc;"></div>
+
+          <div style="overflow-x:auto; max-height:200px; margin-bottom:10px;">
+            <table style="font-size:12px;">
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Rate</th>
+                  <th>Qty</th>
+                  <th>Total</th>
+                  <th>✖</th>
+                </tr>
+              </thead>
+              <tbody id="hyPosCartBody"></tbody>
+            </table>
+          </div>
+
+          <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label style="font-size:12px; font-weight:800; color:#15803d;">Discount (Rs.):</label>
+              <input type="number" id="hyPosDiscount" value="0" min="0" oninput="recalcHyPosCart()" style="width:85px; padding:6px; border:1px solid #86efac; border-radius:7px; font-weight:800;">
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:11.5px; color:#475569;">Gross: <b id="hyPosGrossTxt">Rs. 0</b></div>
+              <div style="font-size:16px; font-weight:900; color:#15803d;">Net Payable: <span id="hyPosNetTxt">Rs. 0</span></div>
+            </div>
+            <button type="button" onclick="completeHyPosSale(true)" style="background:#16a34a; color:white; border:none; padding:10px 16px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer;">🖨️ Save & Print Bill</button>
+          </div>
+        </div>
+
+        <!-- RIGHT: ADD / UPDATE MEDICINE STOCK WITH BARCODE, BATCH, EXPIRY & COST -->
+        <div class="pharm-box-card" style="border-top:4px solid #635bff;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h4 style="margin:0; color:#3730a3;">📦 Add / Update Medicine Stock</h4>
+            <button type="button" onclick="exportHyPharmExcel()" style="background:#0284c7; color:white; border:none; padding:5px 10px; border-radius:7px; font-size:11.5px; font-weight:700; cursor:pointer;">📥 Stock Excel</button>
+          </div>
+
+          <div class="pharm-inp-row">
+            <div>
+              <label>Barcode / SKU Code</label>
+              <input type="text" id="hyMedBarcode" placeholder="Scan or auto-code">
+            </div>
+            <div>
+              <label>Medicine Brand Name *</label>
+              <input type="text" id="hyMedName" placeholder="e.g. Augmentin 625mg">
+            </div>
+            <div>
+              <label>Generic / Salt Formula</label>
+              <input type="text" id="hyMedSalt" placeholder="e.g. Co-Amoxiclav">
+            </div>
+            <div>
+              <label>Company / Supplier</label>
+              <input type="text" id="hyMedCompany" placeholder="e.g. GSK / Getz">
+            </div>
+            <div>
+              <label>Batch No.</label>
+              <input type="text" id="hyMedBatch" placeholder="e.g. B-409">
+            </div>
+            <div>
+              <label>Expiry Date *</label>
+              <input type="date" id="hyMedExpiry">
+            </div>
+            <div>
+              <label>Purchase Rate (Cost Rs.) *</label>
+              <input type="number" id="hyMedCost" min="0" placeholder="e.g. 240">
+            </div>
+            <div>
+              <label>Sale Price (MRP Rs.) *</label>
+              <input type="number" id="hyMedPrice" min="0" placeholder="e.g. 295">
+            </div>
+            <div>
+              <label>Stock Qty (Packs/Tabs) *</label>
+              <input type="number" id="hyMedQty" min="1" placeholder="e.g. 50">
+            </div>
+          </div>
+
+          <button type="button" onclick="saveHybridMedicineStock()" style="width:100%; background:#4f46e5; color:white; border:none; padding:10px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer;">➕ Save Medicine to Inventory</button>
+        </div>
+      </div>
+
+      <!-- 3. Full Hybrid Inventory Table with Search, Low-Stock & Expiry Filter -->
+      <div class="pharm-box-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <h4 style="margin:0; color:#0f172a;">📋 Live Pharmacy Inventory, Batch & Expiry Register</h4>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="hyStockAlertFilter" onchange="renderHybridStockTable()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="ALL">All Medicines</option>
+              <option value="LOW">⚠️ Low Stock Only (< 10)</option>
+              <option value="EXP">⏳ Near Expiry / Expired</option>
+            </select>
+            <input type="text" id="hyStockTableSearch" placeholder="🔍 Search Medicine, Salt, Barcode or Batch..." oninput="renderHybridStockTable()" style="padding:7px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:12.5px; min-width:220px;">
+          </div>
+        </div>
+        <div style="overflow-x:auto; max-height:310px;">
+          <table style="font-size:12px;">
+            <thead>
+              <tr>
+                <th>Barcode</th>
+                <th>Medicine & Salt Formula</th>
+                <th>Batch & Expiry</th>
+                <th>Cost / Sale Rate</th>
+                <th>Available Stock</th>
+                <th>Status Alert</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="hyStockTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    const todayStrip = pharmSec.querySelector('.dept-today-strip');
+    if (todayStrip) todayStrip.insertAdjacentElement('afterend', hub);
+    else pharmSec.insertAdjacentElement('afterbegin', hub);
+  })();
+</script>
 </body>
 </html>
