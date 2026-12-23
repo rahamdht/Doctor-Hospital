@@ -17953,5 +17953,396 @@
     else pharmSec.insertAdjacentElement('afterbegin', hub);
   })();
 </script>
+<!-- ====== ENTERPRISE HYBRID PHARMACY POS, INVENTORY & PROFIT SYSTEM (PART 2: LOGIC) ====== -->
+<script>
+  (function() {
+    window.hyPosCart = [];
+
+    function getHyPharmStock() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]'); } catch (e) { list = []; }
+      return Array.isArray(list) ? list : [];
+    }
+
+    function saveHyPharmStock(list) {
+      window.pharmStock = list;
+      localStorage.setItem('dh_pharm_stock', JSON.stringify(list));
+    }
+
+    window.toggleHyPosPatientSelect = function() {
+      const mode = document.getElementById('hyPosBillType')?.value || 'Walk-In';
+      const walkBox = document.getElementById('hyPosWalkNameBox');
+      const ipdBox = document.getElementById('hyPosIpdSelectBox');
+      if (walkBox) walkBox.style.display = (mode === 'Walk-In') ? 'block' : 'none';
+      if (ipdBox) ipdBox.style.display = (mode === 'Admitted') ? 'block' : 'none';
+
+      if (mode === 'Admitted') {
+        const sel = document.getElementById('hyPosAdmittedPatSelect');
+        if (sel) {
+          const allP = Array.isArray(patients) ? patients : JSON.parse(localStorage.getItem('dh_patients') || '[]');
+          const activeP = allP.filter(p => (p.status || 'Admitted') !== 'Discharged');
+          sel.innerHTML = activeP.length === 0
+            ? '<option value="">No Admitted Patients</option>'
+            : activeP.map(p => `<option value="${p.id}">MR#${p.mrNo || '-'} — ${p.name} (${p.location || 'Ward'})</option>`).join('');
+        }
+      }
+    };
+
+    window.saveHybridMedicineStock = function() {
+      const rawCode = (document.getElementById('hyMedBarcode')?.value || '').trim();
+      const name = (document.getElementById('hyMedName')?.value || '').trim();
+      const salt = (document.getElementById('hyMedSalt')?.value || '').trim();
+      const company = (document.getElementById('hyMedCompany')?.value || '').trim();
+      const batch = (document.getElementById('hyMedBatch')?.value || 'B-01').trim();
+      const expiry = document.getElementById('hyMedExpiry')?.value || '';
+      const cost = Number(document.getElementById('hyMedCost')?.value || 0);
+      const price = Number(document.getElementById('hyMedPrice')?.value || 0);
+      const qty = Number(document.getElementById('hyMedQty')?.value || 0);
+
+      if (!name || price <= 0 || qty <= 0) {
+        alert('Please enter Medicine Brand Name, Sale Price (Rs.), and Stock Quantity.');
+        return;
+      }
+
+      const stock = getHyPharmStock();
+      const barcode = rawCode || ('MED-' + String(stock.length + 101));
+      const existing = stock.find(m =>
+        (m.name || '').toLowerCase() === name.toLowerCase() &&
+        (m.batch || '').toLowerCase() === batch.toLowerCase()
+      );
+
+      if (existing) {
+        existing.qty = Number(existing.qty || 0) + qty;
+        existing.cost = cost || existing.cost || 0;
+        existing.price = price;
+        if (expiry) existing.expiry = expiry;
+        if (salt) existing.salt = salt;
+        if (company) existing.company = company;
+        if (rawCode) existing.barcode = rawCode;
+      } else {
+        stock.unshift({
+          id: Date.now(),
+          barcode, name, salt, company, batch, expiry, cost, price, qty
+        });
+      }
+
+      saveHyPharmStock(stock);
+      ['hyMedBarcode', 'hyMedName', 'hyMedSalt', 'hyMedCompany', 'hyMedBatch', 'hyMedExpiry', 'hyMedCost', 'hyMedPrice', 'hyMedQty'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+
+      refreshHybridPharmacyAll();
+      alert(`Medicine Saved to Inventory!\n${name} (${barcode}) • Qty: ${qty} • Sale: Rs.${price}`);
+    };
+
+    window.renderHyPosQuickMatches = function() {
+      const box = document.getElementById('hyPosQuickDropdown');
+      if (!box) return;
+      const q = (document.getElementById('hyPosScanSearch')?.value || '').trim().toLowerCase();
+      const stock = getHyPharmStock();
+
+      const matches = stock.filter(m =>
+        Number(m.qty || 0) > 0 &&
+        (!q || `${m.barcode || ''} ${m.name || ''} ${m.salt || ''} ${m.batch || ''}`.toLowerCase().includes(q))
+      ).slice(0, 12);
+
+      if (matches.length === 0) {
+        box.innerHTML = '<div style="padding:8px; font-size:12px; color:#94a3b8;">No matching in-stock medicine found.</div>';
+        return;
+      }
+
+      box.innerHTML = matches.map(m => `
+        <div onclick="addMedicineToHyCart(${m.id})" style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; border-bottom:1px solid #e2e8f0; cursor:pointer; font-size:12px;">
+          <div>
+            <b>${m.name}</b> <small style="color:#64748b;">(${m.salt || m.barcode || 'Stock'})</small><br>
+            <small style="color:#0369a1;">Batch: ${m.batch || '-'} • Exp: ${m.expiry || '-'} • In Stock: <b>${m.qty}</b></small>
+          </div>
+          <span style="background:#dcfce7; color:#15803d; padding:3px 8px; border-radius:6px; font-weight:800;">+ Rs.${m.price}</span>
+        </div>
+      `).join('');
+    };
+
+    window.addFirstMatchedMedToCart = function() {
+      const q = (document.getElementById('hyPosScanSearch')?.value || '').trim().toLowerCase();
+      if (!q) return;
+      const stock = getHyPharmStock();
+      const exact = stock.find(m => Number(m.qty || 0) > 0 && String(m.barcode || '').toLowerCase() === q)
+        || stock.find(m => Number(m.qty || 0) > 0 && `${m.name} ${m.salt}`.toLowerCase().includes(q));
+      if (exact) {
+        addMedicineToHyCart(exact.id);
+        document.getElementById('hyPosScanSearch').value = '';
+        renderHyPosQuickMatches();
+      }
+    };
+
+    window.addMedicineToHyCart = function(medId) {
+      const stock = getHyPharmStock();
+      const med = stock.find(m => m.id === medId);
+      if (!med || Number(med.qty || 0) <= 0) {
+        alert('This medicine is out of stock!');
+        return;
+      }
+
+      const inCart = window.hyPosCart.find(c => c.id === medId);
+      if (inCart) {
+        if (inCart.qty + 1 > Number(med.qty)) {
+          alert(`Only ${med.qty} units available in stock!`);
+          return;
+        }
+        inCart.qty += 1;
+      } else {
+        window.hyPosCart.push({
+          id: med.id,
+          name: med.name,
+          cost: Number(med.cost || 0),
+          price: Number(med.price || 0),
+          maxQty: Number(med.qty || 0),
+          qty: 1
+        });
+      }
+      renderHyPosCartTable();
+    };
+
+    window.updateHyCartQty = function(idx, newQty) {
+      const item = window.hyPosCart[idx];
+      if (!item) return;
+      const val = Math.max(1, Math.min(item.maxQty, Number(newQty || 1)));
+      item.qty = val;
+      renderHyPosCartTable();
+    };
+
+    window.removeHyCartItem = function(idx) {
+      window.hyPosCart.splice(idx, 1);
+      renderHyPosCartTable();
+    };
+
+    window.renderHyPosCartTable = function() {
+      const tbody = document.getElementById('hyPosCartBody');
+      const tag = document.getElementById('hyCartCountTag');
+      if (tag) tag.textContent = `Cart: ${window.hyPosCart.length} Items`;
+      if (!tbody) return;
+
+      if (window.hyPosCart.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#94a3b8; padding:10px;">Scan or click medicines above to add to bill</td></tr>';
+      } else {
+        tbody.innerHTML = window.hyPosCart.map((c, idx) => `
+          <tr>
+            <td><b>${c.name}</b></td>
+            <td>Rs.${c.price}</td>
+            <td><input type="number" value="${c.qty}" min="1" max="${c.maxQty}" onchange="updateHyCartQty(${idx}, this.value)" style="width:52px; padding:3px 5px; font-weight:700;"></td>
+            <td><b>Rs.${(c.price * c.qty).toLocaleString()}</b></td>
+            <td><button type="button" onclick="removeHyCartItem(${idx})" style="background:#ef4444; color:white; border:none; border-radius:5px; padding:2px 6px; cursor:pointer;">✖</button></td>
+          </tr>
+        `).join('');
+      }
+      recalcHyPosCart();
+    };
+
+    window.recalcHyPosCart = function() {
+      const gross = window.hyPosCart.reduce((s, c) => s + (c.price * c.qty), 0);
+      const disc = Number(document.getElementById('hyPosDiscount')?.value || 0);
+      const net = Math.max(0, gross - disc);
+      if (document.getElementById('hyPosGrossTxt')) document.getElementById('hyPosGrossTxt').textContent = 'Rs. ' + gross.toLocaleString();
+      if (document.getElementById('hyPosNetTxt')) document.getElementById('hyPosNetTxt').textContent = 'Rs. ' + net.toLocaleString();
+    };
+
+    window.completeHyPosSale = function(shouldPrint) {
+      if (window.hyPosCart.length === 0) {
+        alert('Cart is empty! Add medicines first.');
+        return;
+      }
+
+      const mode = document.getElementById('hyPosBillType')?.value || 'Walk-In';
+      const gross = window.hyPosCart.reduce((s, c) => s + (c.price * c.qty), 0);
+      const totalCost = window.hyPosCart.reduce((s, c) => s + (c.cost * c.qty), 0);
+      const disc = Number(document.getElementById('hyPosDiscount')?.value || 0);
+      const net = Math.max(0, gross - disc);
+      const profit = net - totalCost;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      let customerLabel = (document.getElementById('hyPosCustName')?.value || 'Walk-In Customer').trim();
+
+      // If Admitted Patient selected, add pharmacy charges directly onto that patient's hospital bill!
+      if (mode === 'Admitted') {
+        const patId = Number(document.getElementById('hyPosAdmittedPatSelect')?.value || 0);
+        const allP = Array.isArray(patients) ? patients : JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        const pat = allP.find(p => p.id === patId);
+        if (!pat) {
+          alert('Please select an Admitted Patient.');
+          return;
+        }
+        customerLabel = `${pat.name} (MR#${pat.mrNo || '-'})`;
+        if (!pat.billBreakdown) {
+          pat.billBreakdown = {
+            surgeon: Number(pat.fee || 0), ot: 0, otAssist: 0, anesthesia: 0,
+            room: Number(pat.roomCharges || 0), lab: Number(pat.labCharges || 0),
+            xray: Number(pat.xrayCharges || 0), pharmacy: 0,
+            discount: Number(pat.discount || 0), advancePaid: Number(pat.advancePaid || 0)
+          };
+        }
+        pat.billBreakdown.pharmacy = Number(pat.billBreakdown.pharmacy || 0) + net;
+        pat.fee = Number(pat.fee || 0) + net;
+        localStorage.setItem('dh_patients', JSON.stringify(allP));
+      }
+
+      // Deduct sold quantities from Pharmacy Stock
+      const stock = getHyPharmStock();
+      window.hyPosCart.forEach(item => {
+        const sItem = stock.find(s => s.id === item.id);
+        if (sItem) sItem.qty = Math.max(0, Number(sItem.qty || 0) - item.qty);
+      });
+      saveHyPharmStock(stock);
+
+      // Save Pharmacy Sale Record with Profit tracking
+      let sales = [];
+      try { sales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]'); } catch (e) { sales = []; }
+      const itemsSummary = window.hyPosCart.map(c => `${c.name} x${c.qty}`).join(', ');
+      sales.unshift({
+        id: Date.now(),
+        date: todayStr,
+        patient: customerLabel,
+        type: mode,
+        items: itemsSummary,
+        gross: gross,
+        discount: disc,
+        total: net,
+        profit: profit
+      });
+      window.pharmSales = sales;
+      localStorage.setItem('dh_pharm_sales', JSON.stringify(sales));
+
+      const soldSnapshot = [...window.hyPosCart];
+      window.hyPosCart = [];
+      if (document.getElementById('hyPosDiscount')) document.getElementById('hyPosDiscount').value = '0';
+
+      refreshHybridPharmacyAll();
+
+      if (shouldPrint) {
+        const rowsHtml = soldSnapshot.map(c => `<tr><td style="padding:4px 0;">${c.name}</td><td style="text-align:center;">${c.qty}</td><td style="text-align:right;">Rs.${c.price * c.qty}</td></tr>`).join('');
+        const w = window.open('', '_blank');
+        w.document.write(`
+          <html><head><title>Pharmacy Receipt</title></head>
+          <body style="font-family:monospace; width:290px; margin:0 auto; padding:10px;">
+            <h3 style="text-align:center; margin:0;">DOCTORS HOSPITAL TIMERGARA</h3>
+            <p style="text-align:center; font-size:11px; margin:2px 0 8px;">24/7 Hybrid Pharmacy & Medical Store</p>
+            <div style="font-size:11px; border-top:1px dashed #000; border-bottom:1px dashed #000; padding:4px 0; margin-bottom:6px;">
+              Date: ${todayStr} | Time: ${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}<br>
+              Patient: <b>${customerLabel}</b> (${mode})
+            </div>
+            <table style="width:100%; font-size:11.5px; border-collapse:collapse;">
+              <thead><tr style="border-bottom:1px solid #000;"><th style="text-align:left;">Medicine</th><th>Qty</th><th style="text-align:right;">Amt</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+            <div style="border-top:1px dashed #000; margin-top:6px; padding-top:6px; font-size:12px; text-align:right;">
+              Gross: Rs. ${gross}<br>
+              ${disc > 0 ? `Discount: -Rs. ${disc}<br>` : ''}
+              <b style="font-size:14px;">NET PAID: Rs. ${net}</b>
+            </div>
+            <p style="text-align:center; font-size:10px; margin-top:10px;">Thank you • Get Well Soon</p>
+            <script>window.onload=function(){window.print();}<\/script>
+          </body></html>
+        `);
+        w.document.close();
+      }
+    };
+
+    window.renderHybridStockTable = function() {
+      const tbody = document.getElementById('hyStockTableBody');
+      const stock = getHyPharmStock();
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const in60Days = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+
+      let lowCnt = 0;
+      let expCnt = 0;
+      stock.forEach(m => {
+        if (Number(m.qty || 0) < 10) lowCnt++;
+        if (m.expiry && m.expiry <= in60Days) expCnt++;
+      });
+
+      if (document.getElementById('hyPharmLowStockCnt')) document.getElementById('hyPharmLowStockCnt').textContent = `${lowCnt} Items`;
+      if (document.getElementById('hyPharmExpiryCnt')) document.getElementById('hyPharmExpiryCnt').textContent = `${expCnt} Items`;
+
+      let sales = [];
+      try { sales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]'); } catch (e) { sales = []; }
+      const todaySales = sales.filter(s => s.date === todayStr);
+      const sumToday = todaySales.reduce((acc, s) => acc + Number(s.total || 0), 0);
+      const profitToday = todaySales.reduce((acc, s) => acc + Number(s.profit || 0), 0);
+
+      if (document.getElementById('hyPharmTodaySales')) document.getElementById('hyPharmTodaySales').textContent = 'Rs. ' + sumToday.toLocaleString();
+      if (document.getElementById('hyPharmTodayBills')) document.getElementById('hyPharmTodayBills').textContent = `${todaySales.length} Receipts today`;
+      if (document.getElementById('hyPharmTodayProfit')) document.getElementById('hyPharmTodayProfit').textContent = 'Rs. ' + profitToday.toLocaleString();
+
+      if (!tbody) return;
+      const alertF = document.getElementById('hyStockAlertFilter')?.value || 'ALL';
+      const q = (document.getElementById('hyStockTableSearch')?.value || '').trim().toLowerCase();
+
+      const filtered = stock.filter(m => {
+        const isLow = Number(m.qty || 0) < 10;
+        const isExp = m.expiry && m.expiry <= in60Days;
+        if (alertF === 'LOW' && !isLow) return false;
+        if (alertF === 'EXP' && !isExp) return false;
+        if (q && !`${m.barcode || ''} ${m.name || ''} ${m.salt || ''} ${m.batch || ''} ${m.company || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:14px;">No matching medicines in inventory.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        const qty = Number(m.qty || 0);
+        const isExpired = m.expiry && m.expiry < todayStr;
+        const isNearExp = m.expiry && !isExpired && m.expiry <= in60Days;
+        const isLow = qty < 10;
+
+        let statusBadge = '<span class="pill pill-green">✅ Healthy</span>';
+        if (isExpired) statusBadge = '<span class="pill" style="background:#fee2e2;color:#dc2626;">🚫 EXPIRED</span>';
+        else if (isNearExp) statusBadge = '<span class="pill" style="background:#fef3c7;color:#b45309;">⏳ Near Expiry</span>';
+        else if (isLow) statusBadge = '<span class="pill" style="background:#ffedd5;color:#c2410c;">⚠️ Low Stock</span>';
+
+        return `
+          <tr>
+            <td><code>${m.barcode || '-'}</code></td>
+            <td><b>${m.name}</b><br><small style="color:#475569;">${m.salt || '-'} • ${m.company || ''}</small></td>
+            <td>Batch: <b>${m.batch || '-'}</b><br><small>Exp: <b>${m.expiry || '-'}</b></small></td>
+            <td>Cost: Rs.${m.cost || 0}<br><b style="color:#15803d;">Sale: Rs.${m.price || 0}</b></td>
+            <td><b style="font-size:13px;">${qty}</b></td>
+            <td>${statusBadge}</td>
+            <td><button type="button" onclick="addMedicineToHyCart(${m.id})" style="background:#16a34a; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">+ POS</button></td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.exportHyPharmExcel = function() {
+      const stock = getHyPharmStock();
+      if (stock.length === 0) { alert('No stock records to export.'); return; }
+      let csv = 'Barcode,Medicine Name,Salt Formula,Company,Batch,Expiry Date,Purchase Cost,Sale Price,Available Qty\n';
+      stock.forEach(m => {
+        csv += `"${m.barcode || ''}","${m.name}","${m.salt || ''}","${m.company || ''}","${m.batch || ''}","${m.expiry || ''}","${m.cost || 0}","${m.price || 0}","${m.qty || 0}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `DHT_Hybrid_Pharmacy_Stock_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+    };
+
+    window.refreshHybridPharmacyAll = function() {
+      renderHyPosQuickMatches();
+      renderHyPosCartTable();
+      renderHybridStockTable();
+    };
+
+    const prevPharmRefresh = window.refreshPharmacyAll;
+    window.refreshPharmacyAll = function() {
+      if (prevPharmRefresh) prevPharmRefresh();
+      refreshHybridPharmacyAll();
+    };
+
+    refreshHybridPharmacyAll();
+  })();
+</script>
 </body>
 </html>
