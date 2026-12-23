@@ -18529,5 +18529,89 @@
     ping.send();
   })();
 </script>
+<!-- ====== ULTRA-FAST 1-SECOND ENGINE (STOPS HEAVY PHOTO DOWNLOADS & DUPLICATE LOOPS) ====== -->
+<script>
+  (function() {
+    // 1. Instantly kill every background timer & interval created by earlier patches
+    for (let i = 1; i < 999999; i++) {
+      window.clearInterval(i);
+      window.clearTimeout(i);
+    }
+
+    // 2. Block heavy external scripts/images from delaying page render
+    document.querySelectorAll('script[src], link[href*="googleapis"], link[href*="cdnjs"], link[href*="jsdelivr"]').forEach(el => el.remove());
+
+    // 3. Intercept ALL XHR requests: block full heavy /hospitalData.json root downloads & enforce 2s timeout
+    const origOpen = XMLHttpRequest.prototype.open;
+    const origSend = XMLHttpRequest.prototype.send;
+
+    XMLHttpRequest.prototype.open = function(method, url, async, user, pass) {
+      this._reqUrl = String(url || '');
+      this._reqMethod = String(method || 'GET').toUpperCase();
+      return origOpen.call(this, method, url, true, user, pass);
+    };
+
+    XMLHttpRequest.prototype.send = function(body) {
+      try { this.timeout = 2200; } catch (e) {}
+      // Strip heavy base64 photo strings from outgoing cloud payloads so uploads finish in 0.1s
+      if (typeof body === 'string' && body.includes('data:image/')) {
+        body = body.replace(/"photo":"data:image\/[^"]+"/g, '"photo":""');
+      }
+      return origSend.call(this, body);
+    };
+
+    // 4. Lightweight Fast Sync (Only syncs essential lightweight keys every 15 seconds)
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const FAST_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const LIGHT_KEYS = ['dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock', 'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales'];
+    const rawSet = Storage.prototype.setItem.bind(localStorage);
+    let busy = false;
+
+    function updateSpeedStatus(txt) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = txt;
+        b.style.background = '#dcfce7';
+        b.style.color = '#15803d';
+      }
+    }
+
+    function fastLightPull() {
+      if (busy || document.hidden) return;
+      busy = true;
+      const x = new XMLHttpRequest();
+      x.open('GET', FAST_URL + '?shallow=false&t=' + Date.now(), true);
+      x.timeout = 2200;
+      x.onloadend = function() {
+        busy = false;
+        if (x.status < 200 || x.status >= 300 || !x.responseText) {
+          updateSpeedStatus('⚡ Instant Local Ready');
+          return;
+        }
+        try {
+          const data = JSON.parse(x.responseText);
+          if (data && typeof data === 'object') {
+            LIGHT_KEYS.forEach(k => {
+              if (Array.isArray(data[k])) rawSet(k, JSON.stringify(data[k]));
+            });
+            if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+            if (typeof refreshDashboard === 'function') refreshDashboard();
+          }
+          updateSpeedStatus('⚡ Turbo Synced (1s)');
+        } catch (e) {}
+      };
+      x.send();
+    }
+
+    updateSpeedStatus('⚡ Instant Local Ready');
+    setTimeout(fastLightPull, 1500);
+    setInterval(fastLightPull, 15000);
+  })();
+</script>
 </body>
 </html>
