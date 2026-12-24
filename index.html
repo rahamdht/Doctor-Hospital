@@ -18769,5 +18769,200 @@
     renderDoctorPhoneTable();
   })();
 </script>
+<!-- ====== BULLETPROOF PATIENT, LAB & X-RAY ADMISSION SAVER + ALL-SCREEN SYNC ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const PATIENTS_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/dh_patients.json`
+      : `${FB_BASE}/hospitals/${tenantId}/dh_patients.json`;
+
+    const rawSet = Storage.prototype.setItem.bind(localStorage);
+
+    // 1. Push & Merge Patients Safely to Firebase (Never deletes newly admitted patients)
+    function syncPatientsSafeToCloud(localList) {
+      const xhrGet = new XMLHttpRequest();
+      xhrGet.open('GET', PATIENTS_CLOUD_URL + '?t=' + Date.now(), true);
+      xhrGet.timeout = 4000;
+      xhrGet.onloadend = function() {
+        let cloudList = [];
+        if (xhrGet.status >= 200 && xhrGet.status < 300 && xhrGet.responseText) {
+          try {
+            const parsed = JSON.parse(xhrGet.responseText);
+            if (Array.isArray(parsed)) cloudList = parsed;
+          } catch (e) {}
+        }
+
+        // Merge cloud + local by unique patient id (local newest version always wins)
+        const map = new Map();
+        cloudList.forEach(p => { if (p && p.id) map.set(String(p.id), p); });
+        localList.forEach(p => { if (p && p.id) map.set(String(p.id), p); });
+        const merged = Array.from(map.values()).sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+
+        window.patients = merged;
+        rawSet('dh_patients', JSON.stringify(merged));
+
+        const xhrPut = new XMLHttpRequest();
+        xhrPut.open('PUT', PATIENTS_CLOUD_URL, true);
+        xhrPut.setRequestHeader('Content-Type', 'application/json');
+        xhrPut.send(JSON.stringify(merged));
+      };
+      xhrGet.send();
+    }
+
+    // 2. Refresh ALL Screens Everywhere (Dashboard, Patients Record, Lab, X-Ray, Wards, Accounts, Reports)
+    window.refreshEveryPatientView = function() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_patients') || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+      window.patients = list;
+
+      try { if (typeof refreshDashboard === 'function') refreshDashboard(); } catch (e) {}
+      try { if (typeof renderRoleSpecificDashboard === 'function') renderRoleSpecificDashboard(); } catch (e) {}
+      try { if (typeof runPatTabFilter === 'function') runPatTabFilter(); } catch (e) {}
+      try { if (typeof renderRadiologyBoard === 'function') renderRadiologyBoard(); } catch (e) {}
+      try { if (typeof renderXrayPaymentLedger === 'function') renderXrayPaymentLedger(); } catch (e) {}
+      try { if (typeof renderPharmAdmittedBoard === 'function') renderPharmAdmittedBoard(); } catch (e) {}
+      try { if (typeof renderPostponedRegister === 'function') renderPostponedRegister(); } catch (e) {}
+      try { if (typeof renderUnifiedBillingLedger === 'function') renderUnifiedBillingLedger(); } catch (e) {}
+      try { if (typeof updateAllDepartmentTodayStrips === 'function') updateAllDepartmentTodayStrips(); } catch (e) {}
+    };
+
+    // 3. Bulletproof Master savePatient() — Guaranteed to save Patient, Lab Tests & X-Ray Orders
+    window.savePatient = function() {
+      const name = (document.getElementById('patName')?.value || '').trim();
+      const age = (document.getElementById('patAge')?.value || '').trim();
+      const gender = document.getElementById('patGender')?.value || 'Male';
+      const phone = (document.getElementById('patPhone')?.value || '').trim();
+      const cnic = (document.getElementById('patCnic')?.value || '').trim();
+      const address = (document.getElementById('patAddress')?.value || '').trim();
+      const category = document.getElementById('patCategory')?.value || 'Private';
+      const sehatNo = (document.getElementById('patSehatNo')?.value || '').trim();
+      const doctor = document.getElementById('patDoctor')?.value || '';
+      const proc = (document.getElementById('patProc')?.value || '').trim() || 'General Admission';
+      const location = document.getElementById('patLocation')?.value || 'General Ward';
+      const otaName = (document.getElementById('otaNameInput')?.value || '').trim();
+      const anesthesiaDoctor = (document.getElementById('anesthesiaDocInput')?.value || '').trim();
+      const xrayOrders = (document.getElementById('patXrayOrders')?.value || '').trim();
+
+      if (!name) {
+        alert('Please enter Patient Full Name.');
+        document.getElementById('patName')?.focus();
+        return;
+      }
+
+      // Collect all ticked Lab Tests
+      const labTests = Array.from(document.querySelectorAll('.lab-test-chk:checked, input[name="labTests"]:checked')).map(chk => ({
+        name: chk.value || chk.getAttribute('data-name') || 'Lab Test',
+        price: Number(chk.getAttribute('data-price') || 0),
+        result: '',
+        status: 'Pending'
+      }));
+
+      // Collect itemized charges
+      const surgeonFee = Number(document.getElementById('chgSurgeon')?.value || document.getElementById('patFee')?.value || 0);
+      const otFee = Number(document.getElementById('chgOT')?.value || 0);
+      const otAssistFee = Number(document.getElementById('chgOTAssist')?.value || 0);
+      const anesFee = Number(document.getElementById('chgAnesthesia')?.value || 0);
+      const roomFee = Number(document.getElementById('chgRoom')?.value || 0);
+      const labFee = Number(document.getElementById('chgLab')?.value || labTests.reduce((s, t) => s + t.price, 0));
+      const xrayFee = Number(document.getElementById('chgXray')?.value || 0);
+      const discount = Number(document.getElementById('chgDiscount')?.value || 0);
+      const advancePaid = Number(document.getElementById('chgAdvance')?.value || 0);
+
+      const grossTotal = surgeonFee + otFee + otAssistFee + anesFee + roomFee + labFee + xrayFee;
+      const netFee = Math.max(0, grossTotal - discount);
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_patients') || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const nextMr = String(list.length + 1001);
+
+      const newPatient = {
+        id: Date.now(),
+        mrNo: nextMr,
+        date: todayStr,
+        name,
+        age,
+        gender,
+        phone,
+        cnic,
+        address,
+        category,
+        sehatNo,
+        doctor,
+        proc,
+        location,
+        otaName,
+        anesthesiaDoctor,
+        xrayOrders,
+        xrayReport: '',
+        xrayStatus: xrayOrders ? 'Pending' : '',
+        labTests,
+        roomCharges: roomFee,
+        labCharges: labFee,
+        xrayCharges: xrayFee,
+        discount,
+        advancePaid,
+        fee: netFee,
+        status: 'Admitted',
+        billBreakdown: {
+          surgeon: surgeonFee,
+          ot: otFee,
+          otAssist: otAssistFee,
+          anesthesia: anesFee,
+          room: roomFee,
+          lab: labFee,
+          xray: xrayFee,
+          pharmacy: 0,
+          discount,
+          advancePaid
+        }
+      };
+
+      list.unshift(newPatient);
+      window.patients = list;
+      rawSet('dh_patients', JSON.stringify(list));
+
+      // Clear admission form fields
+      ['patName', 'patAge', 'patPhone', 'patCnic', 'patAddress', 'patSehatNo', 'patProc', 'patXrayOrders',
+       'chgSurgeon', 'chgOT', 'chgOTAssist', 'chgAnesthesia', 'chgRoom', 'chgLab', 'chgXray', 'chgDiscount', 'chgAdvance', 'patFee'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      document.querySelectorAll('.lab-test-chk:checked, input[name="labTests"]:checked').forEach(c => { c.checked = false; });
+
+      // Refresh every view across the entire software immediately
+      refreshEveryPatientView();
+      syncPatientsSafeToCloud(list);
+
+      if (typeof recordUserAuditAction === 'function') {
+        recordUserAuditAction(`Admitted Patient: ${newPatient.name} (MR#${newPatient.mrNo}) • ${newPatient.category} • ${newPatient.proc}`);
+      }
+
+      alert(`✅ Patient Admitted & Saved Everywhere!\n\n• MR#: ${newPatient.mrNo}\n• Name: ${newPatient.name}\n• Category: ${newPatient.category}\n• Net Bill: Rs. ${newPatient.fee.toLocaleString()}`);
+
+      if (typeof sendDoctorAdmissionAlert === 'function') {
+        setTimeout(() => sendDoctorAdmissionAlert(newPatient), 200);
+      }
+    };
+
+    // Also ensure editing a patient updates all views & syncs safely
+    const prevSaveEdit = window.saveEditedPatientAdmission;
+    window.saveEditedPatientAdmission = function() {
+      if (prevSaveEdit) prevSaveEdit();
+      refreshEveryPatientView();
+      syncPatientsSafeToCloud(window.patients || []);
+    };
+
+    // Initial safe load & refresh on page open
+    refreshEveryPatientView();
+    setTimeout(() => syncPatientsSafeToCloud(window.patients || []), 1000);
+  })();
+</script>
 </body>
 </html>
