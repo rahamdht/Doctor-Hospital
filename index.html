@@ -18964,5 +18964,167 @@
     setTimeout(() => syncPatientsSafeToCloud(window.patients || []), 1000);
   })();
 </script>
+<!-- ====== DIRECT DOCTOR WHATSAPP & SMS ALERT (READS SAVED DOCTOR NUMBERS AUTOMATICALLY) ====== -->
+<script>
+  (function() {
+    // 1. Find Doctor's Saved Mobile/WhatsApp Number from ANY storage location
+    function findDoctorSavedPhone(docRawName) {
+      const cleanDoc = String(docRawName || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+      if (!cleanDoc) return '';
+
+      // Check dh_doctor_phones map
+      try {
+        const pMap = JSON.parse(localStorage.getItem('dh_doctor_phones') || '{}');
+        for (const k of Object.keys(pMap)) {
+          if (k.replace(/^Dr\.?\s*/i, '').trim().toLowerCase() === cleanDoc && pMap[k]) {
+            return String(pMap[k]).trim();
+          }
+        }
+      } catch (e) {}
+
+      // Check dh_doctors array (where you already added doctors & their numbers!)
+      try {
+        const docs = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        for (const d of docs) {
+          const dName = String(d.name || d || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+          if (dName === cleanDoc || dName.includes(cleanDoc) || cleanDoc.includes(dName)) {
+            const ph = d.phone || d.mobile || d.whatsapp || d.contact || '';
+            if (ph) return String(ph).trim();
+          }
+        }
+      } catch (e) {}
+
+      // Check dh_staff array in case doctor was added there
+      try {
+        const st = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        for (const s of st) {
+          const sName = String(s.name || '').replace(/^Dr\.?\s*/i, '').trim().toLowerCase();
+          if ((sName === cleanDoc || sName.includes(cleanDoc)) && (s.phone || s.mobile)) {
+            return String(s.phone || s.mobile).trim();
+          }
+        }
+      } catch (e) {}
+
+      return '';
+    }
+
+    function formatPakWhatsApp(num) {
+      let d = String(num || '').replace(/\D/g, '');
+      if (d.startsWith('03') && d.length === 11) d = '92' + d.slice(1);
+      else if (d.startsWith('3') && d.length === 10) d = '92' + d;
+      return d;
+    }
+
+    // 2. Clean, Non-Blocked Modal for Sending WhatsApp or Simple SMS to Doctor
+    window.sendDoctorAdmissionAlert = function(p) {
+      if (!p) return;
+      const docDisplay = String(p.doctor || 'Consultant').replace(/^Dr\.?\s*/i, '').trim();
+      let phone = findDoctorSavedPhone(docDisplay);
+
+      const msgBody =
+        `🏥 *DOCTORS HOSPITAL TIMERGARA*\n` +
+        `Assalam-o-Alaikum *Dr. ${docDisplay}*,\n` +
+        `Aap ka naya patient admit ho gaya hai:\n` +
+        `• *MR#:* ${p.mrNo || '-'}\n` +
+        `• *Patient:* ${p.name} (${p.age || '-'} / ${p.gender || '-'})\n` +
+        `• *Procedure:* ${p.proc || '-'}\n` +
+        `• *Category:* ${p.category || 'Private'}\n` +
+        `• *Ward / Bed:* ${p.location || '-'}\n` +
+        `• *Date:* ${p.date || new Date().toISOString().slice(0, 10)}`;
+
+      let modal = document.getElementById('dhtDoctorNotifyModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'dhtDoctorNotifyModal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.78); z-index:9999999; display:flex; align-items:center; justify-content:center; padding:16px;';
+        document.body.appendChild(modal);
+      }
+
+      const waNum = formatPakWhatsApp(phone);
+      const waHref = waNum ? `https://wa.me{waNum}?text=${encodeURIComponent(msgBody)}` : '#';
+      const smsHref = phone ? `sms:${phone.replace(/\s+/g, '')}?body=${encodeURIComponent(msgBody.replace(/\*/g, ''))}` : '#';
+
+      modal.innerHTML = `
+        <div style="background:#ffffff; border-radius:16px; max-width:430px; width:100%; padding:20px; box-shadow:0 24px 50px rgba(0,0,0,0.35); text-align:center;">
+          <div style="background:#dcfce7; color:#15803d; font-size:12px; font-weight:800; padding:5px 12px; border-radius:99px; display:inline-block; margin-bottom:8px;">✅ Patient Admitted Successfully!</div>
+          <h4 style="margin:0 0 6px; color:#0f172a; font-size:17px;">📲 Inform Dr. ${docDisplay}</h4>
+
+          <div style="margin-bottom:10px; text-align:left;">
+            <label style="font-size:11px; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Doctor WhatsApp / Mobile Number:</label>
+            <input type="text" id="modalDocPhoneInp" value="${phone}" placeholder="03001234567" oninput="updateDocNotifyLinks('${docDisplay.replace(/'/g, "\\'")}')" style="width:100%; padding:8px 10px; border:1.5px solid #16a34a; border-radius:8px; font-size:13.5px; font-weight:800; box-sizing:border-box;">
+          </div>
+
+          <textarea id="modalDocMsgArea" rows="6" oninput="updateDocNotifyLinks('${docDisplay.replace(/'/g, "\\'")}')" style="width:100%; padding:9px; border:1px solid #cbd5e1; border-radius:9px; font-size:12px; font-family:inherit; background:#f8fafc; margin-bottom:12px; box-sizing:border-box;">${msgBody}</textarea>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a id="btnSendWaDoc" href="${waHref}" target="_blank" onclick="saveDocPhoneFromModal('${docDisplay.replace(/'/g, "\\'")}')" style="flex:1; background:#16a34a; color:white; text-decoration:none; padding:11px 14px; border-radius:9px; font-size:13px; font-weight:800;">🟢 Send WhatsApp</a>
+            <a id="btnSendSmsDoc" href="${smsHref}" onclick="saveDocPhoneFromModal('${docDisplay.replace(/'/g, "\\'")}')" style="flex:1; background:#0284c7; color:white; text-decoration:none; padding:11px 14px; border-radius:9px; font-size:13px; font-weight:800;">💬 Simple SMS</a>
+            <button type="button" onclick="document.getElementById('dhtDoctorNotifyModal').style.display='none'" style="background:#e2e8f0; color:#334155; border:none; padding:11px 14px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer;">Close</button>
+          </div>
+        </div>
+      `;
+      modal.style.display = 'flex';
+    };
+
+    window.updateDocNotifyLinks = function(docName) {
+      const ph = (document.getElementById('modalDocPhoneInp')?.value || '').trim();
+      const txt = document.getElementById('modalDocMsgArea')?.value || '';
+      const waNum = formatPakWhatsApp(ph);
+      const waBtn = document.getElementById('btnSendWaDoc');
+      const smsBtn = document.getElementById('btnSendSmsDoc');
+      if (waBtn) waBtn.href = waNum ? `https://wa.me{waNum}?text=${encodeURIComponent(txt)}` : '#';
+      if (smsBtn) smsBtn.href = ph ? `sms:${ph.replace(/\s+/g, '')}?body=${encodeURIComponent(txt.replace(/\*/g, ''))}` : '#';
+    };
+
+    window.saveDocPhoneFromModal = function(docName) {
+      const ph = (document.getElementById('modalDocPhoneInp')?.value || '').trim();
+      if (ph && docName) {
+        const map = JSON.parse(localStorage.getItem('dh_doctor_phones') || '{}');
+        map[docName] = ph;
+        localStorage.setItem('dh_doctor_phones', JSON.stringify(map));
+      }
+      setTimeout(() => {
+        const m = document.getElementById('dhtDoctorNotifyModal');
+        if (m) m.style.display = 'none';
+      }, 300);
+    };
+
+    // 3. Also Add Direct "📲 Inform Dr" Button Inside Every Row of Patients Record Table
+    const prevPatFilter = window.runPatTabFilter;
+    window.runPatTabFilter = function() {
+      if (prevPatFilter) prevPatFilter();
+      const tbody = document.getElementById('patientsTableBody') || document.querySelector('#patientsList tbody');
+      if (!tbody) return;
+      const list = Array.isArray(patients) ? patients : [];
+      tbody.querySelectorAll('tr').forEach((tr, idx) => {
+        if (tr.querySelector('.btn-inform-doc-row')) return;
+        const lastTd = tr.lastElementChild;
+        const pat = list[idx];
+        if (lastTd && pat) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-inform-doc-row';
+          btn.textContent = '📲 Inform Dr';
+          btn.style.cssText = 'background:#16a34a; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-left:4px; margin-top:3px;';
+          btn.onclick = function() { sendDoctorAdmissionAlert(pat); };
+          lastTd.appendChild(btn);
+        }
+      });
+    };
+
+    // 4. Trigger Modal Automatically on New Admission Without Browser Blocking
+    const prevSavePatDirect = window.savePatient;
+    window.savePatient = function() {
+      const beforeCount = Array.isArray(patients) ? patients.length : 0;
+      if (prevSavePatDirect) prevSavePatDirect();
+      if (Array.isArray(patients) && patients.length > beforeCount) {
+        const newPat = patients[0];
+        sendDoctorAdmissionAlert(newPat);
+      }
+    };
+
+    if (typeof runPatTabFilter === 'function') runPatTabFilter();
+  })();
+</script>
 </body>
 </html>
