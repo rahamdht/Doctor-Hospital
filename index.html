@@ -19126,5 +19126,108 @@
     if (typeof runPatTabFilter === 'function') runPatTabFilter();
   })();
 </script>
+<!-- ====== SHOW CONSULTANT DOCTOR NAME IN PATIENTS RECORD & CAPTURE EXACT DOCTOR ON ADMISSION ====== -->
+<script>
+  (function() {
+    // 1. Helper to read selected Doctor Name from ANY doctor dropdown in Add Patient form
+    function getSelectedAdmissionDoctor() {
+      const addSec = document.getElementById('addPatient') || document;
+      const candidates = [
+        document.getElementById('patDoctor'),
+        document.getElementById('doctorSelect'),
+        document.getElementById('patDoctorSelect'),
+        ...Array.from(addSec.querySelectorAll('select')).filter(s => {
+          const lbl = (s.previousElementSibling?.textContent || s.parentElement?.textContent || '').toLowerCase();
+          return lbl.includes('doctor') || lbl.includes('consultant') || lbl.includes('surgeon');
+        })
+      ].filter(Boolean);
+
+      for (const sel of candidates) {
+        const val = (sel.value || '').trim();
+        const txt = sel.options && sel.selectedIndex >= 0 ? (sel.options[sel.selectedIndex].text || '').trim() : '';
+        if (val && !val.startsWith('--')) return val;
+        if (txt && !txt.startsWith('--')) return txt;
+      }
+      return '';
+    }
+
+    // 2. Ensure savePatient ALWAYS attaches the selected Consultant Doctor Name
+    const prevSaveWithDoc = window.savePatient;
+    window.savePatient = function() {
+      const chosenDoc = getSelectedAdmissionDoctor();
+      const beforeLen = Array.isArray(patients) ? patients.length : 0;
+
+      if (prevSaveWithDoc) prevSaveWithDoc();
+
+      if (Array.isArray(patients) && patients.length > beforeLen) {
+        const newest = patients[0];
+        if (chosenDoc && (!newest.doctor || newest.doctor === '-' || newest.doctor === 'Consultant')) {
+          newest.doctor = chosenDoc;
+          localStorage.setItem('dh_patients', JSON.stringify(patients));
+        }
+        if (typeof runPatTabFilter === 'function') runPatTabFilter();
+      }
+    };
+
+    // 3. Display "🩺 Dr. [Doctor Name]" Badge Clearly inside Every Row of Saved Patients Record
+    const prevFilterWithDoc = window.runPatTabFilter;
+    window.runPatTabFilter = function() {
+      if (prevFilterWithDoc) prevFilterWithDoc();
+
+      const tbody = document.getElementById('patientsTableBody') || document.querySelector('#patientsList tbody');
+      if (!tbody) return;
+      const list = Array.isArray(patients) ? patients : JSON.parse(localStorage.getItem('dh_patients') || '[]');
+
+      tbody.querySelectorAll('tr').forEach((tr, idx) => {
+        if (tr.querySelector('.pat-doc-name-tag')) return;
+        const pat = list[idx];
+        if (!pat) return;
+
+        const docClean = String(pat.doctor || '').replace(/^Dr\.?\s*/i, '').trim();
+        const docLabel = docClean ? `🩺 Dr. ${docClean}` : '🩺 Dr. Not Assigned';
+
+        // Place Doctor Name badge prominently inside the DEPT / PROCEDURE cell (5th or 6th column)
+        const targetTd = tr.children[4] || tr.children[5] || tr.children[3];
+        if (targetTd) {
+          const badge = document.createElement('div');
+          badge.className = 'pat-doc-name-tag';
+          badge.style.cssText = 'margin-top:4px; display:inline-block; background:#e0e7ff; color:#1e3a8a; border:1px solid #a5b4fc; padding:2px 8px; border-radius:99px; font-size:11px; font-weight:800;';
+          badge.textContent = docLabel;
+          targetTd.appendChild(document.createElement('br'));
+          targetTd.appendChild(badge);
+        }
+      });
+    };
+
+    // 4. Fix WhatsApp Send URL so mobile & desktop WhatsApp open with full pre-filled message
+    function toPakWaDigits(raw) {
+      let d = String(raw || '').replace(/\D/g, '');
+      if (d.startsWith('03') && d.length === 11) d = '92' + d.slice(1);
+      else if (d.startsWith('3') && d.length === 10) d = '92' + d;
+      return d;
+    }
+
+    window.updateDocNotifyLinks = function() {
+      const ph = (document.getElementById('modalDocPhoneInp')?.value || '').trim();
+      const txt = document.getElementById('modalDocMsgArea')?.value || '';
+      const waNum = toPakWaDigits(ph);
+      const waBtn = document.getElementById('btnSendWaDoc');
+      const smsBtn = document.getElementById('btnSendSmsDoc');
+
+      if (waBtn) {
+        waBtn.href = waNum
+          ? 'https://whatsapp.com' + waNum + '&text=' + encodeURIComponent(txt)
+          : '#';
+      }
+      if (smsBtn) {
+        smsBtn.href = ph
+          ? 'sms:' + ph.replace(/\s+/g, '') + '?body=' + encodeURIComponent(txt.replace(/\*/g, ''))
+          : '#';
+      }
+    };
+
+    if (typeof runPatTabFilter === 'function') runPatTabFilter();
+  })();
+</script>
 </body>
 </html>
