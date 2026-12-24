@@ -19716,4 +19716,60 @@
   })();
 </script>
 </body>
+<!-- ====== PERSISTENT LOGIN SESSION ON REFRESH (NEVER LOGS OUT ON LOCAL IP OR CLOUD) ====== -->
+<script>
+  (function() {
+    const PERSIST_SESSION_KEY = 'dh_persistent_login_session';
+
+    // 1. Save active login session permanently in localStorage whenever user logs in
+    const origUnlock = window.unlockApp;
+    window.unlockApp = function() {
+      if (origUnlock) origUnlock();
+      const role = document.getElementById('loginRoleSelect')?.value || 'Owner';
+      const userSel = document.getElementById('loginUserSelect');
+      const name = (role === 'Owner')
+        ? 'Owner / Admin'
+        : (userSel && userSel.selectedIndex >= 0 ? userSel.options[userSel.selectedIndex].text : role);
+
+      const lockEl = document.getElementById('lockScreen');
+      if (lockEl && lockEl.style.display === 'none') {
+        localStorage.setItem(PERSIST_SESSION_KEY, JSON.stringify({ role: role, name: name, loggedIn: true }));
+      }
+    };
+
+    // 2. Auto-restore login session immediately when browser refreshes
+    function restorePersistentSession() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(PERSIST_SESSION_KEY) || 'null'); } catch (e) {}
+      if (!saved || !saved.loggedIn) return;
+
+      const lockEl = document.getElementById('lockScreen');
+      if (lockEl) lockEl.style.display = 'none';
+
+      window.currentSession = { role: saved.role || 'Owner', name: saved.name || 'Owner / Admin' };
+      sessionStorage.setItem('dh_tab_role', saved.role || 'Owner');
+      sessionStorage.setItem('dh_tab_name', saved.name || 'Owner / Admin');
+
+      const badge = document.getElementById('activeUserBadge');
+      if (badge) badge.textContent = `${saved.role}: ${saved.name}`;
+
+      if (typeof applyRolePermissions === 'function') {
+        applyRolePermissions(saved.role, saved.name);
+      }
+    }
+
+    // 3. Clear persistent session ONLY when user explicitly clicks Lock / Logout button
+    document.addEventListener('click', function(e) {
+      if (e.target.closest('.lock-btn')) {
+        localStorage.removeItem(PERSIST_SESSION_KEY);
+        sessionStorage.removeItem('dh_tab_role');
+        sessionStorage.removeItem('dh_tab_name');
+      }
+    }, true);
+
+    restorePersistentSession();
+    window.addEventListener('DOMContentLoaded', restorePersistentSession);
+    setTimeout(restorePersistentSession, 120);
+  })();
+</script>
 </html>
