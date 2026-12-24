@@ -19126,45 +19126,5 @@
     if (typeof runPatTabFilter === 'function') runPatTabFilter();
   })();
 </script>
-<!-- ====== FIXED WHATSAPP & SMS URL BUILDER (WORKS ON MOBILE & DESKTOP WHATSAPP) ====== -->
-<script>
-  (function() {
-    function cleanPakPhone(num) {
-      let d = String(num || '').replace(/\D/g, '');
-      if (d.startsWith('03') && d.length === 11) d = '92' + d.slice(1);
-      else if (d.startsWith('3') && d.length === 10) d = '92' + d;
-      return d;
-    }
-
-    window.updateDocNotifyLinks = function(docName) {
-      const ph = (document.getElementById('modalDocPhoneInp')?.value || '').trim();
-      const txt = document.getElementById('modalDocMsgArea')?.value || '';
-      const waNum = cleanPakPhone(ph);
-      const waBtn = document.getElementById('btnSendWaDoc');
-      const smsBtn = document.getElementById('btnSendSmsDoc');
-
-      if (waBtn) {
-        waBtn.href = waNum
-          ? 'https://whatsapp.com' + waNum + '&text=' + encodeURIComponent(txt)
-          : '#';
-      }
-      if (smsBtn) {
-        smsBtn.href = ph
-          ? 'sms:' + ph.replace(/\s+/g, '') + '?body=' + encodeURIComponent(txt.replace(/\*/g, ''))
-          : '#';
-      }
-    };
-
-    // Also fix the initial link immediately whenever the modal opens
-    const origAlertFn = window.sendDoctorAdmissionAlert;
-    window.sendDoctorAdmissionAlert = function(p) {
-      if (origAlertFn) origAlertFn(p);
-      setTimeout(function() {
-        const docDisplay = String(p?.doctor || 'Consultant').replace(/^Dr\.?\s*/i, '').trim();
-        window.updateDocNotifyLinks(docDisplay);
-      }, 30);
-    };
-  })();
-</script>
 </body>
 </html>
