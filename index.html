@@ -19229,5 +19229,151 @@
     if (typeof runPatTabFilter === 'function') runPatTabFilter();
   })();
 </script>
+<!-- ====== RETURNING PATIENT QUICK LOOKUP & SAME MR# RE-VISIT SYSTEM ====== -->
+<script>
+  (function() {
+    const addSec = document.getElementById('addPatient');
+    if (!addSec || document.getElementById('returningMrLookupBox')) return;
+
+    window.activeRevisitMrNo = '';
+
+    // 1. Add Returning Patient Lookup Bar at top of Add Patient Form
+    const box = document.createElement('div');
+    box.id = 'returningMrLookupBox';
+    box.style.cssText = 'background:linear-gradient(135deg,#eff6ff,#f0fdf4); border:1.5px solid #93c5fd; border-radius:12px; padding:12px; margin-bottom:14px;';
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <b style="color:#1e3a8a; font-size:13px;">🔁 Returning Patient Lookup (Same MR# Re-Visit)</b>
+        <span id="activeMrBadge" style="background:#dbeafe; color:#1e40af; padding:3px 10px; border-radius:99px; font-size:11.5px; font-weight:800;">Mode: New Patient MR#</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="text" id="mrRevisitSearchInp" placeholder="🔍 Enter Existing MR#, Mobile No, CNIC, or Patient Name..." oninput="searchReturningPatients()" style="flex:1; min-width:210px; padding:8px 11px; border:1.5px solid #3b82f6; border-radius:8px; font-size:13px; font-weight:700; background:#ffffff;">
+        <button type="button" onclick="resetReturningMrMode()" style="background:#64748b; color:white; border:none; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;">🆕 New MR#</button>
+      </div>
+      <div id="mrRevisitMatchesList" style="margin-top:6px; max-height:140px; overflow-y:auto;"></div>
+    `;
+    addSec.insertAdjacentElement('afterbegin', box);
+
+    window.searchReturningPatients = function() {
+      const q = (document.getElementById('mrRevisitSearchInp')?.value || '').trim().toLowerCase();
+      const resBox = document.getElementById('mrRevisitMatchesList');
+      if (!resBox) return;
+      if (!q) { resBox.innerHTML = ''; return; }
+
+      const list = Array.isArray(patients) ? patients : JSON.parse(localStorage.getItem('dh_patients') || '[]');
+      // Deduplicate by MR# keeping latest details
+      const uniqueMap = new Map();
+      list.forEach(p => {
+        const key = String(p.mrNo || p.id);
+        if (!uniqueMap.has(key)) uniqueMap.set(key, p);
+      });
+
+      const hits = Array.from(uniqueMap.values()).filter(p =>
+        `${p.mrNo || ''} ${p.name || ''} ${p.phone || ''} ${p.cnic || ''}`.toLowerCase().includes(q)
+      ).slice(0, 8);
+
+      if (hits.length === 0) {
+        resBox.innerHTML = '<small style="color:#64748b;">No previous MR# found. Save normally to generate a new MR#.</small>';
+        return;
+      }
+
+      resBox.innerHTML = hits.map(p => `
+        <div onclick="loadPatientForRevisit('${String(p.mrNo || p.id).replace(/'/g, "\\'")}')" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:7px 10px; margin-top:4px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+          <div>
+            <b style="color:#1e3a8a;">MR#${p.mrNo || '-'}</b> — <b>${p.name}</b> (${p.age || '-'} / ${p.gender || '-'})<br>
+            <small style="color:#475569;">📞 ${p.phone || '-'} • CNIC: ${p.cnic || '-'} • Last Visit: ${p.date || '-'}</small>
+          </div>
+          <span style="background:#16a34a; color:white; padding:4px 9px; border-radius:6px; font-weight:800; font-size:11px;">Select Re-Visit</span>
+        </div>
+      `).join('');
+    };
+
+    window.loadPatientForRevisit = function(mrVal) {
+      const list = Array.isArray(patients) ? patients : JSON.parse(localStorage.getItem('dh_patients') || '[]');
+      const pat = list.find(p => String(p.mrNo || p.id) === String(mrVal));
+      if (!pat) return;
+
+      window.activeRevisitMrNo = String(pat.mrNo || pat.id);
+
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+      setVal('patName', pat.name);
+      setVal('patAge', pat.age);
+      setVal('patGender', pat.gender || 'Male');
+      setVal('patPhone', pat.phone);
+      setVal('patCnic', pat.cnic);
+      setVal('patAddress', pat.address);
+      setVal('patCategory', pat.category || 'Private');
+      setVal('patSehatNo', pat.sehatNo);
+
+      const badge = document.getElementById('activeMrBadge');
+      if (badge) {
+        badge.textContent = `🔁 Re-Visit Active: MR#${window.activeRevisitMrNo}`;
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#15803d';
+      }
+      document.getElementById('mrRevisitMatchesList').innerHTML = '';
+      document.getElementById('mrRevisitSearchInp').value = `${pat.name} (MR#${window.activeRevisitMrNo})`;
+
+      if (typeof switchTab === 'function') {
+        const addNav = Array.from(document.querySelectorAll('.sidebar .nav-item')).find(n => (n.getAttribute('onclick') || '').includes('addPatient'));
+        switchTab('addPatient', addNav || null);
+      }
+    };
+
+    window.resetReturningMrMode = function() {
+      window.activeRevisitMrNo = '';
+      const badge = document.getElementById('activeMrBadge');
+      if (badge) {
+        badge.textContent = 'Mode: New Patient MR#';
+        badge.style.background = '#dbeafe';
+        badge.style.color = '#1e40af';
+      }
+      if (document.getElementById('mrRevisitSearchInp')) document.getElementById('mrRevisitSearchInp').value = '';
+      if (document.getElementById('mrRevisitMatchesList')) document.getElementById('mrRevisitMatchesList').innerHTML = '';
+    };
+
+    // 2. Keep the Same MR# when Saving a Returning Patient Visit
+    const prevSaveRevisit = window.savePatient;
+    window.savePatient = function() {
+      const keepMr = window.activeRevisitMrNo;
+      const beforeLen = Array.isArray(patients) ? patients.length : 0;
+
+      if (prevSaveRevisit) prevSaveRevisit();
+
+      if (Array.isArray(patients) && patients.length > beforeLen && keepMr) {
+        patients[0].mrNo = keepMr;
+        patients[0].visitType = 'Re-Visit';
+        localStorage.setItem('dh_patients', JSON.stringify(patients));
+        if (typeof refreshEveryPatientView === 'function') refreshEveryPatientView();
+        resetReturningMrMode();
+      }
+    };
+
+    // 3. Add "🔁 Re-Visit" Quick Button inside Saved Patients Record Table
+    const prevFilterRevisit = window.runPatTabFilter;
+    window.runPatTabFilter = function() {
+      if (prevFilterRevisit) prevFilterRevisit();
+      const tbody = document.getElementById('patientsTableBody') || document.querySelector('#patientsList tbody');
+      if (!tbody) return;
+      const list = Array.isArray(patients) ? patients : [];
+      tbody.querySelectorAll('tr').forEach((tr, idx) => {
+        if (tr.querySelector('.btn-revisit-mr')) return;
+        const lastTd = tr.lastElementChild;
+        const pat = list[idx];
+        if (lastTd && pat) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-revisit-mr';
+          btn.textContent = '🔁 Re-Visit';
+          btn.style.cssText = 'background:#2563eb; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-left:4px; margin-top:3px;';
+          btn.onclick = function() { loadPatientForRevisit(pat.mrNo || pat.id); };
+          lastTd.appendChild(btn);
+        }
+      });
+    };
+
+    if (typeof runPatTabFilter === 'function') runPatTabFilter();
+  })();
+</script>
 </body>
 </html>
