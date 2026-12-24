@@ -19375,5 +19375,345 @@
     if (typeof runPatTabFilter === 'function') runPatTabFilter();
   })();
 </script>
+<!-- ====== SEPARATE X-RAY & LABORATORY WALK-IN PATIENT ENTRY + 80MM THERMAL RECEIPTS ====== -->
+<script>
+  (function() {
+    function getDoctorsDropdownHtml() {
+      let docs = [];
+      try { docs = JSON.parse(localStorage.getItem('dh_doctors') || '[]'); } catch (e) { docs = []; }
+      let html = '<option value="Self / OPD">🩺 Prescribed By: Self / OPD</option>';
+      docs.forEach(d => {
+        const name = String(d.name || d).replace(/^Dr\.?\s*/i, '').trim();
+        if (name) html += `<option value="Dr. ${name}">🩺 Dr. ${name}</option>`;
+      });
+      return html;
+    }
+
+    // 80mm Thermal Receipt Printer (Separate Title & Slip# for X-Ray vs Lab)
+    window.printSeparate80mmReceipt = function(deptHeader, slipPrefix, patName, patAge, docName, testOrView, feeAmt) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const w = window.open('', '_blank');
+      if (!w) return;
+      w.document.write(`
+        <html>
+        <head>
+          <title>${deptHeader} Receipt</title>
+          <style>
+            @page { margin: 2mm; size: 80mm auto; }
+            body { font-family: 'Courier New', monospace; width: 74mm; margin: 0 auto; padding: 4px; color: #000; font-size: 12px; }
+          </style>
+        </head>
+        <body>
+          <div style="text-align:center; border-bottom:1.5px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+            <b style="font-size:15px;">DOCTORS HOSPITAL TIMERGARA</b><br>
+            <span style="font-size:11px;">Dir Lower • Tel: 0945-821666</span><br>
+            <b style="font-size:13px; display:inline-block; margin-top:4px; padding:2px 8px; border:1px solid #000;">${deptHeader} SLIP</b>
+          </div>
+
+          <div style="font-size:11.5px; line-height:1.55; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+            <div><b>Slip #:</b> ${slipPrefix} &nbsp;|&nbsp; <b>Date:</b> ${todayStr}</div>
+            <div><b>Time:</b> ${timeStr}</div>
+            <div><b>Patient:</b> ${patName} (${patAge || '-'})</div>
+            <div><b>Advised By:</b> ${docName || 'Self / OPD'}</div>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:6px;">
+            <thead>
+              <tr style="border-bottom:1px solid #000;">
+                <th style="text-align:left; padding:3px 0;">Description</th>
+                <th style="text-align:right; padding:3px 0;">Fee</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:5px 0;"><b>${testOrView}</b></td>
+                <td style="text-align:right; padding:5px 0;"><b>Rs.${Number(feeAmt || 0).toLocaleString()}</b></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="border-top:1.5px dashed #000; padding-top:5px; text-align:right; font-size:14px;">
+            <b>TOTAL PAID: Rs. ${Number(feeAmt || 0).toLocaleString()}</b>
+          </div>
+
+          <div style="text-align:center; font-size:10.5px; margin-top:10px; border-top:1px dashed #000; padding-top:6px;">
+            Computerized Receipt • Thank You
+          </div>
+          <script>window.onload=function(){ window.print(); }<\/script>
+        </body>
+        </html>
+      `);
+      w.document.close();
+    };
+
+    // =========================================================
+    // 1. DEDICATED X-RAY WALK-IN ENTRY & TABLE (#radiologySection)
+    // =========================================================
+    const radSec = document.getElementById('radiologySection');
+    if (radSec && !document.getElementById('dedicatedXrayWalkInCard')) {
+      const xCard = document.createElement('div');
+      xCard.id = 'dedicatedXrayWalkInCard';
+      xCard.className = 'card';
+      xCard.style.marginBottom = '16px';
+      xCard.style.borderTop = '4px solid #0284c7';
+      xCard.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div>
+            <h4 style="margin:0; color:#0369a1;">🩻 X-Ray & Ultrasound — Separate Walk-In Patient Entry</h4>
+            <small style="color:#64748b;">Enter X-Ray patient separately, select Prescribing Doctor & print 80mm Thermal Slip</small>
+          </div>
+          <span id="sepXrayTodayBadge" style="background:#e0f2fe; color:#0369a1; padding:4px 11px; border-radius:99px; font-size:12px; font-weight:800;">Today X-Ray Cash: Rs. 0</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:10px;">
+          <input type="text" id="sepXrayPatName" placeholder="Patient Name *" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+          <input type="text" id="sepXrayPatAge" placeholder="Age / Gender (e.g. 28y M)" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+          <input type="text" id="sepXrayViewName" list="sepXrayViewsList" placeholder="X-Ray / Ultrasound View *" oninput="autoFillSepXrayRate()" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <datalist id="sepXrayViewsList">
+            <option value="X-Ray Chest PA / Lateral" data-rate="350">
+            <option value="X-Ray KUB" data-rate="500">
+            <option value="X-Ray Lumbar Spine AP / Lateral" data-rate="700">
+            <option value="X-Ray Cervical Spine AP / Lateral" data-rate="700">
+            <option value="X-Ray Knee Joint AP / Lateral" data-rate="500">
+            <option value="X-Ray Pelvis AP" data-rate="500">
+            <option value="X-Ray Hand / Wrist / Foot" data-rate="400">
+            <option value="Ultrasound Abdomen & Pelvis" data-rate="800">
+            <option value="Ultrasound KUB" data-rate="700">
+            <option value="Ultrasound Obstetrics (Pregnancy)" data-rate="800">
+          </datalist>
+          <select id="sepXrayDoctorSel" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700; background:#ffffff;">
+            ${getDoctorsDropdownHtml()}
+          </select>
+          <input type="number" id="sepXrayFeeInp" placeholder="X-Ray Fee (Rs.) *" min="0" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:800;">
+          <button type="button" onclick="saveAndPrintSeparateXray()" style="background:#0284c7; color:white; border:none; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">🖨️ Save & Print X-Ray Slip</button>
+        </div>
+
+        <div style="overflow-x:auto; max-height:230px;">
+          <table style="font-size:12px;">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Patient Name</th>
+                <th>X-Ray / Scan View</th>
+                <th>Prescribed By Doctor</th>
+                <th>Paid (Rs.)</th>
+                <th>Print Slip</th>
+              </tr>
+            </thead>
+            <tbody id="sepXrayTableBody"></tbody>
+          </table>
+        </div>
+      `;
+      const strip = radSec.querySelector('.dept-today-strip');
+      if (strip) strip.insertAdjacentElement('afterend', xCard);
+      else radSec.insertAdjacentElement('afterbegin', xCard);
+    }
+
+    window.autoFillSepXrayRate = function() {
+      const val = (document.getElementById('sepXrayViewName')?.value || '').trim().toLowerCase();
+      document.querySelectorAll('#sepXrayViewsList option').forEach(o => {
+        if (o.value.toLowerCase() === val) {
+          const r = o.getAttribute('data-rate');
+          if (r && document.getElementById('sepXrayFeeInp')) document.getElementById('sepXrayFeeInp').value = r;
+        }
+      });
+    };
+
+    window.saveAndPrintSeparateXray = function() {
+      const name = (document.getElementById('sepXrayPatName')?.value || '').trim();
+      const age = (document.getElementById('sepXrayPatAge')?.value || '-').trim();
+      const view = (document.getElementById('sepXrayViewName')?.value || '').trim();
+      const doctor = document.getElementById('sepXrayDoctorSel')?.value || 'Self / OPD';
+      const amount = Number(document.getElementById('sepXrayFeeInp')?.value || 0);
+
+      if (!name || !view || amount <= 0) {
+        alert('Please enter Patient Name, X-Ray View, and Fee (Rs.).');
+        return;
+      }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const rec = { id: Date.now(), date: todayStr, name, age, view, doctor, amount };
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]'); } catch (e) { list = []; }
+      list.unshift(rec);
+      window.walkInXraySales = list;
+      localStorage.setItem('dh_xray_sales', JSON.stringify(list));
+
+      ['sepXrayPatName', 'sepXrayPatAge', 'sepXrayViewName', 'sepXrayFeeInp'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+
+      renderSeparateXrayTable();
+      if (typeof renderXrayPaymentLedger === 'function') renderXrayPaymentLedger();
+      printSeparate80mmReceipt('X-RAY / ULTRASOUND', 'XR-' + String(rec.id).slice(-4), name, age, doctor, view, amount);
+    };
+
+    window.renderSeparateXrayTable = function() {
+      const tbody = document.getElementById('sepXrayTableBody');
+      const badge = document.getElementById('sepXrayTodayBadge');
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]'); } catch (e) { list = []; }
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const todaySum = list.filter(x => x.date === todayStr).reduce((s, x) => s + Number(x.amount || 0), 0);
+      if (badge) badge.textContent = `Today X-Ray Cash: Rs. ${todaySum.toLocaleString()}`;
+      if (!tbody) return;
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:12px;">No walk-in X-Ray entries yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(item => `
+        <tr>
+          <td><b>${item.date}</b></td>
+          <td><b>${item.name}</b> <small>(${item.age || '-'})</small></td>
+          <td><b>${item.view}</b></td>
+          <td><span class="pill pill-blue">${item.doctor || 'Self / OPD'}</span></td>
+          <td><b style="color:#0369a1;">Rs. ${Number(item.amount || 0).toLocaleString()}</b></td>
+          <td><button type="button" onclick="printSeparate80mmReceipt('X-RAY / ULTRASOUND', 'XR-${String(item.id).slice(-4)}', '${item.name.replace(/'/g, "\\'")}', '${(item.age || '-').replace(/'/g, "\\'")}', '${(item.doctor || '').replace(/'/g, "\\'")}', '${item.view.replace(/'/g, "\\'")}', ${item.amount})" style="background:#0f172a; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🖨️ Slip</button></td>
+        </tr>
+      `).join('');
+    };
+
+    // =========================================================
+    // 2. DEDICATED LABORATORY WALK-IN ENTRY & TABLE (#labSection)
+    // =========================================================
+    const labSec = document.getElementById('labSection');
+    if (labSec && !document.getElementById('dedicatedLabWalkInCard')) {
+      const lCard = document.createElement('div');
+      lCard.id = 'dedicatedLabWalkInCard';
+      lCard.className = 'card';
+      lCard.style.marginBottom = '16px';
+      lCard.style.borderTop = '4px solid #16a34a';
+      lCard.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div>
+            <h4 style="margin:0; color:#15803d;">🧪 Laboratory — Separate Walk-In Patient Entry</h4>
+            <small style="color:#64748b;">Enter Lab patient separately, select Prescribing Doctor & print 80mm Thermal Slip</small>
+          </div>
+          <span id="sepLabTodayBadge" style="background:#dcfce7; color:#15803d; padding:4px 11px; border-radius:99px; font-size:12px; font-weight:800;">Today Lab Cash: Rs. 0</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:10px;">
+          <input type="text" id="sepLabPatName" placeholder="Patient Name *" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+          <input type="text" id="sepLabPatAge" placeholder="Age / Gender (e.g. 25y M)" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px;">
+          <input type="text" id="sepLabTestName" list="sepLabTestsList" placeholder="Lab Test Name (e.g. CBC, LFTs) *" oninput="autoFillSepLabRate()" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <datalist id="sepLabTestsList">
+            <option value="CBC (Complete Blood Count)" data-rate="400">
+            <option value="LFTs (Liver Function Tests)" data-rate="800">
+            <option value="RFTs (Renal Function Tests)" data-rate="700">
+            <option value="Blood Sugar (RBS / FBS)" data-rate="150">
+            <option value="HbA1c" data-rate="1200">
+            <option value="HBsAg & Anti-HCV (Screening)" data-rate="600">
+            <option value="Urine R/E" data-rate="200">
+            <option value="Widal / Typhidot" data-rate="500">
+            <option value="Dengue NS1 / IgG / IgM" data-rate="1000">
+            <option value="Serum Electrolytes" data-rate="900">
+            <option value="Lipid Profile" data-rate="1100">
+            <option value="TFTs (Thyroid Profile)" data-rate="1500">
+            <option value="PT / APTT / INR" data-rate="700">
+          </datalist>
+          <select id="sepLabDoctorSel" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700; background:#ffffff;">
+            ${getDoctorsDropdownHtml()}
+          </select>
+          <input type="number" id="sepLabFeeInp" placeholder="Lab Fee (Rs.) *" min="0" style="padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:800;">
+          <button type="button" onclick="saveAndPrintSeparateLab()" style="background:#16a34a; color:white; border:none; padding:9px 14px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">🖨️ Save & Print Lab Slip</button>
+        </div>
+
+        <div style="overflow-x:auto; max-height:230px;">
+          <table style="font-size:12px;">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Patient Name</th>
+                <th>Advised Lab Test</th>
+                <th>Prescribed By Doctor</th>
+                <th>Paid (Rs.)</th>
+                <th>Print Slip</th>
+              </tr>
+            </thead>
+            <tbody id="sepLabTableBody"></tbody>
+          </table>
+        </div>
+      `;
+      const strip = labSec.querySelector('.dept-today-strip');
+      if (strip) strip.insertAdjacentElement('afterend', lCard);
+      else labSec.insertAdjacentElement('afterbegin', lCard);
+    }
+
+    window.autoFillSepLabRate = function() {
+      const val = (document.getElementById('sepLabTestName')?.value || '').trim().toLowerCase();
+      document.querySelectorAll('#sepLabTestsList option').forEach(o => {
+        if (o.value.toLowerCase() === val) {
+          const r = o.getAttribute('data-rate');
+          if (r && document.getElementById('sepLabFeeInp')) document.getElementById('sepLabFeeInp').value = r;
+        }
+      });
+    };
+
+    window.saveAndPrintSeparateLab = function() {
+      const name = (document.getElementById('sepLabPatName')?.value || '').trim();
+      const age = (document.getElementById('sepLabPatAge')?.value || '-').trim();
+      const testName = (document.getElementById('sepLabTestName')?.value || '').trim();
+      const doctor = document.getElementById('sepLabDoctorSel')?.value || 'Self / OPD';
+      const amount = Number(document.getElementById('sepLabFeeInp')?.value || 0);
+
+      if (!name || !testName || amount <= 0) {
+        alert('Please enter Patient Name, Lab Test Name, and Fee (Rs.).');
+        return;
+      }
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const rec = { id: Date.now(), date: todayStr, name, age, testName, doctor, amount };
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_lab_walkin_sales') || '[]'); } catch (e) { list = []; }
+      list.unshift(rec);
+      window.walkInLabSales = list;
+      localStorage.setItem('dh_lab_walkin_sales', JSON.stringify(list));
+
+      ['sepLabPatName', 'sepLabPatAge', 'sepLabTestName', 'sepLabFeeInp'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+
+      renderSeparateLabTable();
+      printSeparate80mmReceipt('LABORATORY TEST', 'LB-' + String(rec.id).slice(-4), name, age, doctor, testName, amount);
+    };
+
+    window.renderSeparateLabTable = function() {
+      const tbody = document.getElementById('sepLabTableBody');
+      const badge = document.getElementById('sepLabTodayBadge');
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_lab_walkin_sales') || '[]'); } catch (e) { list = []; }
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const todaySum = list.filter(x => x.date === todayStr).reduce((s, x) => s + Number(x.amount || 0), 0);
+      if (badge) badge.textContent = `Today Lab Cash: Rs. ${todaySum.toLocaleString()}`;
+      if (!tbody) return;
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:12px;">No walk-in Laboratory entries yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(item => `
+        <tr>
+          <td><b>${item.date}</b></td>
+          <td><b>${item.name}</b> <small>(${item.age || '-'})</small></td>
+          <td><b>${item.testName}</b></td>
+          <td><span class="pill pill-blue">${item.doctor || 'Self / OPD'}</span></td>
+          <td><b style="color:#15803d;">Rs. ${Number(item.amount || 0).toLocaleString()}</b></td>
+          <td><button type="button" onclick="printSeparate80mmReceipt('LABORATORY TEST', 'LB-${String(item.id).slice(-4)}', '${item.name.replace(/'/g, "\\'")}', '${(item.age || '-').replace(/'/g, "\\'")}', '${(item.doctor || '').replace(/'/g, "\\'")}', '${item.testName.replace(/'/g, "\\'")}', ${item.amount})" style="background:#0f172a; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🖨️ Slip</button></td>
+        </tr>
+      `).join('');
+    };
+
+    renderSeparateXrayTable();
+    renderSeparateLabTable();
+  })();
+</script>
 </body>
 </html>
