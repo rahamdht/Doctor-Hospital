@@ -20191,4 +20191,152 @@
     setTimeout(normalizePatientLabTests, 500);
   })();
 </script>
+<!-- ====== DOCTORS HOSPITAL TIMERGARA — FINAL ALL-DEPARTMENTS LIVE LAUNCH ENGINE ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const MASTER_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const ALL_DEPT_KEYS = [
+      'dh_patients',
+      'dh_doctors',
+      'dh_staff',
+      'dh_pharm_stock',
+      'dh_pharm_sales',
+      'dh_staff_attendance',
+      'dh_xray_sales',
+      'dh_lab_walkin_sales',
+      'dh_emp_profiles',
+      'dh_audit_logs',
+      'dh_doctor_phones',
+      'dh_custom_user_perms',
+      'dh_hw_devices'
+    ];
+
+    const rawStorageSet = Storage.prototype.setItem.bind(localStorage);
+    let syncInProgress = false;
+
+    // 1. Add "🟢 DHT HOSPITAL LIVE" Status Indicator in Topbar
+    const topbar = document.querySelector('.topbar');
+    if (topbar && !document.getElementById('dhtLiveLaunchPill')) {
+      const livePill = document.createElement('span');
+      livePill.id = 'dhtLiveLaunchPill';
+      livePill.textContent = '🟢 HOSPITAL LIVE';
+      livePill.style.cssText = 'background:#16a34a; color:#ffffff; font-size:11px; font-weight:800; padding:4px 10px; border-radius:99px; letter-spacing:0.4px; box-shadow:0 2px 8px rgba(22,163,74,0.35);';
+      const userBadge = document.getElementById('activeUserBadge');
+      if (userBadge) userBadge.insertAdjacentElement('beforebegin', livePill);
+      else topbar.appendChild(livePill);
+    }
+
+    // 2. Refresh Every Department Screen Cleanly
+    window.refreshAllHospitalDepartments = function() {
+      try {
+        if (typeof patients !== 'undefined') window.patients = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+        if (typeof doctorsList !== 'undefined') window.doctorsList = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        if (typeof staffList !== 'undefined') window.staffList = JSON.parse(localStorage.getItem('dh_staff') || '[]');
+        if (typeof pharmStock !== 'undefined') window.pharmStock = JSON.parse(localStorage.getItem('dh_pharm_stock') || '[]');
+        if (typeof pharmSales !== 'undefined') window.pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+        if (typeof staffAttendanceList !== 'undefined') window.staffAttendanceList = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+        if (typeof walkInXraySales !== 'undefined') window.walkInXraySales = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]');
+        if (typeof walkInLabSales !== 'undefined') window.walkInLabSales = JSON.parse(localStorage.getItem('dh_lab_walkin_sales') || '[]');
+        if (typeof employeeIdProfiles !== 'undefined') window.employeeIdProfiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+      } catch (e) {}
+
+      const fns = [
+        'refreshEveryPatientView',
+        'refreshDashboard',
+        'renderRoleSpecificDashboard',
+        'runPatTabFilter',
+        'refreshPharmacyAll',
+        'refreshHybridPharmacyAll',
+        'renderRadiologyBoard',
+        'renderSeparateXrayTable',
+        'renderSeparateLabTable',
+        'renderPostponedRegister',
+        'renderEmployeeIdDirectory',
+        'renderMonthlyStaffSummary',
+        'renderSeparateAttendanceTable',
+        'renderUnifiedBillingLedger',
+        'renderDoctorsAndStaff',
+        'renderDoctorPhoneTable',
+        'renderUserAuditLogs',
+        'updateAllDepartmentTodayStrips'
+      ];
+      fns.forEach(fnName => {
+        try { if (typeof window[fnName] === 'function') window[fnName](); } catch (e) {}
+      });
+    };
+
+    // 3. Instant Cloud Push on Any Change Across Any Department
+    function pushAllDepartmentsOnline() {
+      if (syncInProgress) return;
+      syncInProgress = true;
+
+      const payload = { updatedAt: Date.now() };
+      ALL_DEPT_KEYS.forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          try { payload[k] = JSON.parse(raw); } catch (e) {}
+        }
+      });
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('PATCH', MASTER_CLOUD_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onloadend = function() { syncInProgress = false; };
+      xhr.send(JSON.stringify(payload));
+    }
+
+    // 4. Instant Cloud Pull Every 3.5 Seconds So All Hospital PCs & Mobiles Stay Live
+    function pullAllDepartmentsOnline() {
+      if (syncInProgress || document.hidden) return;
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', MASTER_CLOUD_URL + '?t=' + Date.now(), true);
+      xhr.timeout = 5000;
+      xhr.onloadend = function() {
+        if (xhr.status < 200 || xhr.status >= 300 || !xhr.responseText) return;
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (!data || typeof data !== 'object') return;
+          let changed = false;
+          ALL_DEPT_KEYS.forEach(k => {
+            if (data[k] !== undefined && data[k] !== null) {
+              const incoming = JSON.stringify(data[k]);
+              if (localStorage.getItem(k) !== incoming) {
+                rawStorageSet(k, incoming);
+                changed = true;
+              }
+            }
+          });
+          if (changed) refreshAllHospitalDepartments();
+        } catch (e) {}
+      };
+      xhr.send();
+    }
+
+    Storage.prototype.setItem = function(k, v) {
+      rawStorageSet(k, v);
+      if (ALL_DEPT_KEYS.includes(k) && !syncInProgress) {
+        clearTimeout(window._launchPushDebounce);
+        window._launchPushDebounce = setTimeout(pushAllDepartmentsOnline, 200);
+      }
+    };
+
+    // Refresh relevant department immediately whenever user clicks any tab
+    document.addEventListener('click', function(e) {
+      if (e.target.closest('.sidebar .nav-item')) {
+        setTimeout(refreshAllHospitalDepartments, 60);
+      }
+    }, true);
+
+    // Initial boot & live polling
+    refreshAllHospitalDepartments();
+    setTimeout(pullAllDepartmentsOnline, 400);
+    setInterval(pullAllDepartmentsOnline, 3500);
+  })();
+</script>
 </html>
