@@ -20151,4 +20151,44 @@
     };
   })();
 </script>
+<!-- ====== FIX LAB TESTS [object Object] TO CLEAN TEST NAMES ====== -->
+<script>
+  (function() {
+    function normalizePatientLabTests() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_patients') || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) return;
+
+      let fixedAny = false;
+      list.forEach(p => {
+        if (Array.isArray(p.labTests)) {
+          const cleanArr = p.labTests.map(t => {
+            if (typeof t === 'object' && t !== null) {
+              fixedAny = true;
+              return String(t.name || t.test || 'Lab Test').trim();
+            }
+            return String(t || '').trim();
+          }).filter(Boolean);
+          p.labTests = cleanArr;
+        }
+      });
+
+      if (fixedAny) {
+        window.patients = list;
+        localStorage.setItem('dh_patients', JSON.stringify(list));
+      }
+    }
+
+    // Wrap savePatient so labTests are ALWAYS saved as clean text strings
+    const prevSaveLabFix = window.savePatient;
+    window.savePatient = function() {
+      if (prevSaveLabFix) prevSaveLabFix();
+      normalizePatientLabTests();
+      if (typeof refreshEveryPatientView === 'function') refreshEveryPatientView();
+    };
+
+    normalizePatientLabTests();
+    setTimeout(normalizePatientLabTests, 500);
+  })();
+</script>
 </html>
