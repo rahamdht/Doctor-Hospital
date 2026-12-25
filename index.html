@@ -20339,4 +20339,235 @@
     setInterval(pullAllDepartmentsOnline, 3500);
   })();
 </script>
+<!-- ====== SECUGEN HAMSTER PLUS LIVE FINGERPRINT ENROLLMENT & AUTO IN/OUT ATTENDANCE ====== -->
+<script>
+  (function() {
+    const attSec = document.getElementById('staffAttendanceSection');
+    if (!attSec || document.getElementById('secugenLiveBiometricCard')) return;
+
+    // SecuGen WebAPI Local Service Endpoints (Standard HTTP & HTTPS ports)
+    const SG_PORTS = ['https://localhost:8443', 'http://localhost:8000', 'https://localhost:8000'];
+
+    window.secugenTemplates = JSON.parse(localStorage.getItem('dh_secugen_templates') || '[]');
+
+    // Helper: Call SecuGen WebAPI Service
+    async function callSecuGenApi(endpoint, bodyObj) {
+      for (const base of SG_PORTS) {
+        try {
+          const res = await fetch(base + endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(bodyObj).toString()
+          });
+          if (res.ok) return await res.json();
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    // 1. Inject SecuGen Hamster Plus Control Panel inside Staff Attendance
+    const sgCard = document.createElement('div');
+    sgCard.id = 'secugenLiveBiometricCard';
+    sgCard.className = 'card';
+    sgCard.style.marginBottom = '16px';
+    sgCard.style.borderTop = '4px solid #0284c7';
+    sgCard.style.background = 'linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%)';
+    sgCard.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+          <h4 style="margin:0; color:#0369a1;">👆 SecuGen Hamster Plus — Live USB Fingerprint Attendance</h4>
+          <small style="color:#475569;">Enroll staff fingerprints once, then punch finger on SecuGen device for automatic IN & OUT time</small>
+        </div>
+        <span id="sgDeviceStatusBadge" style="background:#e0f2fe; color:#0369a1; padding:4px 11px; border-radius:99px; font-size:11.5px; font-weight:800;">Enrolled Fingers: 0</span>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; align-items:center; background:#ffffff; padding:12px; border-radius:10px; border:1px solid #bae6fd;">
+        <div>
+          <label style="font-size:11px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">1. Select Staff to Enroll Finger:</label>
+          <div style="display:flex; gap:6px;">
+            <select id="sgEnrollEmpSelect" style="flex:1; padding:8px; border:1px solid #94a3b8; border-radius:8px; font-size:12.5px; font-weight:700;"></select>
+            <button type="button" onclick="enrollStaffSecuGenFinger()" style="background:#0284c7; color:white; border:none; padding:8px 13px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">👆 Enroll Finger</button>
+          </div>
+        </div>
+
+        <div>
+          <label style="font-size:11px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">2. Daily Duty Punch (Auto IN / OUT):</label>
+          <button type="button" onclick="punchSecuGenAttendance()" style="width:100%; background:#16a34a; color:white; border:none; padding:10px 14px; border-radius:9px; font-size:13.5px; font-weight:900; cursor:pointer; box-shadow:0 4px 12px rgba(22,163,74,0.28);">
+            👆 Place Finger on SecuGen (Punch IN / OUT)
+          </button>
+        </div>
+      </div>
+
+      <div id="sgLiveFeedbackBar" style="margin-top:8px; font-size:12.5px; font-weight:800; color:#0369a1; min-height:20px;">
+        Ready: Connect SecuGen Hamster Plus USB & click Punch IN / OUT.
+      </div>
+    `;
+
+    const scanBox = document.getElementById('dhtBarcodeScannerBox');
+    if (scanBox) scanBox.insertAdjacentElement('afterend', sgCard);
+    else attSec.insertAdjacentElement('afterbegin', sgCard);
+
+    window.refreshSecuGenEmpDropdown = function() {
+      const sel = document.getElementById('sgEnrollEmpSelect');
+      const badge = document.getElementById('sgDeviceStatusBadge');
+      const profiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+      const templates = JSON.parse(localStorage.getItem('dh_secugen_templates') || '[]');
+      window.secugenTemplates = templates;
+
+      if (badge) badge.textContent = `Enrolled Fingers: ${templates.length}`;
+      if (!sel) return;
+
+      sel.innerHTML = profiles.length === 0
+        ? '<option value="">Register staff below first</option>'
+        : profiles.map(p => {
+            const hasFp = templates.some(t => t.empId === p.empId) ? '✅ ' : '';
+            return `<option value="${p.empId}">${hasFp}${p.empId} — ${p.name} (${p.shift || 'Duty'})</option>`;
+          }).join('');
+    };
+
+    // 2. Capture & Save Staff Fingerprint Template from SecuGen Hamster Plus
+    window.enrollStaffSecuGenFinger = async function() {
+      const empId = document.getElementById('sgEnrollEmpSelect')?.value || '';
+      const fb = document.getElementById('sgLiveFeedbackBar');
+      if (!empId) {
+        alert('Please register the employee in the Staff ID Directory below first.');
+        return;
+      }
+
+      const profiles = JSON.parse(localStorage.getItem('dh_emp_profiles') || '[]');
+      const emp = profiles.find(p => p.empId === empId);
+      if (!emp) return;
+
+      if (fb) {
+        fb.style.color = '#b45309';
+        fb.textContent = `⏳ Place ${emp.name}'s finger firmly on SecuGen Hamster Plus scanner...`;
+      }
+
+      const resp = await callSecuGenApi('/SGIFPCapture', { Timeout: '10000', Quality: '50', TemplateFormat: 'ISO' });
+
+      if (!resp || resp.ErrorCode !== 0 || !resp.TemplateBase64) {
+        if (fb) {
+          fb.style.color = '#dc2626';
+          fb.textContent = '⚠️ SecuGen WebAPI Service not detected on this PC. Install SecuGen WebAPI driver to capture live finger.';
+        }
+        alert(
+          'SecuGen Hamster Plus WebAPI Service was not detected!\n\n' +
+          '1. Plug SecuGen Hamster Plus into this Windows PC.\n' +
+          '2. Install the free "SecuGen WebAPI" Windows service from SecuGen website.\n' +
+          '3. Click Enroll Finger again.'
+        );
+        return;
+      }
+
+      let templates = JSON.parse(localStorage.getItem('dh_secugen_templates') || '[]');
+      templates = templates.filter(t => t.empId !== empId);
+      templates.push({
+        empId: emp.empId,
+        name: emp.name,
+        dept: emp.dept || emp.desig,
+        shift: emp.shift || 'Morning Duty',
+        template: resp.TemplateBase64,
+        enrolledAt: new Date().toISOString()
+      });
+
+      window.secugenTemplates = templates;
+      localStorage.setItem('dh_secugen_templates', JSON.stringify(templates));
+      refreshSecuGenEmpDropdown();
+
+      if (fb) {
+        fb.style.color = '#15803d';
+        fb.textContent = `✅ Fingerprint Enrolled Successfully for ${emp.name} (${emp.empId})!`;
+      }
+    };
+
+    // 3. Match Live Fingerprint Punch & Mark Duty IN / OUT Automatically
+    window.punchSecuGenAttendance = async function() {
+      const fb = document.getElementById('sgLiveFeedbackBar');
+      const templates = JSON.parse(localStorage.getItem('dh_secugen_templates') || '[]');
+
+      if (templates.length === 0) {
+        alert('No fingerprints enrolled yet! Select a staff member and click "Enroll Finger" first.');
+        return;
+      }
+
+      if (fb) {
+        fb.style.color = '#b45309';
+        fb.textContent = '👆 Scanning finger on SecuGen Hamster Plus...';
+      }
+
+      const cap = await callSecuGenApi('/SGIFPCapture', { Timeout: '10000', Quality: '50', TemplateFormat: 'ISO' });
+      if (!cap || cap.ErrorCode !== 0 || !cap.TemplateBase64) {
+        if (fb) {
+          fb.style.color = '#dc2626';
+          fb.textContent = '❌ Finger not detected or SecuGen WebAPI not running on this PC.';
+        }
+        return;
+      }
+
+      // Compare captured finger against all enrolled staff templates
+      let matchedStaff = null;
+      for (const item of templates) {
+        const matchRes = await callSecuGenApi('/SGIMatchScore', {
+          Template1: cap.TemplateBase64,
+          Template2: item.template,
+          TemplateFormat: 'ISO'
+        });
+        if (matchRes && matchRes.ErrorCode === 0 && Number(matchRes.MatchingScore || 0) >= 100) {
+          matchedStaff = item;
+          break;
+        }
+      }
+
+      if (!matchedStaff) {
+        if (fb) {
+          fb.style.color = '#dc2626';
+          fb.textContent = '❌ Fingerprint did not match any enrolled staff member. Try again.';
+        }
+        return;
+      }
+
+      // Mark IN Time (1st punch) or OUT Time (2nd punch) in Attendance Register
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      let logs = JSON.parse(localStorage.getItem('dh_staff_attendance') || '[]');
+
+      const existing = logs.find(l => l.date === todayStr && (l.empId === matchedStaff.empId || l.name.includes(matchedStaff.empId)));
+      let actionLabel = '';
+
+      if (existing) {
+        existing.outTime = nowTime;
+        existing.shift = `IN: ${existing.inTime || nowTime} | OUT: ${nowTime}`;
+        existing.status = 'Present';
+        actionLabel = `🟡 DUTY OUT MARKED: ${matchedStaff.name} (${matchedStaff.empId}) at ${nowTime}`;
+      } else {
+        logs.unshift({
+          id: Date.now(),
+          date: todayStr,
+          empId: matchedStaff.empId,
+          name: `${matchedStaff.name} (${matchedStaff.empId})`,
+          dept: `${matchedStaff.dept} (${matchedStaff.shift})`,
+          inTime: nowTime,
+          outTime: '',
+          shift: `IN: ${nowTime} | OUT: --`,
+          status: 'Present'
+        });
+        actionLabel = `🟢 DUTY IN MARKED: ${matchedStaff.name} (${matchedStaff.empId}) at ${nowTime}`;
+      }
+
+      window.staffAttendanceList = logs;
+      localStorage.setItem('dh_staff_attendance', JSON.stringify(logs));
+
+      if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+      if (typeof renderMonthlyStaffSummary === 'function') renderMonthlyStaffSummary();
+
+      if (fb) {
+        fb.style.color = '#15803d';
+        fb.textContent = actionLabel;
+      }
+    };
+
+    refreshSecuGenEmpDropdown();
+  })();
+</script>
+</body>
 </html>
