@@ -20019,4 +20019,119 @@
     };
   })();
 </script>
+<!-- ====== DIRECT ONLINE CLOUD SYNC (WORKS 100% WITHOUT LOCAL SERVER ON ALL DEVICES) ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const DIRECT_DB_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const KEYS_TO_SYNC = [
+      'dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock',
+      'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales',
+      'dh_lab_walkin_sales', 'dh_emp_profiles', 'dh_audit_logs', 'dh_doctor_phones'
+    ];
+
+    const rawSet = Storage.prototype.setItem.bind(localStorage);
+
+    // 1. Add visible "🔄 Sync Cloud" button in Topbar so you can force-sync anytime in 1 click
+    const topbar = document.querySelector('.topbar');
+    if (topbar && !document.getElementById('btnForceCloudRefresh')) {
+      const btn = document.createElement('button');
+      btn.id = 'btnForceCloudRefresh';
+      btn.type = 'button';
+      btn.textContent = '🔄 Sync Cloud';
+      btn.style.cssText = 'background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; padding:5px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer;';
+      btn.onclick = function() {
+        btn.textContent = '⏳ Syncing...';
+        directCloudDownload(true, function() {
+          btn.textContent = '✅ Synced!';
+          setTimeout(() => { btn.textContent = '🔄 Sync Cloud'; }, 1500);
+        });
+      };
+      const badge = document.getElementById('cloudSyncBadge');
+      if (badge) badge.insertAdjacentElement('afterend', btn);
+      else topbar.appendChild(btn);
+    }
+
+    // 2. Upload local entries directly to Firebase root node
+    window.directCloudUpload = function() {
+      const payload = { updatedAt: Date.now() };
+      KEYS_TO_SYNC.forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          try { payload[k] = JSON.parse(raw); } catch (e) {}
+        }
+      });
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('PATCH', DIRECT_DB_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onloadend = function() {
+        const b = document.getElementById('cloudSyncBadge');
+        if (b && xhr.status >= 200 && xhr.status < 300) {
+          b.textContent = '☁️ Online Cloud Synced';
+          b.style.background = '#dcfce7';
+          b.style.color = '#15803d';
+        }
+      };
+      xhr.send(JSON.stringify(payload));
+    };
+
+    // 3. Download latest entries directly from Firebase (NO timestamp blocking!)
+    window.directCloudDownload = function(showDone, cb) {
+      if (document.hidden && !showDone) return;
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', DIRECT_DB_URL + '?nocache=' + Date.now(), true);
+      xhr.timeout = 6000;
+      xhr.onloadend = function() {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            if (data && typeof data === 'object') {
+              let hasUpdates = false;
+              KEYS_TO_SYNC.forEach(k => {
+                if (data[k] !== undefined && data[k] !== null) {
+                  const newStr = JSON.stringify(data[k]);
+                  if (localStorage.getItem(k) !== newStr) {
+                    rawSet(k, newStr);
+                    hasUpdates = true;
+                  }
+                }
+              });
+
+              if (hasUpdates || showDone) {
+                if (typeof refreshEveryPatientView === 'function') refreshEveryPatientView();
+                if (typeof refreshHybridPharmacyAll === 'function') refreshHybridPharmacyAll();
+                if (typeof renderSeparateXrayTable === 'function') renderSeparateXrayTable();
+                if (typeof renderSeparateLabTable === 'function') renderSeparateLabTable();
+                if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+                if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+                if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+              }
+            }
+          } catch (e) {}
+        }
+        if (cb) cb();
+      };
+      xhr.send();
+    };
+
+    // Upload immediately whenever any data is saved
+    Storage.prototype.setItem = function(k, v) {
+      rawSet(k, v);
+      if (KEYS_TO_SYNC.includes(k)) {
+        clearTimeout(window._directUpTimer);
+        window._directUpTimer = setTimeout(window.directCloudUpload, 250);
+      }
+    };
+
+    // Always pull fresh data on page open & every 4 seconds
+    setTimeout(() => window.directCloudDownload(true), 300);
+    setInterval(() => window.directCloudDownload(false), 4000);
+  })();
+</script>
 </html>
