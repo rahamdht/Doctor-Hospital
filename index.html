@@ -19772,4 +19772,123 @@
     setTimeout(restorePersistentSession, 120);
   })();
 </script>
+<!-- ====== COMPLETE 2-WAY LIVE CLOUD SYNC (INSTANT UPLOAD ON SAVE + LIVE DOWNLOAD ON ALL PCs) ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const CLOUD_NODE = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const ALL_KEYS = [
+      'dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock',
+      'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales',
+      'dh_lab_walkin_sales', 'dh_emp_profiles', 'dh_audit_logs', 'dh_doctor_phones'
+    ];
+
+    const rawSet = Storage.prototype.setItem.bind(localStorage);
+    let isSyncing = false;
+    let lastKnownStamp = Number(localStorage.getItem('dh_sync_ver') || '0');
+
+    function setSyncPill(txt, bg, col) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = txt;
+        b.style.background = bg;
+        b.style.color = col;
+      }
+    }
+
+    // 1. INSTANT PUSH: Whenever ANY entry is saved on PC #1, immediately upload to Firebase
+    window.pushAllChangesToCloudNow = function() {
+      if (isSyncing) return;
+      isSyncing = true;
+      setSyncPill('☁️ Uploading...', '#fef3c7', '#b45309');
+
+      const newStamp = Date.now();
+      const payload = { updatedAt: newStamp };
+      ALL_KEYS.forEach(k => {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          try { payload[k] = JSON.parse(raw); } catch (e) {}
+        }
+      });
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('PATCH', CLOUD_NODE, true);
+      xhr.timeout = 5000;
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onloadend = function() {
+        isSyncing = false;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          lastKnownStamp = newStamp;
+          rawSet('dh_sync_ver', String(newStamp));
+          setSyncPill('⚡ Live Synced (All PCs)', '#dcfce7', '#15803d');
+        } else {
+          setSyncPill('⚠️ Offline (Will Retry)', '#fee2e2', '#dc2626');
+        }
+      };
+      xhr.send(JSON.stringify(payload));
+    };
+
+    // 2. LIVE PULL: Automatically download new entries onto PC #2 / Laptop / Mobile every 3 seconds
+    window.pullAllChangesFromCloudNow = function(force) {
+      if (isSyncing || document.hidden) return;
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', CLOUD_NODE + '?nocache=' + Date.now(), true);
+      xhr.timeout = 5000;
+      xhr.onloadend = function() {
+        if (xhr.status < 200 || xhr.status >= 300 || !xhr.responseText) return;
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) { return; }
+        if (!data || typeof data !== 'object') return;
+
+        const remoteStamp = Number(data.updatedAt || 0);
+        if (!force && remoteStamp <= lastKnownStamp) {
+          setSyncPill('⚡ Live Synced (All PCs)', '#dcfce7', '#15803d');
+          return;
+        }
+
+        isSyncing = true;
+        ALL_KEYS.forEach(k => {
+          if (Array.isArray(data[k]) || (data[k] && typeof data[k] === 'object')) {
+            rawSet(k, JSON.stringify(data[k]));
+          }
+        });
+        if (remoteStamp > 0) {
+          lastKnownStamp = remoteStamp;
+          rawSet('dh_sync_ver', String(remoteStamp));
+        }
+        isSyncing = false;
+
+        // Refresh all screens immediately so new entries appear on PC #2
+        if (typeof refreshEveryPatientView === 'function') refreshEveryPatientView();
+        if (typeof refreshHybridPharmacyAll === 'function') refreshHybridPharmacyAll();
+        if (typeof renderSeparateXrayTable === 'function') renderSeparateXrayTable();
+        if (typeof renderSeparateLabTable === 'function') renderSeparateLabTable();
+        if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+        if (typeof renderSeparateAttendanceTable === 'function') renderSeparateAttendanceTable();
+        if (typeof renderDoctorsAndStaff === 'function') renderDoctorsAndStaff();
+
+        setSyncPill('⚡ Live Synced (All PCs)', '#dcfce7', '#15803d');
+      };
+      xhr.send();
+    };
+
+    // Hook into every localStorage.setItem call
+    Storage.prototype.setItem = function(k, v) {
+      rawSet(k, v);
+      if (ALL_KEYS.includes(k) && !isSyncing) {
+        clearTimeout(window._twoWayPushTimer);
+        window._twoWayPushTimer = setTimeout(window.pushAllChangesToCloudNow, 200);
+      }
+    };
+
+    // Pull immediately on startup + every 3 seconds
+    setTimeout(() => window.pullAllChangesFromCloudNow(true), 400);
+    setInterval(() => window.pullAllChangesFromCloudNow(false), 3000);
+  })();
+</script>
 </html>
