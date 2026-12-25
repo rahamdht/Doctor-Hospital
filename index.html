@@ -19891,4 +19891,132 @@
     setInterval(() => window.pullAllChangesFromCloudNow(false), 3000);
   })();
 </script>
+<!-- ====== AUTO-DETECT PATIENT FULL NAME & ALL STEP 1-3 FIELDS ON SAVE ====== -->
+<script>
+  (function() {
+    function readFormVal(ids, labelKeywords) {
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.value && el.value.trim()) return el.value.trim();
+      }
+      const addSec = document.getElementById('addPatient') || document;
+      const inputs = Array.from(addSec.querySelectorAll('input[type="text"], input:not([type]), select, textarea'));
+      for (const inp of inputs) {
+        if (inp.id === 'mrRevisitSearchInp') continue;
+        const lbl = (inp.previousElementSibling?.textContent || inp.placeholder || inp.parentElement?.textContent || '').toLowerCase();
+        if (labelKeywords.some(kw => lbl.includes(kw)) && inp.value && inp.value.trim()) {
+          return inp.value.trim();
+        }
+      }
+      return '';
+    }
+
+    window.savePatient = function() {
+      const name = readFormVal(['patName', 'pName', 'patientName', 'admPatName'], ['patient full name', 'patient name', 'full name']);
+      if (!name) {
+        alert('Please enter Patient Full Name in Step 1.');
+        return;
+      }
+
+      const age = readFormVal(['patAge', 'pAge', 'patientAge'], ['age']);
+      const gender = readFormVal(['patGender', 'pGender', 'patientGender'], ['gender', 'sex']) || 'Male';
+      const phone = readFormVal(['patPhone', 'pPhone', 'patientPhone', 'patMobile'], ['phone', 'mobile', 'contact']);
+      const cnic = readFormVal(['patCnic', 'pCnic', 'patientCnic'], ['cnic']);
+      const address = readFormVal(['patAddress', 'pAddress', 'patientAddress'], ['address', 'village', 'city']);
+      const category = readFormVal(['patCategory', 'pCategory', 'patientCategory'], ['category', 'sehat', 'private']) || 'Private';
+      const sehatNo = readFormVal(['patSehatNo', 'pSehatNo', 'sehatCardNo'], ['sehat card', 'card no']);
+      const doctor = readFormVal(['patDoctor', 'doctorSelect', 'patDoctorSelect', 'pDoctor'], ['doctor', 'consultant', 'surgeon']);
+      const proc = readFormVal(['patProc', 'pProc', 'patProcedure', 'procedureSelect'], ['procedure', 'surgery', 'diagnosis']) || 'General Admission';
+      const location = readFormVal(['patLocation', 'pLocation', 'wardSelect'], ['ward', 'bed', 'room', 'location']) || 'General Ward';
+      const otaName = readFormVal(['otaNameInput', 'patOta'], ['ota', 'technician']);
+      const anesthesiaDoctor = readFormVal(['anesthesiaDocInput', 'patAnesthesia'], ['anesthesia', 'anesthetist']);
+      const xrayOrders = readFormVal(['patXrayOrders', 'xrayOrdersInput'], ['x-ray', 'xray', 'ultrasound']);
+
+      // Collect ticked Lab Tests + Custom Lab Test box ("biopsy" etc.)
+      const labTests = Array.from(document.querySelectorAll('#addPatient input[type="checkbox"]:checked')).map(chk => {
+        const lblTxt = (chk.parentElement?.textContent || chk.value || 'Lab Test').trim();
+        return {
+          name: lblTxt,
+          price: Number(chk.getAttribute('data-price') || 0),
+          result: '',
+          status: 'Pending'
+        };
+      });
+
+      const customLabTxt = readFormVal(['customLabTestInput', 'patCustomLab'], ['additional / custom lab', 'custom lab']);
+      if (customLabTxt) {
+        labTests.push({ name: customLabTxt, price: 0, result: '', status: 'Pending' });
+      }
+
+      // Read Lab Charges & Other Fees
+      const addSec = document.getElementById('addPatient') || document;
+      let customLabCharge = 0;
+      Array.from(addSec.querySelectorAll('input[type="number"], input[type="text"]')).forEach(inp => {
+        const lbl = (inp.previousElementSibling?.textContent || inp.parentElement?.textContent || '').toLowerCase();
+        if (lbl.includes('laboratory charges') && Number(inp.value) > 0) customLabCharge = Number(inp.value);
+      });
+
+      const surgeonFee = Number(document.getElementById('chgSurgeon')?.value || document.getElementById('patFee')?.value || 0);
+      const otFee = Number(document.getElementById('chgOT')?.value || 0);
+      const otAssistFee = Number(document.getElementById('chgOTAssist')?.value || 0);
+      const anesFee = Number(document.getElementById('chgAnesthesia')?.value || 0);
+      const roomFee = Number(document.getElementById('chgRoom')?.value || 0);
+      const labFee = Number(document.getElementById('chgLab')?.value || customLabCharge || labTests.reduce((s, t) => s + t.price, 0));
+      const xrayFee = Number(document.getElementById('chgXray')?.value || 0);
+      const discount = Number(document.getElementById('chgDiscount')?.value || 0);
+      const advancePaid = Number(document.getElementById('chgAdvance')?.value || 0);
+
+      const grossTotal = surgeonFee + otFee + otAssistFee + anesFee + roomFee + labFee + xrayFee;
+      const netFee = Math.max(0, grossTotal - discount);
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_patients') || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const nextMr = window.activeRevisitMrNo || String(list.length + 1001);
+
+      const newPatient = {
+        id: Date.now(),
+        mrNo: nextMr,
+        date: todayStr,
+        name, age, gender, phone, cnic, address, category, sehatNo,
+        doctor, proc, location, otaName, anesthesiaDoctor,
+        xrayOrders, xrayReport: '', xrayStatus: xrayOrders ? 'Pending' : '',
+        labTests,
+        roomCharges: roomFee, labCharges: labFee, xrayCharges: xrayFee,
+        discount, advancePaid, fee: netFee,
+        status: 'Admitted',
+        billBreakdown: {
+          surgeon: surgeonFee, ot: otFee, otAssist: otAssistFee, anesthesia: anesFee,
+          room: roomFee, lab: labFee, xray: xrayFee, pharmacy: 0, discount, advancePaid
+        }
+      };
+
+      list.unshift(newPatient);
+      window.patients = list;
+      localStorage.setItem('dh_patients', JSON.stringify(list));
+
+      // Clear all inputs inside Add Patient form
+      addSec.querySelectorAll('input[type="text"], input[type="number"], textarea').forEach(el => {
+        if (el.id !== 'mrRevisitSearchInp') el.value = '';
+      });
+      addSec.querySelectorAll('input[type="checkbox"]:checked').forEach(c => { c.checked = false; });
+
+      if (typeof resetReturningMrMode === 'function') resetReturningMrMode();
+      if (typeof refreshEveryPatientView === 'function') refreshEveryPatientView();
+      if (typeof pushAllChangesToCloudNow === 'function') pushAllChangesToCloudNow();
+
+      if (typeof recordUserAuditAction === 'function') {
+        recordUserAuditAction(`Admitted Patient: ${newPatient.name} (MR#${newPatient.mrNo}) • Dr. ${newPatient.doctor || '-'} • Fee: Rs.${newPatient.fee}`);
+      }
+
+      if (typeof sendDoctorAdmissionAlert === 'function') {
+        sendDoctorAdmissionAlert(newPatient);
+      } else {
+        alert(`✅ Patient Saved!\nMR#: ${newPatient.mrNo}\nName: ${newPatient.name}\nTotal Bill: Rs. ${newPatient.fee}`);
+      }
+    };
+  })();
+</script>
 </html>
