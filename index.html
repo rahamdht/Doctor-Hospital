@@ -20134,4 +20134,21 @@
     setInterval(() => window.directCloudDownload(false), 4000);
   })();
 </script>
+<!-- ====== STEP-1 FIRST-INPUT AUTO-CAPTURE FIX ====== -->
+<script>
+  (function() {
+    const prevSave = window.savePatient;
+    window.savePatient = function() {
+      const addSec = document.getElementById('addPatient');
+      if (addSec) {
+        const firstTextInp = Array.from(addSec.querySelectorAll('input[type="text"], input:not([type])'))
+          .find(i => i.id !== 'mrRevisitSearchInp' && i.type !== 'hidden' && i.value && i.value.trim());
+        if (firstTextInp && !document.getElementById('patName')) {
+          firstTextInp.id = 'patName';
+        }
+      }
+      if (prevSave) prevSave();
+    };
+  })();
+</script>
 </html>
