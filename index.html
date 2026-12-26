@@ -21046,5 +21046,281 @@
     } catch (e) {}
   })();
 </script>
+<!-- ====== V80 DARK-GLASS ENTERPRISE DESIGN & 100% GLOBAL SOFTWARE COLOR ENGINE ====== -->
+<script>
+  (function() {
+    const THEME_KEY = 'dh_selected_ui_theme';
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const THEME_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/uiTheme.json`
+      : `${FB_BASE}/hospitals/${tenantId}/uiTheme.json`;
+
+    const V80_THEMES = {
+      v80dark: {
+        name: '🌌 V80 Dark Glass',
+        isDark: true,
+        p1: '#6366f1',
+        p2: '#06b6d4',
+        bg: '#090d16',
+        cardBg: 'rgba(17, 24, 39, 0.84)',
+        textCol: '#f1f5f9',
+        mutedCol: '#94a3b8',
+        borderCol: 'rgba(99, 102, 241, 0.35)',
+        banner: 'linear-gradient(135deg, #0f172a 0%, #312e81 55%, #0e7490 100%)'
+      },
+      indigo: {
+        name: '🔷 Indigo V80 Light',
+        isDark: false,
+        p1: '#635bff',
+        p2: '#4f46e5',
+        bg: '#eef2ff',
+        cardBg: '#ffffff',
+        textCol: '#0f172a',
+        mutedCol: '#475569',
+        borderCol: '#c7d2fe',
+        banner: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%)'
+      },
+      emerald: {
+        name: '🟢 Medical Emerald',
+        isDark: false,
+        p1: '#16a34a',
+        p2: '#059669',
+        bg: '#ecfdf5',
+        cardBg: '#ffffff',
+        textCol: '#064e3b',
+        mutedCol: '#047857',
+        borderCol: '#a7f3d0',
+        banner: 'linear-gradient(135deg, #064e3b 0%, #15803d 55%, #0d9488 100%)'
+      },
+      ocean: {
+        name: '🌊 Royal Ocean Blue',
+        isDark: false,
+        p1: '#0284c7',
+        p2: '#0369a1',
+        bg: '#e0f2fe',
+        cardBg: '#ffffff',
+        textCol: '#0c4a6e',
+        mutedCol: '#0369a1',
+        borderCol: '#bae6fd',
+        banner: 'linear-gradient(135deg, #0c4a6e 0%, #0284c7 55%, #0f766e 100%)'
+      },
+      crimson: {
+        name: '🔴 Crimson Ruby',
+        isDark: false,
+        p1: '#dc2626',
+        p2: '#b91c1c',
+        bg: '#fef2f2',
+        cardBg: '#ffffff',
+        textCol: '#450a0a',
+        mutedCol: '#991b1b',
+        borderCol: '#fecaca',
+        banner: 'linear-gradient(135deg, #450a0a 0%, #b91c1c 55%, #be123c 100%)'
+      },
+      violet: {
+        name: '🟣 Royal Amethyst',
+        isDark: false,
+        p1: '#7c3aed',
+        p2: '#6d28d9',
+        bg: '#f5f3ff',
+        cardBg: '#ffffff',
+        textCol: '#2e1065',
+        mutedCol: '#5b21b6',
+        borderCol: '#ddd6fe',
+        banner: 'linear-gradient(135deg, #2e1065 0%, #6d28d9 55%, #4f46e5 100%)'
+      }
+    };
+
+    // Global CSS Engine: Changes EVERY element of the software together
+    window.applyFullV80Theme = function(t) {
+      if (!t || !t.p1) return;
+      let styleEl = document.getElementById('dhtDynamicColorOverride');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dhtDynamicColorOverride';
+        document.head.appendChild(styleEl);
+      }
+
+      const isDark = !!t.isDark;
+      const bg = t.bg || '#f1f5f9';
+      const cardBg = t.cardBg || (isDark ? 'rgba(17, 24, 39, 0.86)' : '#ffffff');
+      const txt = t.textCol || (isDark ? '#f1f5f9' : '#0f172a');
+      const muted = t.mutedCol || (isDark ? '#94a3b8' : '#475569');
+      const bdr = t.borderCol || `${t.p1}44`;
+      const banner = t.banner || `linear-gradient(135deg, ${t.p2 || t.p1} 0%, ${t.p1} 100%)`;
+
+      styleEl.textContent = `
+        body {
+          background: ${bg} !important;
+          color: ${txt} !important;
+        }
+        .topbar {
+          background: ${isDark ? 'rgba(15, 23, 42, 0.88)' : cardBg} !important;
+          border-bottom: 1.5px solid ${bdr} !important;
+          color: ${txt} !important;
+        }
+        .sidebar {
+          background: ${isDark ? 'rgba(15, 23, 42, 0.92)' : cardBg} !important;
+          border-right: 1.5px solid ${bdr} !important;
+        }
+        .sidebar .nav-item {
+          background: ${isDark ? 'rgba(30, 41, 59, 0.72)' : `${t.p1}0d`} !important;
+          color: ${txt} !important;
+          border: 1px solid ${bdr} !important;
+        }
+        .sidebar .nav-item:hover {
+          border-color: ${t.p1} !important;
+          box-shadow: 0 6px 18px ${t.p1}33 !important;
+        }
+        .sidebar .nav-item.active {
+          background: linear-gradient(135deg, ${t.p1}, ${t.p2 || t.p1}) !important;
+          color: #ffffff !important;
+          box-shadow: 0 8px 22px -3px ${t.p1}77 !important;
+        }
+        .card, .pharm-box-card, .dept-kpi-box, .stat-card, .kpi-card {
+          background: ${cardBg} !important;
+          color: ${txt} !important;
+          border: 1.5px solid ${bdr} !important;
+          backdrop-filter: blur(16px) !important;
+          box-shadow: ${isDark ? `0 12px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08)` : `0 8px 24px ${t.p1}14`} !important;
+        }
+        .card::before {
+          background: linear-gradient(90deg, ${t.p1}, ${t.p2 || t.p1}, #10b981) !important;
+        }
+        .card h3, .card h4, .dept-kpi-box h4 {
+          color: ${isDark ? '#ffffff' : t.p2 || t.p1} !important;
+        }
+        .card small, .dept-kpi-box span, .dept-kpi-box small {
+          color: ${muted} !important;
+        }
+        .hy-dept-banner {
+          background: ${banner} !important;
+          border: 1px solid ${t.p1}66 !important;
+        }
+        table {
+          background: ${cardBg} !important;
+          border: 1px solid ${bdr} !important;
+        }
+        table thead th {
+          background: ${isDark ? '#1e293b' : `${t.p1}16`} !important;
+          color: ${isDark ? '#e2e8f0' : txt} !important;
+          border-bottom: 1.5px solid ${bdr} !important;
+        }
+        table tbody td {
+          color: ${txt} !important;
+          border-bottom: 1px solid ${bdr} !important;
+        }
+        table tbody tr:hover {
+          background: ${isDark ? 'rgba(99, 102, 241, 0.14)' : `${t.p1}0a`} !important;
+        }
+        input, select, textarea {
+          background: ${isDark ? '#0f172a' : '#ffffff'} !important;
+          color: ${txt} !important;
+          border: 1.5px solid ${bdr} !important;
+        }
+        input:focus, select:focus, textarea:focus {
+          border-color: ${t.p1} !important;
+          box-shadow: 0 0 0 3px ${t.p1}33 !important;
+        }
+      `;
+    };
+
+    // Upgrade the "🎨 Colors" Modal with V80 Dark Glass + Full Software Color Customizer
+    window.openThemeCustomizerModal = function() {
+      let modal = document.getElementById('dhtThemePickerModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'dhtThemePickerModal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(9,13,22,0.78); z-index:9999999; display:flex; align-items:center; justify-content:center; padding:16px;';
+        document.body.appendChild(modal);
+      }
+
+      const buttonsHtml = Object.keys(V80_THEMES).map(key => {
+        const th = V80_THEMES[key];
+        return `
+          <button type="button" onclick="activateV80Preset('${key}')" style="display:flex; align-items:center; gap:9px; padding:10px 12px; border:1.5px solid ${th.p1}; border-radius:11px; background:${th.isDark ? '#0f172a' : '#ffffff'}; color:${th.isDark ? '#ffffff' : '#0f172a'}; cursor:pointer; font-size:12.5px; font-weight:800; text-align:left;">
+            <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg, ${th.p1}, ${th.p2}); display:inline-block; flex-shrink:0;"></span>
+            ${th.name}
+          </button>
+        `;
+      }).join('');
+
+      modal.innerHTML = `
+        <div style="background:#ffffff; color:#0f172a; border-radius:18px; max-width:440px; width:100%; padding:20px; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div>
+              <h4 style="margin:0; color:#0f172a; font-size:16px;">🌌 V80 Design & Full Software Colors</h4>
+              <small style="color:#64748b;">Changes entire software UI & syncs across Online + Local Server</small>
+            </div>
+            <button type="button" onclick="document.getElementById('dhtThemePickerModal').style.display='none'" style="background:#e2e8f0; color:#0f172a; border:none; border-radius:8px; padding:5px 10px; font-weight:800; cursor:pointer;">✖</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:14px;">
+            ${buttonsHtml}
+          </div>
+
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px;">
+            <b style="font-size:12px; color:#334155; display:block; margin-bottom:8px;">🎛️ Custom Full-Software Color Picker:</b>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <label style="font-size:11.5px; font-weight:700; color:#1e293b;">Accent: <input type="color" id="v80CustomP1" value="#6366f1" style="cursor:pointer; vertical-align:middle;"></label>
+              <label style="font-size:11.5px; font-weight:700; color:#1e293b;">Screen BG: <input type="color" id="v80CustomBg" value="#eef2ff" style="cursor:pointer; vertical-align:middle;"></label>
+              <label style="font-size:11.5px; font-weight:700; color:#1e293b;"><input type="checkbox" id="v80CustomDark"> Dark Mode</label>
+              <button type="button" onclick="activateV80CustomColor()" style="background:#16a34a; color:white; border:none; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer; margin-left:auto;">Apply All</button>
+            </div>
+          </div>
+        </div>
+      `;
+      modal.style.display = 'flex';
+    };
+    function pushThemeObjToFirebase(themeObj) {
+      localStorage.setItem(THEME_KEY, JSON.stringify(themeObj));
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', THEME_CLOUD_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(themeObj));
+    }
+
+    window.activateV80Preset = function(key) {
+      const th = V80_THEMES[key];
+      if (!th) return;
+      applyFullV80Theme(th);
+      pushThemeObjToFirebase(th);
+      const m = document.getElementById('dhtThemePickerModal');
+      if (m) m.style.display = 'none';
+    };
+
+    window.activateV80CustomColor = function() {
+      const p1 = document.getElementById('v80CustomP1')?.value || '#6366f1';
+      const bg = document.getElementById('v80CustomBg')?.value || '#eef2ff';
+      const isDark = !!document.getElementById('v80CustomDark')?.checked;
+      const customObj = {
+        name: 'Custom V80',
+        isDark: isDark,
+        p1: p1,
+        p2: p1,
+        bg: isDark ? '#090d16' : bg,
+        cardBg: isDark ? 'rgba(17, 24, 39, 0.86)' : '#ffffff',
+        textCol: isDark ? '#f1f5f9' : '#0f172a',
+        mutedCol: isDark ? '#94a3b8' : '#475569',
+        borderCol: `${p1}55`,
+        banner: `linear-gradient(135deg, #0f172a 0%, ${p1} 100%)`
+      };
+      applyFullV80Theme(customObj);
+      pushThemeObjToFirebase(customObj);
+      const m = document.getElementById('dhtThemePickerModal');
+      if (m) m.style.display = 'none';
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(THEME_KEY) || 'null');
+      if (saved && saved.p1) applyFullV80Theme(saved);
+    } catch (e) {}
+
+    window.applySoftwareColorTheme = function(p1, p2, bg, banner) {
+      applyFullV80Theme({ p1, p2, bg, banner, isDark: bg === '#090d16' });
+    };
+  })();
+
 </script>
 </html>
