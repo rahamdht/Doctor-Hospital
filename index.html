@@ -20848,5 +20848,71 @@
     setInterval(window.syncHybridOnlineAndOffline, 5000);
   })();
 </script>
+<!-- ====== CLOUD-SYNCED COLOR CUSTOMIZER (SYNCS COLORS ACROSS LOCAL SERVER & ONLINE PORTAL) ====== -->
+<script>
+  (function() {
+    const THEME_KEY = 'dh_selected_ui_theme';
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const THEME_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/uiTheme.json`
+      : `${FB_BASE}/hospitals/${tenantId}/uiTheme.json`;
+
+    function uploadThemeToCloud(themeObj) {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', THEME_CLOUD_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(themeObj));
+    }
+
+    function downloadThemeFromCloud() {
+      if (document.hidden) return;
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', THEME_CLOUD_URL + '?t=' + Date.now(), true);
+      xhr.timeout = 4000;
+      xhr.onloadend = function() {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          try {
+            const remote = JSON.parse(xhr.responseText);
+            if (remote && remote.p1) {
+              const curStr = localStorage.getItem(THEME_KEY) || '';
+              const remStr = JSON.stringify(remote);
+              if (curStr !== remStr) {
+                localStorage.setItem(THEME_KEY, remStr);
+                if (typeof applySoftwareColorTheme === 'function') {
+                  applySoftwareColorTheme(remote.p1, remote.p2 || remote.p1, remote.bg || '#f1f5f9', remote.banner);
+                }
+              }
+            }
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+
+    // Wrap preset & custom color pickers so every change pushes to Firebase immediately
+    const origPreset = window.selectPresetTheme;
+    window.selectPresetTheme = function(key) {
+      if (origPreset) origPreset(key);
+      try {
+        const saved = JSON.parse(localStorage.getItem(THEME_KEY) || 'null');
+        if (saved) uploadThemeToCloud(saved);
+      } catch (e) {}
+    };
+
+    const origCustom = window.applyCustomColorFromInputs;
+    window.applyCustomColorFromInputs = function() {
+      if (origCustom) origCustom();
+      try {
+        const saved = JSON.parse(localStorage.getItem(THEME_KEY) || 'null');
+        if (saved) uploadThemeToCloud(saved);
+      } catch (e) {}
+    };
+
+    downloadThemeFromCloud();
+    setInterval(downloadThemeFromCloud, 5000);
+  })();
+</script>
 </script>
 </html>
