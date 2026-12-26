@@ -20569,5 +20569,284 @@
     refreshSecuGenEmpDropdown();
   })();
 </script>
+<!-- ====== UNIFIED HYBRID ALL-DEPARTMENT ECOSYSTEM (PART 1: UI & HYBRID HEADERS) ====== -->
+<style>
+  .hy-dept-banner {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+    color: #ffffff;
+    border-radius: 14px;
+    padding: 13px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+  }
+  .hy-dept-banner h4 { margin: 0; font-size: 15px; font-weight: 900; letter-spacing: 0.3px; }
+  .hy-dept-banner small { color: #bae6fd; font-size: 11.5px; display: block; margin-top: 2px; }
+  .hy-mode-pill {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    padding: 4px 11px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #86efac;
+  }
+</style>
+
+<script>
+  (function() {
+    // 1. Add "Attendant Name" & "Department" Inputs inside Step 1 Admission Form if missing
+    const addSec = document.getElementById('addPatient');
+    if (addSec && !document.getElementById('patAttendantInput')) {
+      const targetAnchor = document.getElementById('patPhone') || document.getElementById('patAddress') || addSec.querySelector('input');
+      if (targetAnchor && targetAnchor.parentElement) {
+        const attWrap = document.createElement('div');
+        attWrap.style.marginTop = '6px';
+        attWrap.innerHTML = `
+          <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">Attendant Name & Relation *</label>
+          <input type="text" id="patAttendantInput" placeholder="e.g. Muhammad Ali (Brother / Father)" style="width:100%; padding:8px 10px; border:1.5px solid #94a3b8; border-radius:8px; font-size:13px; box-sizing:border-box;">
+        `;
+        targetAnchor.parentElement.insertAdjacentElement('afterend', attWrap);
+      }
+
+      if (!document.getElementById('patDeptSelect')) {
+        const docAnchor = document.getElementById('patDoctor') || addSec.querySelector('select');
+        if (docAnchor && docAnchor.parentElement) {
+          const deptWrap = document.createElement('div');
+          deptWrap.style.marginTop = '6px';
+          deptWrap.innerHTML = `
+            <label style="font-size:11.5px; font-weight:700; color:#334155; display:block; margin-bottom:3px;">Hospital Department *</label>
+            <select id="patDeptSelect" style="width:100%; padding:8px 10px; border:1.5px solid #94a3b8; border-radius:8px; font-size:13px; font-weight:700; background:#ffffff;">
+              <option value="General Surgery">General Surgery</option>
+              <option value="Orthopaedic">Orthopaedic</option>
+              <option value="Gynae & Obs">Gynae & Obs</option>
+              <option value="Medicine / ICU">Medicine / ICU</option>
+              <option value="Paediatrics (Children)">Paediatrics (Children)</option>
+              <option value="ENT / Eye">ENT / Eye</option>
+              <option value="Urology / Nephrology">Urology / Nephrology</option>
+              <option value="Emergency / Trauma">Emergency / Trauma</option>
+            </select>
+          `;
+          docAnchor.parentElement.insertAdjacentElement('afterend', deptWrap);
+        }
+      }
+    }
+
+    // 2. Apply Consistent Hybrid Enterprise Header across ALL Hospital Departments
+    const deptBanners = [
+      { id: 'addPatient', title: '➕ Hybrid Patient Admission, Visit ID & Consent Desk', sub: 'Generates MR# & Visit ID • Links Attendant, Consultant Doctor, Department, Lab, X-Ray & Billing' },
+      { id: 'patientsList', title: '👥 Unified Master Patients & Visit History Register', sub: 'Complete MR#, Visit ID, Attendant, Consultant Doctor, Department & Itemized Bill Ledger' },
+      { id: 'wards', title: '🛏️ Hybrid Wards, Private Rooms & Operation Theater Board', sub: 'Live Admitted Patients, Bed Allocation, Surgeon, OTA & Anesthesia Tracking' },
+      { id: 'labSection', title: '🧪 Hybrid Clinical Laboratory & Walk-In Diagnostics Hub', sub: 'Connected with Admitted IPD Orders + Walk-In OPD Tests & 80mm Thermal Receipts' },
+      { id: 'radiologySection', title: '🩻 Hybrid Radiology, Digital X-Ray & Ultrasound Center', sub: 'Connected with IPD Orders + Walk-In X-Ray/USG Billing & 80mm Thermal Receipts' },
+      { id: 'pharmacySection', title: '💊 Hybrid 24/7 Pharmacy POS & Smart Inventory System', sub: 'Barcode POS, Admitted IPD Bill Integration, Batch/Expiry Alerts & Net Profit Analytics' },
+      { id: 'accounts', title: '💰 Hybrid Hospital Accounts, Cash & Sehat Card Ledger', sub: 'Real-time Revenue Summary across Surgery, Lab, X-Ray, Pharmacy & Room Charges' },
+      { id: 'masterReportsSection', title: '📑 Unified Master Hospital Reports & Consultant Ledger', sub: 'Complete Audit-Ready Reports (Surgeon, OT, OTA, Anesthesia, Lab, X-Ray, Pharmacy & Discounts)' }
+    ];
+
+    const isLan = ['192.168.1.195', 'localhost', '127.0.0.1'].includes(window.location.hostname);
+    const modeLabel = isLan ? '⚡ HYBRID LAN + CLOUD SYNC' : '☁️ HYBRID ONLINE + OFFLINE READY';
+
+    deptBanners.forEach(item => {
+      const sec = document.getElementById(item.id);
+      if (!sec || sec.querySelector('.hy-dept-banner')) return;
+      const banner = document.createElement('div');
+      banner.className = 'hy-dept-banner';
+      banner.innerHTML = `
+        <div>
+          <h4>${item.title}</h4>
+          <small>${item.sub}</small>
+        </div>
+        <span class="hy-mode-pill">${modeLabel}</span>
+      `;
+      sec.insertAdjacentElement('afterbegin', banner);
+    });
+  })();
+</script>
+<!-- ====== UNIFIED HYBRID ALL-DEPARTMENT ECOSYSTEM (PART 2: MASTER LINKER & 2-WAY SYNC) ====== -->
+<script>
+  (function() {
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const UNIFIED_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData.json`
+      : `${FB_BASE}/hospitals/${tenantId}.json`;
+
+    const UNIFIED_KEYS = [
+      'dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock',
+      'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales',
+      'dh_lab_walkin_sales', 'dh_emp_profiles', 'dh_audit_logs',
+      'dh_doctor_phones', 'dh_custom_user_perms', 'dh_hw_devices'
+    ];
+
+    const rawSet = Storage.prototype.setItem.bind(localStorage);
+
+    // 1. Auto-Enrich Every Patient Record with Visit ID, MR#, Attendant Name, Doctor Name & Department
+    function enrichAllPatientRecords() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_patients') || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) return [];
+
+      let dirty = false;
+      list.forEach((p, idx) => {
+        if (!p.mrNo) {
+          p.mrNo = String(1001 + (list.length - idx));
+          dirty = true;
+        }
+        if (!p.visitId) {
+          const dCode = (p.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '').slice(2);
+          p.visitId = `VIS-${dCode}-${String(p.id || idx).slice(-3)}`;
+          dirty = true;
+        }
+        if (!p.attendantName) {
+          p.attendantName = p.guardian || p.father || 'Self / Family';
+          dirty = true;
+        }
+        if (!p.dept) {
+          p.dept = 'General Surgery';
+          dirty = true;
+        }
+        if (Array.isArray(p.labTests)) {
+          p.labTests = p.labTests.map(t => (typeof t === 'object' && t !== null) ? String(t.name || 'Lab Test') : String(t || '')).filter(Boolean);
+        }
+      });
+
+      if (dirty) {
+        window.patients = list;
+        rawSet('dh_patients', JSON.stringify(list));
+      }
+      return list;
+    }
+
+    // 2. Capture Attendant Name, Department, Visit ID & Doctor on Every New Admission
+    const prevSaveHybrid = window.savePatient;
+    window.savePatient = function() {
+      const attVal = (document.getElementById('patAttendantInput')?.value || '').trim() || 'Family Attendant';
+      const deptVal = document.getElementById('patDeptSelect')?.value || 'General Surgery';
+      const docVal = (document.getElementById('patDoctor')?.value || '').trim();
+      const beforeCount = Array.isArray(patients) ? patients.length : 0;
+
+      if (prevSaveHybrid) prevSaveHybrid();
+
+      if (Array.isArray(patients) && patients.length > beforeCount) {
+        const p = patients[0];
+        const dCode = (p.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '').slice(2);
+        p.visitId = `VIS-${dCode}-${String(p.id).slice(-3)}`;
+        p.attendantName = attVal;
+        p.dept = deptVal;
+        if (docVal) p.doctor = docVal;
+
+        localStorage.setItem('dh_patients', JSON.stringify(patients));
+        if (document.getElementById('patAttendantInput')) document.getElementById('patAttendantInput').value = '';
+        if (typeof refreshAllHospitalDepartments === 'function') refreshAllHospitalDepartments();
+      }
+    };
+
+    // 3. Display Visit ID, MR#, Attendant Name, Consultant Doctor & Department in Saved Patients Record Table
+    const prevFilterHybrid = window.runPatTabFilter;
+    window.runPatTabFilter = function() {
+      enrichAllPatientRecords();
+      if (prevFilterHybrid) prevFilterHybrid();
+
+      const tbody = document.getElementById('patientsTableBody') || document.querySelector('#patientsList tbody');
+      if (!tbody) return;
+      const list = Array.isArray(patients) ? patients : [];
+
+      tbody.querySelectorAll('tr').forEach((tr, idx) => {
+        if (tr.querySelector('.hy-unified-meta')) return;
+        const p = list[idx];
+        if (!p) return;
+
+        const docClean = String(p.doctor || '').replace(/^Dr\.?\s*/i, '').trim() || 'Not Assigned';
+        const infoStrip = document.createElement('div');
+        infoStrip.className = 'hy-unified-meta';
+        infoStrip.style.cssText = 'margin-top:5px; padding:4px 7px; background:#f1f5f9; border-left:3px solid #2563eb; border-radius:6px; font-size:10.5px; line-height:1.4; color:#1e293b;';
+        infoStrip.innerHTML =
+          `<b>Visit ID:</b> <span style="color:#1d4ed8;">${p.visitId || '-'}</span> | <b>MR#:</b> ${p.mrNo || '-'}<br>` +
+          `<b>Attendant:</b> ${p.attendantName || '-'}<br>` +
+          `<b>Dept:</b> ${p.dept || 'General'} • <b>Doctor:</b> <span style="color:#0f766e;">Dr. ${docClean}</span>`;
+
+        const nameCell = tr.children[2] || tr.children[1] || tr.children[0];
+        if (nameCell) nameCell.appendChild(infoStrip);
+      });
+    };
+
+    // 4. Online + Offline Non-Destructive Cloud Merge (Keeps Local Server & Online Website 100% Identical)
+    function mergeArraysSafely(localArr, cloudArr, keyProp) {
+      const m = new Map();
+      (Array.isArray(cloudArr) ? cloudArr : []).forEach(it => {
+        if (!it) return;
+        const k = String(it[keyProp] || it.id || it.username || it.name || Math.random()).toLowerCase();
+        m.set(k, it);
+      });
+      (Array.isArray(localArr) ? localArr : []).forEach(it => {
+        if (!it) return;
+        const k = String(it[keyProp] || it.id || it.username || it.name || Math.random()).toLowerCase();
+        m.set(k, it);
+      });
+      return Array.from(m.values());
+    }
+
+    let hybridSyncBusy = false;
+    window.syncHybridOnlineAndOffline = function() {
+      if (hybridSyncBusy || document.hidden) return;
+      hybridSyncBusy = true;
+
+      const xhrGet = new XMLHttpRequest();
+      xhrGet.open('GET', UNIFIED_CLOUD_URL + '?t=' + Date.now(), true);
+      xhrGet.timeout = 4500;
+      xhrGet.onloadend = function() {
+        if (xhrGet.status >= 200 && xhrGet.status < 300 && xhrGet.responseText) {
+          try {
+            const cloudData = JSON.parse(xhrGet.responseText);
+            if (cloudData && typeof cloudData === 'object') {
+              const keyMap = {
+                dh_patients: 'id',
+                dh_doctors: 'name',
+                dh_staff: 'username',
+                dh_pharm_stock: 'id',
+                dh_pharm_sales: 'id',
+                dh_staff_attendance: 'id',
+                dh_xray_sales: 'id',
+                dh_lab_walkin_sales: 'id',
+                dh_emp_profiles: 'empId',
+                dh_audit_logs: 'id',
+                dh_hw_devices: 'id'
+              };
+
+              let updatedLocal = false;
+              Object.keys(keyMap).forEach(k => {
+                const loc = JSON.parse(localStorage.getItem(k) || '[]');
+                const cld = Array.isArray(cloudData[k]) ? cloudData[k] : [];
+                const merged = mergeArraysSafely(loc, cld, keyMap[k]);
+                if (JSON.stringify(merged) !== JSON.stringify(loc)) {
+                  rawSet(k, JSON.stringify(merged));
+                  updatedLocal = true;
+                }
+              });
+
+              if (updatedLocal) {
+                enrichAllPatientRecords();
+                if (typeof refreshAllHospitalDepartments === 'function') refreshAllHospitalDepartments();
+              }
+            }
+          } catch (e) {}
+        }
+        hybridSyncBusy = false;
+      };
+      xhrGet.send();
+    };
+
+    enrichAllPatientRecords();
+    if (typeof refreshAllHospitalDepartments === 'function') refreshAllHospitalDepartments();
+    setTimeout(window.syncHybridOnlineAndOffline, 600);
+    setInterval(window.syncHybridOnlineAndOffline, 5000);
+  })();
+</script>
 </script>
 </html>
