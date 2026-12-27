@@ -21483,4 +21483,41 @@
     };
   })();
 </script>
+<!-- ====== INDEPENDENT SIDEBAR & MAIN CONTENT SCROLL (DESKTOP SPLIT-VIEW) ====== -->
+<style id="dhtIndependentScrollCss">
+  @media (min-width: 821px) {
+    html, body {
+      height: 100vh !important;
+      overflow: hidden !important;
+    }
+    .app, .layout, .main-wrap, .wrapper {
+      display: flex !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+    }
+    .sidebar {
+      position: sticky !important;
+      top: 0 !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      flex-shrink: 0 !important;
+      overscroll-behavior: contain !important;
+    }
+    .main, .content, .main-content {
+      flex: 1 !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      overscroll-behavior: contain !important;
+    }
+    .topbar {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 100 !important;
+    }
+  }
+</style>
 </html>
