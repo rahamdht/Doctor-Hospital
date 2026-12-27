@@ -21819,4 +21819,522 @@
     };
   })();
 </script>
+<!-- ====== ENTERPRISE HYBRID HOSPITAL EXPENSE TRACKER & NET PROFIT SYSTEM (PART 1: UI) ====== -->
+<script>
+  (function() {
+    const accSec = document.getElementById('accounts');
+    if (!accSec || document.getElementById('enterpriseExpenseTrackerHub')) return;
+
+    const hub = document.createElement('div');
+    hub.id = 'enterpriseExpenseTrackerHub';
+    hub.style.marginTop = '18px';
+    hub.innerHTML = `
+      <div class="card" style="border-top:4px solid #dc2626;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0; color:#b91c1c;">💸 Enterprise Hospital Expense Tracker & Net Profit Ledger</h3>
+            <small style="color:#64748b;">Track every hospital expense, calculate real-time Net Profit (Income - Expenses) & print Cash Vouchers</small>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" onclick="printHospitalExpenseReport()" style="background:#0f172a; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">🖨️ Print A4 Ledger</button>
+            <button type="button" onclick="exportHospitalExpensesExcel()" style="background:#16a34a; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">📥 Export Excel</button>
+          </div>
+        </div>
+
+        <!-- 1. Live Financial KPI Cards (Expenses + Real-Time Net Profit) -->
+        <div class="dept-kpi-row" style="margin-bottom:14px;">
+          <div class="dept-kpi-box" style="border-left:4px solid #dc2626;">
+            <span>💸 Today's Expenses</span>
+            <h4 id="expTodayTotalTxt" style="color:#dc2626;">Rs. 0</h4>
+            <small id="expTodayCountTxt">0 Vouchers today</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #f59e0b;">
+            <span>📅 This Month Expenses</span>
+            <h4 id="expMonthTotalTxt" style="color:#b45309;">Rs. 0</h4>
+            <small id="expMonthCountTxt">0 Vouchers this month</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+            <span>📈 Today Net Profit (Bachat)</span>
+            <h4 id="expTodayNetProfitTxt" style="color:#15803d;">Rs. 0</h4>
+            <small>Today Income minus Expenses</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #635bff;">
+            <span>🏦 Monthly Net Profit</span>
+            <h4 id="expMonthNetProfitTxt" style="color:#4338ca;">Rs. 0</h4>
+            <small>Month Income minus Expenses</small>
+          </div>
+        </div>
+
+        <!-- 2. Add New Hospital Expense Form -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(155px, 1fr)); gap:8px; background:#fef2f2; padding:12px; border-radius:11px; border:1px solid #fecaca; margin-bottom:14px;">
+          <div>
+            <label style="font-size:11px; font-weight:700; color:#7f1d1d; display:block; margin-bottom:2px;">Expense Date *</label>
+            <input type="date" id="expDateInp" style="width:100%; padding:7px; border:1px solid #fca5a5; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; color:#7f1d1d; display:block; margin-bottom:2px;">Expense Category *</label>
+            <select id="expCatSelect" style="width:100%; padding:7px; border:1px solid #fca5a5; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="Generator Diesel & Fuel">⛽ Generator Diesel & Fuel</option>
+              <option value="Electricity / WAPDA Bill">⚡ Electricity / WAPDA Bill</option>
+              <option value="Staff Salaries & Advances">👥 Staff Salaries & Advances</option>
+              <option value="Surgical & OT Supplies">🩺 Surgical & OT Supplies</option>
+              <option value="Lab & X-Ray Consumables">🧪 Lab & X-Ray Consumables</option>
+              <option value="Pharmacy Stock Purchase">💊 Pharmacy Stock Purchase</option>
+              <option value="Tea / Refreshment & Kitchen">☕ Tea / Refreshment & Kitchen</option>
+              <option value="Repair & Maintenance">🔧 Repair & Maintenance</option>
+              <option value="Stationery / Internet / Misc">📄 Stationery / Internet / Misc</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; color:#7f1d1d; display:block; margin-bottom:2px;">Expense Description *</label>
+            <input type="text" id="expDescInp" placeholder="e.g. 20L Diesel for Generator" style="width:100%; padding:7px; border:1px solid #fca5a5; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; color:#7f1d1d; display:block; margin-bottom:2px;">Amount (Rs.) *</label>
+            <input type="number" id="expAmountInp" min="1" placeholder="e.g. 5500" style="width:100%; padding:7px; border:1px solid #fca5a5; border-radius:8px; font-size:12.5px; font-weight:800; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; color:#7f1d1d; display:block; margin-bottom:2px;">Payment Method</label>
+            <select id="expPayModeSel" style="width:100%; padding:7px; border:1px solid #fca5a5; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="Cash Counter">💵 Cash Counter</option>
+              <option value="Bank / EasyPaisa / JazzCash">🏦 Bank / EasyPaisa / JazzCash</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; color:#7f1d1d; display:block; margin-bottom:2px;">Paid By / Receiver</label>
+            <input type="text" id="expPaidByInp" placeholder="e.g. Accountant / Admin" style="width:100%; padding:7px; border:1px solid #fca5a5; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button type="button" onclick="saveHospitalExpenseEntry(true)" style="width:100%; background:#dc2626; color:white; border:none; padding:8.5px 12px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">➕ Save & Print Voucher</button>
+          </div>
+        </div>
+
+        <!-- 3. Filter Bar & Expenses History Table -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <select id="expPeriodFilter" onchange="renderHospitalExpensesTable()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700;">
+              <option value="ALL">All Time Expenses</option>
+              <option value="TODAY">Today Only</option>
+              <option value="MONTH">This Month</option>
+              <option value="YEAR">This Year</option>
+            </select>
+            <select id="expCatFilter" onchange="renderHospitalExpensesTable()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:700;">
+              <option value="ALL">All Categories</option>
+              <option value="Generator Diesel & Fuel">Generator Diesel & Fuel</option>
+              <option value="Electricity / WAPDA Bill">Electricity / WAPDA Bill</option>
+              <option value="Staff Salaries & Advances">Staff Salaries & Advances</option>
+              <option value="Surgical & OT Supplies">Surgical & OT Supplies</option>
+              <option value="Lab & X-Ray Consumables">Lab & X-Ray Consumables</option>
+              <option value="Pharmacy Stock Purchase">Pharmacy Stock Purchase</option>
+              <option value="Tea / Refreshment & Kitchen">Tea / Refreshment & Kitchen</option>
+              <option value="Repair & Maintenance">Repair & Maintenance</option>
+              <option value="Stationery / Internet / Misc">Stationery / Internet / Misc</option>
+            </select>
+          </div>
+          <input type="text" id="expSearchInp" placeholder="🔍 Search Voucher#, Description or Paid By..." oninput="renderHospitalExpensesTable()" style="padding:6px 11px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; min-width:210px;">
+        </div>
+
+        <div style="overflow-x:auto; max-height:320px;">
+          <table style="font-size:12px;">
+            <thead>
+              <tr>
+                <th>Voucher #</th>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Mode & Paid By</th>
+                <th>Amount (Rs.)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="hospitalExpensesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    accSec.appendChild(hub);
+    const dateEl = document.getElementById('expDateInp');
+    if (dateEl) dateEl.value = new Date().toISOString().slice(0, 10);
+  })();
+</script>
+<!-- ====== ENTERPRISE HYBRID EXPENSE TRACKER & NET PROFIT SYSTEM (PART 2: LOGIC & EXPORTS) ====== -->
+<script>
+  (function() {
+    const EXP_STORAGE_KEY = 'dh_hospital_expenses';
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const EXP_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/dh_hospital_expenses.json`
+      : `${FB_BASE}/hospitals/${tenantId}/dh_hospital_expenses.json`;
+
+    // Add MS Word (.doc) Export Button right beside Excel button inside Expense Tracker Header
+    const hubHeaderBtns = document.querySelector('#enterpriseExpenseTrackerHub button[onclick*="exportHospitalExpensesExcel"]')?.parentElement;
+    if (hubHeaderBtns && !document.getElementById('btnExportExpWord')) {
+      const wordBtn = document.createElement('button');
+      wordBtn.id = 'btnExportExpWord';
+      wordBtn.type = 'button';
+      wordBtn.textContent = '📝 MS Word (.doc)';
+      wordBtn.style.cssText = 'background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;';
+      wordBtn.onclick = function() { exportHospitalExpensesWord(); };
+      hubHeaderBtns.appendChild(wordBtn);
+    }
+
+    function getExpensesList() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(EXP_STORAGE_KEY) || '[]'); } catch (e) { list = []; }
+      return Array.isArray(list) ? list : [];
+    }
+
+    function saveExpensesList(list) {
+      window.hospitalExpensesList = list;
+      localStorage.setItem(EXP_STORAGE_KEY, JSON.stringify(list));
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', EXP_CLOUD_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(list));
+    }
+
+    // Calculate Real-Time Hospital Income (Admissions + Pharmacy + Lab + X-Ray) for Net Profit
+    function getHospitalIncomeTotals() {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const monthStr = todayStr.slice(0, 7);
+
+      const pats = JSON.parse(localStorage.getItem('dh_patients') || '[]');
+      const pharm = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]');
+      const lab = JSON.parse(localStorage.getItem('dh_lab_walkin_sales') || '[]');
+      const xray = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]');
+
+      let todayInc = 0;
+      let monthInc = 0;
+
+      pats.forEach(p => {
+        const amt = Number(p.fee || 0);
+        if (p.date === todayStr) todayInc += amt;
+        if ((p.date || '').startsWith(monthStr)) monthInc += amt;
+      });
+      [...pharm, ...lab, ...xray].forEach(s => {
+        const amt = Number(s.total || s.amount || 0);
+        if (s.date === todayStr) todayInc += amt;
+        if ((s.date || '').startsWith(monthStr)) monthInc += amt;
+      });
+
+      return { todayInc, monthInc };
+    }
+
+    // 1. Save New Expense & Print 80mm Thermal Cash Voucher
+    window.saveHospitalExpenseEntry = function(shouldPrintThermal) {
+      const dateVal = document.getElementById('expDateInp')?.value || new Date().toISOString().slice(0, 10);
+      const cat = document.getElementById('expCatSelect')?.value || 'General Expense';
+      const desc = (document.getElementById('expDescInp')?.value || '').trim();
+      const amount = Number(document.getElementById('expAmountInp')?.value || 0);
+      const payMode = document.getElementById('expPayModeSel')?.value || 'Cash Counter';
+      const paidBy = (document.getElementById('expPaidByInp')?.value || 'Admin / Cashier').trim();
+
+      if (!desc || amount <= 0) {
+        alert('Please enter Expense Description and Amount (Rs.).');
+        return;
+      }
+
+      const list = getExpensesList();
+      const voucherNo = 'EXP-' + String(list.length + 101);
+      const rec = {
+        id: Date.now(),
+        voucherNo,
+        date: dateVal,
+        category: cat,
+        description: desc,
+        amount,
+        payMode,
+        paidBy
+      };
+
+      list.unshift(rec);
+      saveExpensesList(list);
+
+      document.getElementById('expDescInp').value = '';
+      document.getElementById('expAmountInp').value = '';
+      renderHospitalExpensesTable();
+
+      if (shouldPrintThermal) {
+        print80mmExpenseVoucher(rec);
+      }
+    };
+
+    // 2. 80mm Thermal Printer Cash Expense Voucher
+    window.print80mmExpenseVoucher = function(rec) {
+      if (!rec) return;
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const w = window.open('', '_blank');
+      if (!w) return;
+      w.document.write(`
+        <html>
+        <head>
+          <title>Expense Voucher ${rec.voucherNo}</title>
+          <style>
+            @page { margin: 2mm; size: 80mm auto; }
+            body { font-family: 'Courier New', monospace; width: 74mm; margin: 0 auto; padding: 4px; color: #000; font-size: 12px; }
+          </style>
+        </head>
+        <body>
+          <div style="text-align:center; border-bottom:1.5px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+            <b style="font-size:15px;">DOCTORS HOSPITAL TIMERGARA</b><br>
+            <span style="font-size:11px;">Dir Lower • Accounts & Cash Office</span><br>
+            <b style="font-size:13px; display:inline-block; margin-top:4px; padding:2px 8px; border:1px solid #000;">CASH EXPENSE VOUCHER</b>
+          </div>
+
+          <div style="font-size:11.5px; line-height:1.55; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+            <div><b>Voucher #:</b> ${rec.voucherNo} &nbsp;|&nbsp; <b>Date:</b> ${rec.date}</div>
+            <div><b>Time:</b> ${timeStr} &nbsp;|&nbsp; <b>Mode:</b> ${rec.payMode}</div>
+            <div><b>Category:</b> ${rec.category}</div>
+            <div><b>Paid By / To:</b> ${rec.paidBy}</div>
+          </div>
+
+          <div style="padding:5px 0; font-size:12px;">
+            <b>Particulars / Details:</b><br>
+            ${rec.description}
+          </div>
+
+          <div style="border-top:1.5px dashed #000; border-bottom:1.5px dashed #000; padding:6px 0; margin:6px 0; text-align:right; font-size:14px;">
+            <b>PAID AMOUNT: Rs. ${Number(rec.amount || 0).toLocaleString()}</b>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; font-size:10.5px; margin-top:18px;">
+            <span>_____________<br>Receiver Sign</span>
+            <span>_____________<br>Cashier / Admin</span>
+          </div>
+          <script>window.onload=function(){ window.print(); }<\/script>
+        </body>
+        </html>
+      `);
+      w.document.close();
+    };
+
+    window.deleteHospitalExpense = function(id) {
+      if (!confirm('Delete this expense voucher?')) return;
+      const updated = getExpensesList().filter(x => x.id !== id);
+      saveExpensesList(updated);
+      renderHospitalExpensesTable();
+    };
+
+    function getFilteredExpenses() {
+      const list = getExpensesList();
+      const period = document.getElementById('expPeriodFilter')?.value || 'ALL';
+      const cat = document.getElementById('expCatFilter')?.value || 'ALL';
+      const q = (document.getElementById('expSearchInp')?.value || '').trim().toLowerCase();
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const monthStr = todayStr.slice(0, 7);
+      const yearStr = todayStr.slice(0, 4);
+
+      return list.filter(x => {
+        if (period === 'TODAY' && x.date !== todayStr) return false;
+        if (period === 'MONTH' && !(x.date || '').startsWith(monthStr)) return false;
+        if (period === 'YEAR' && !(x.date || '').startsWith(yearStr)) return false;
+        if (cat !== 'ALL' && x.category !== cat) return false;
+        if (q && !`${x.voucherNo || ''} ${x.category || ''} ${x.description || ''} ${x.paidBy || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    // 3. Render Expenses Table & Update Live Net Profit Cards
+    window.renderHospitalExpensesTable = function() {
+      const list = getExpensesList();
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const monthStr = todayStr.slice(0, 7);
+
+      const todayRows = list.filter(x => x.date === todayStr);
+      const monthRows = list.filter(x => (x.date || '').startsWith(monthStr));
+
+      const todayExp = todayRows.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const monthExp = monthRows.reduce((s, x) => s + Number(x.amount || 0), 0);
+
+      const { todayInc, monthInc } = getHospitalIncomeTotals();
+      const todayProfit = todayInc - todayExp;
+      const monthProfit = monthInc - monthExp;
+
+      if (document.getElementById('expTodayTotalTxt')) document.getElementById('expTodayTotalTxt').textContent = 'Rs. ' + todayExp.toLocaleString();
+      if (document.getElementById('expTodayCountTxt')) document.getElementById('expTodayCountTxt').textContent = `${todayRows.length} Vouchers today`;
+      if (document.getElementById('expMonthTotalTxt')) document.getElementById('expMonthTotalTxt').textContent = 'Rs. ' + monthExp.toLocaleString();
+      if (document.getElementById('expMonthCountTxt')) document.getElementById('expMonthCountTxt').textContent = `${monthRows.length} Vouchers this month`;
+      if (document.getElementById('expTodayNetProfitTxt')) document.getElementById('expTodayNetProfitTxt').textContent = 'Rs. ' + todayProfit.toLocaleString();
+      if (document.getElementById('expMonthNetProfitTxt')) document.getElementById('expMonthNetProfitTxt').textContent = 'Rs. ' + monthProfit.toLocaleString();
+
+      const tbody = document.getElementById('hospitalExpensesTableBody');
+      if (!tbody) return;
+
+      const filtered = getFilteredExpenses();
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:14px;">No hospital expenses recorded for selected filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => `
+        <tr>
+          <td><b>${item.voucherNo || '-'}</b></td>
+          <td>${item.date}</td>
+          <td><span class="pill" style="background:#fee2e2; color:#991b1b;">${item.category}</span></td>
+          <td><b>${item.description}</b></td>
+          <td>${item.payMode}<br><small style="color:#64748b;">By: ${item.paidBy || '-'}</small></td>
+          <td><b style="color:#dc2626; font-size:13px;">Rs. ${Number(item.amount || 0).toLocaleString()}</b></td>
+          <td style="white-space:nowrap;">
+            <button type="button" onclick='print80mmExpenseVoucher(${JSON.stringify(item).replace(/'/g, "&#39;")})' style="background:#0f172a; color:white; border:none; padding:4px 7px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🖨️</button>
+            <button type="button" onclick="deleteHospitalExpense(${item.id})" style="background:#ef4444; color:white; border:none; padding:4px 7px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-left:3px;">🗑️</button>
+          </td>
+        </tr>
+      `).join('');
+    };
+
+    // 4. Official A4 Print Report
+    window.printHospitalExpenseReport = function() {
+      const rows = getFilteredExpenses();
+      const total = rows.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const { todayInc, monthInc } = getHospitalIncomeTotals();
+
+      const trs = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><b>${r.voucherNo || '-'}</b></td>
+          <td>${r.date}</td>
+          <td>${r.category}</td>
+          <td>${r.description}</td>
+          <td>${r.payMode} (${r.paidBy || '-'})</td>
+          <td style="text-align:right;"><b>Rs. ${Number(r.amount || 0).toLocaleString()}</b></td>
+        </tr>
+      `).join('');
+
+      const w = window.open('', '_blank');
+      if (!w) return;
+      w.document.write(`
+        <html>
+        <head>
+          <title>Doctors Hospital Timergara - Expense & Net Profit A4 Ledger</title>
+          <style>
+            @page { size: A4 portrait; margin: 12mm; }
+            body { font-family: Arial, sans-serif; color: #0f172a; }
+            table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 10px; }
+            th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+            th { background: #f1f5f9; font-weight: 800; }
+          </style>
+        </head>
+        <body>
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:8px; margin-bottom:10px;">
+            <h2 style="margin:0;">DOCTORS HOSPITAL TIMERGARA (DIR LOWER)</h2>
+            <p style="margin:2px 0; font-size:12px;">Official Hospital Expense Ledger & Net Profit Audit Statement</p>
+            <small>Generated on: ${new Date().toLocaleString()}</small>
+          </div>
+          <div style="display:flex; justify-content:space-between; background:#f8fafc; padding:8px 12px; border:1px solid #cbd5e1; font-size:12px; margin-bottom:8px;">
+            <span><b>Filtered Total Expenses:</b> Rs. ${total.toLocaleString()} (${rows.length} Vouchers)</span>
+            <span><b>This Month Income:</b> Rs. ${monthInc.toLocaleString()}</span>
+            <span><b>Today Income:</b> Rs. ${todayInc.toLocaleString()}</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Voucher #</th>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Mode & Paid By</th>
+                <th style="text-align:right;">Amount (Rs.)</th>
+              </tr>
+            </thead>
+            <tbody>${trs || '<tr><td colspan="7" style="text-align:center;">No records found</td></tr>'}</tbody>
+          </table>
+          <div style="margin-top:30px; display:flex; justify-content:space-between; font-size:12px;">
+            <span>_______________________<br><b>Hospital Accountant</b></span>
+            <span>_______________________<br><b>Medical Superintendent / Owner</b></span>
+          </div>
+          <script>window.onload=function(){ window.print(); }<\/script>
+        </body>
+        </html>
+      `);
+      w.document.close();
+    };
+
+    // 5. Excel (.CSV) Export
+    window.exportHospitalExpensesExcel = function() {
+      const rows = getFilteredExpenses();
+      if (rows.length === 0) { alert('No expense records to export.'); return; }
+      let csv = 'Voucher No,Date,Category,Description,Payment Mode,Paid By,Amount (Rs)\n';
+      rows.forEach(r => {
+        csv += `"${r.voucherNo || ''}","${r.date}","${r.category}","${(r.description || '').replace(/"/g, '""')}","${r.payMode}","${r.paidBy || ''}","${r.amount || 0}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `DHT_Hospital_Expenses_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    };
+
+    // 6. MS Word (.DOC) Export
+    window.exportHospitalExpensesWord = function() {
+      const rows = getFilteredExpenses();
+      if (rows.length === 0) { alert('No expense records to export.'); return; }
+      const total = rows.reduce((s, x) => s + Number(x.amount || 0), 0);
+
+      const trs = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.voucherNo || '-'}</td>
+          <td>${r.date}</td>
+          <td>${r.category}</td>
+          <td>${r.description}</td>
+          <td>${r.payMode} (${r.paidBy || '-'})</td>
+          <td style="text-align:right;">Rs. ${Number(r.amount || 0).toLocaleString()}</td>
+        </tr>
+      `).join('');
+
+      const docHtml = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+        <head><meta charset='utf-8'><title>DHT Expense Report</title></head>
+        <body style="font-family:Arial,sans-serif;">
+          <h2 style="text-align:center; margin-bottom:4px;">DOCTORS HOSPITAL TIMERGARA</h2>
+          <p style="text-align:center; margin-top:0;"><b>Official Hospital Expense & Financial Audit Report</b></p>
+          <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12px;">
+            <tr style="background:#f1f5f9;">
+              <th>#</th><th>Voucher #</th><th>Date</th><th>Category</th><th>Description</th><th>Mode & Paid By</th><th>Amount (Rs.)</th>
+            </tr>
+            ${trs}
+            <tr>
+              <td colspan="6" style="text-align:right;"><b>TOTAL EXPENSES:</b></td>
+              <td style="text-align:right;"><b>Rs. ${total.toLocaleString()}</b></td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `DHT_Hospital_Expenses_${new Date().toISOString().slice(0, 10)}.doc`;
+      a.click();
+    };
+
+    // Pull expenses from Firebase on load
+    function pullExpensesFromCloud() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', EXP_CLOUD_URL + '?t=' + Date.now(), true);
+      xhr.timeout = 4500;
+      xhr.onloadend = function() {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          try {
+            const arr = JSON.parse(xhr.responseText);
+            if (Array.isArray(arr)) {
+              localStorage.setItem(EXP_STORAGE_KEY, JSON.stringify(arr));
+              renderHospitalExpensesTable();
+            }
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+
+    renderHospitalExpensesTable();
+    setTimeout(pullExpensesFromCloud, 800);
+  })();
+</script>
 </html>
