@@ -21520,4 +21520,303 @@
     }
   }
 </style>
+<!-- ====== MULTIPLE LAB TESTS & MULTIPLE X-RAYS CART BUILDER + 80MM THERMAL RECEIPT ====== -->
+<script>
+  (function() {
+    window.multiLabCart = [];
+    window.multiXrayCart = [];
+
+    // Helper: Print 80mm Thermal Slip with Multiple Itemized Tests / X-Rays
+    window.printMultiItem80mmSlip = function(deptHeader, slipNo, patName, patAge, docName, itemsArr, grandTotal) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const rowsHtml = itemsArr.map((it, idx) => `
+        <tr>
+          <td style="padding:4px 0;">${idx + 1}. <b>${it.name}</b></td>
+          <td style="text-align:right; padding:4px 0;"><b>Rs.${Number(it.fee || 0).toLocaleString()}</b></td>
+        </tr>
+      `).join('');
+
+      const w = window.open('', '_blank');
+      if (!w) return;
+      w.document.write(`
+        <html>
+        <head>
+          <title>${deptHeader} Receipt</title>
+          <style>
+            @page { margin: 2mm; size: 80mm auto; }
+            body { font-family: 'Courier New', monospace; width: 74mm; margin: 0 auto; padding: 4px; color: #000; font-size: 12px; }
+          </style>
+        </head>
+        <body>
+          <div style="text-align:center; border-bottom:1.5px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+            <b style="font-size:15px;">DOCTORS HOSPITAL TIMERGARA</b><br>
+            <span style="font-size:11px;">Dir Lower • Tel: 0945-821666</span><br>
+            <b style="font-size:13px; display:inline-block; margin-top:4px; padding:2px 8px; border:1px solid #000;">${deptHeader} SLIP</b>
+          </div>
+
+          <div style="font-size:11.5px; line-height:1.55; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+            <div><b>Slip #:</b> ${slipNo} &nbsp;|&nbsp; <b>Date:</b> ${todayStr}</div>
+            <div><b>Time:</b> ${timeStr}</div>
+            <div><b>Patient:</b> ${patName} (${patAge || '-'})</div>
+            <div><b>Advised By:</b> ${docName || 'Self / OPD'}</div>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:6px;">
+            <thead>
+              <tr style="border-bottom:1px solid #000;">
+                <th style="text-align:left; padding:3px 0;">Investigation / View</th>
+                <th style="text-align:right; padding:3px 0;">Fee</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <div style="border-top:1.5px dashed #000; padding-top:5px; text-align:right; font-size:14px;">
+            <b>TOTAL (${itemsArr.length} Items): Rs. ${Number(grandTotal || 0).toLocaleString()}</b>
+          </div>
+
+          <div style="text-align:center; font-size:10.5px; margin-top:10px; border-top:1px dashed #000; padding-top:6px;">
+            Computerized Receipt • Thank You
+          </div>
+          <script>window.onload=function(){ window.print(); }<\/script>
+        </body>
+        </html>
+      `);
+      w.document.close();
+    };
+
+    // =========================================================
+    // 1. MULTI-TEST BUILDER INSIDE LABORATORY WALK-IN CARD
+    // =========================================================
+    const labCard = document.getElementById('dedicatedLabWalkInCard');
+    if (labCard && !document.getElementById('multiLabCartBar')) {
+      const saveBtn = labCard.querySelector('button[onclick*="saveAndPrintSeparateLab"]');
+      if (saveBtn) {
+        const addMoreBtn = document.createElement('button');
+        addMoreBtn.type = 'button';
+        addMoreBtn.textContent = '➕ Add Test to List';
+        addMoreBtn.style.cssText = 'background:#0284c7; color:white; border:none; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;';
+        addMoreBtn.onclick = function() { addCurrentLabTestToCart(); };
+        saveBtn.parentElement.insertBefore(addMoreBtn, saveBtn);
+      }
+
+      const cartBar = document.createElement('div');
+      cartBar.id = 'multiLabCartBar';
+      cartBar.style.cssText = 'margin-bottom:10px; padding:8px 10px; border-radius:9px; background:#f0fdf4; border:1px dashed #86efac; display:none;';
+      const tableWrap = labCard.querySelector('div[style*="overflow-x:auto"]');
+      if (tableWrap) labCard.insertBefore(cartBar, tableWrap);
+    }
+
+    window.addCurrentLabTestToCart = function() {
+      const tName = (document.getElementById('sepLabTestName')?.value || '').trim();
+      const tFee = Number(document.getElementById('sepLabFeeInp')?.value || 0);
+      if (!tName || tFee <= 0) {
+        alert('Select or enter a Lab Test Name and Fee (Rs.) first, then click "+ Add Test to List".');
+        return;
+      }
+      window.multiLabCart.push({ name: tName, fee: tFee });
+      document.getElementById('sepLabTestName').value = '';
+      document.getElementById('sepLabFeeInp').value = '';
+      document.getElementById('sepLabTestName').focus();
+      renderMultiLabCartBar();
+    };
+
+    window.removeMultiLabItem = function(idx) {
+      window.multiLabCart.splice(idx, 1);
+      renderMultiLabCartBar();
+    };
+
+    window.renderMultiLabCartBar = function() {
+      const bar = document.getElementById('multiLabCartBar');
+      if (!bar) return;
+      if (window.multiLabCart.length === 0) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      const total = window.multiLabCart.reduce((s, x) => s + Number(x.fee || 0), 0);
+      bar.style.display = 'block';
+      bar.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:5px;">
+          <b style="font-size:12px; color:#15803d;">🧪 Added Tests for This Patient (${window.multiLabCart.length}):</b>
+          <b style="font-size:13px; color:#15803d;">Total Bill: Rs. ${total.toLocaleString()}</b>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${window.multiLabCart.map((it, i) => `
+            <span style="background:#ffffff; border:1px solid #86efac; padding:3px 9px; border-radius:99px; font-size:11.5px; font-weight:700; color:#0f172a;">
+              ${it.name} (Rs.${it.fee})
+              <b onclick="removeMultiLabItem(${i})" style="color:#dc2626; cursor:pointer; margin-left:5px;">✖</b>
+            </span>
+          `).join('')}
+        </div>
+      `;
+    };
+
+    // Override Save & Print Lab Slip so it saves ALL added tests + any typed test in input box together
+    window.saveAndPrintSeparateLab = function() {
+      const name = (document.getElementById('sepLabPatName')?.value || '').trim();
+      const age = (document.getElementById('sepLabPatAge')?.value || '-').trim();
+      const doctor = document.getElementById('sepLabDoctorSel')?.value || 'Self / OPD';
+
+      const curTest = (document.getElementById('sepLabTestName')?.value || '').trim();
+      const curFee = Number(document.getElementById('sepLabFeeInp')?.value || 0);
+      if (curTest && curFee > 0) {
+        window.multiLabCart.push({ name: curTest, fee: curFee });
+      }
+
+      if (!name || window.multiLabCart.length === 0) {
+        alert('Please enter Patient Name and at least one Lab Test with Fee (Rs.).');
+        return;
+      }
+
+      const itemsSnapshot = [...window.multiLabCart];
+      const totalAmt = itemsSnapshot.reduce((s, x) => s + Number(x.fee || 0), 0);
+      const combinedNames = itemsSnapshot.map(x => `${x.name} (Rs.${x.fee})`).join(', ');
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const rec = {
+        id: Date.now(),
+        date: todayStr,
+        name: name,
+        age: age,
+        testName: combinedNames,
+        itemsList: itemsSnapshot,
+        doctor: doctor,
+        amount: totalAmt
+      };
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_lab_walkin_sales') || '[]'); } catch (e) { list = []; }
+      list.unshift(rec);
+      window.walkInLabSales = list;
+      localStorage.setItem('dh_lab_walkin_sales', JSON.stringify(list));
+
+      window.multiLabCart = [];
+      renderMultiLabCartBar();
+      ['sepLabPatName', 'sepLabPatAge', 'sepLabTestName', 'sepLabFeeInp'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+
+      if (typeof renderSeparateLabTable === 'function') renderSeparateLabTable();
+      printMultiItem80mmSlip('LABORATORY TEST', 'LB-' + String(rec.id).slice(-4), name, age, doctor, itemsSnapshot, totalAmt);
+    };
+
+    // =========================================================
+    // 2. MULTI-XRAY / SCAN BUILDER INSIDE X-RAY WALK-IN CARD
+    // =========================================================
+    const xrayCard = document.getElementById('dedicatedXrayWalkInCard');
+    if (xrayCard && !document.getElementById('multiXrayCartBar')) {
+      const saveXBtn = xrayCard.querySelector('button[onclick*="saveAndPrintSeparateXray"]');
+      if (saveXBtn) {
+        const addMoreXBtn = document.createElement('button');
+        addMoreXBtn.type = 'button';
+        addMoreXBtn.textContent = '➕ Add X-Ray to List';
+        addMoreXBtn.style.cssText = 'background:#4f46e5; color:white; border:none; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;';
+        addMoreXBtn.onclick = function() { addCurrentXrayToCart(); };
+        saveXBtn.parentElement.insertBefore(addMoreXBtn, saveXBtn);
+      }
+
+      const xBar = document.createElement('div');
+      xBar.id = 'multiXrayCartBar';
+      xBar.style.cssText = 'margin-bottom:10px; padding:8px 10px; border-radius:9px; background:#eff6ff; border:1px dashed #93c5fd; display:none;';
+      const tableWrap = xrayCard.querySelector('div[style*="overflow-x:auto"]');
+      if (tableWrap) xrayCard.insertBefore(xBar, tableWrap);
+    }
+
+    window.addCurrentXrayToCart = function() {
+      const vName = (document.getElementById('sepXrayViewName')?.value || '').trim();
+      const vFee = Number(document.getElementById('sepXrayFeeInp')?.value || 0);
+      if (!vName || vFee <= 0) {
+        alert('Select or enter an X-Ray / Ultrasound View and Fee (Rs.) first, then click "+ Add X-Ray to List".');
+        return;
+      }
+      window.multiXrayCart.push({ name: vName, fee: vFee });
+      document.getElementById('sepXrayViewName').value = '';
+      document.getElementById('sepXrayFeeInp').value = '';
+      document.getElementById('sepXrayViewName').focus();
+      renderMultiXrayCartBar();
+    };
+
+    window.removeMultiXrayItem = function(idx) {
+      window.multiXrayCart.splice(idx, 1);
+      renderMultiXrayCartBar();
+    };
+
+    window.renderMultiXrayCartBar = function() {
+      const bar = document.getElementById('multiXrayCartBar');
+      if (!bar) return;
+      if (window.multiXrayCart.length === 0) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      const total = window.multiXrayCart.reduce((s, x) => s + Number(x.fee || 0), 0);
+      bar.style.display = 'block';
+      bar.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:5px;">
+          <b style="font-size:12px; color:#1e40af;">🩻 Added X-Rays / Scans for This Patient (${window.multiXrayCart.length}):</b>
+          <b style="font-size:13px; color:#1e40af;">Total Bill: Rs. ${total.toLocaleString()}</b>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${window.multiXrayCart.map((it, i) => `
+            <span style="background:#ffffff; border:1px solid #93c5fd; padding:3px 9px; border-radius:99px; font-size:11.5px; font-weight:700; color:#0f172a;">
+              ${it.name} (Rs.${it.fee})
+              <b onclick="removeMultiXrayItem(${i})" style="color:#dc2626; cursor:pointer; margin-left:5px;">✖</b>
+            </span>
+          `).join('')}
+        </div>
+      `;
+    };
+
+    window.saveAndPrintSeparateXray = function() {
+      const name = (document.getElementById('sepXrayPatName')?.value || '').trim();
+      const age = (document.getElementById('sepXrayPatAge')?.value || '-').trim();
+      const doctor = document.getElementById('sepXrayDoctorSel')?.value || 'Self / OPD';
+
+      const curView = (document.getElementById('sepXrayViewName')?.value || '').trim();
+      const curFee = Number(document.getElementById('sepXrayFeeInp')?.value || 0);
+      if (curView && curFee > 0) {
+        window.multiXrayCart.push({ name: curView, fee: curFee });
+      }
+
+      if (!name || window.multiXrayCart.length === 0) {
+        alert('Please enter Patient Name and at least one X-Ray / Ultrasound View with Fee (Rs.).');
+        return;
+      }
+
+      const itemsSnapshot = [...window.multiXrayCart];
+      const totalAmt = itemsSnapshot.reduce((s, x) => s + Number(x.fee || 0), 0);
+      const combinedViews = itemsSnapshot.map(x => `${x.name} (Rs.${x.fee})`).join(', ');
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      const rec = {
+        id: Date.now(),
+        date: todayStr,
+        name: name,
+        age: age,
+        view: combinedViews,
+        itemsList: itemsSnapshot,
+        doctor: doctor,
+        amount: totalAmt
+      };
+
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]'); } catch (e) { list = []; }
+      list.unshift(rec);
+      window.walkInXraySales = list;
+      localStorage.setItem('dh_xray_sales', JSON.stringify(list));
+
+      window.multiXrayCart = [];
+      renderMultiXrayCartBar();
+      ['sepXrayPatName', 'sepXrayPatAge', 'sepXrayViewName', 'sepXrayFeeInp'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+
+      if (typeof renderSeparateXrayTable === 'function') renderSeparateXrayTable();
+      if (typeof renderXrayPaymentLedger === 'function') renderXrayPaymentLedger();
+      printMultiItem80mmSlip('X-RAY / ULTRASOUND', 'XR-' + String(rec.id).slice(-4), name, age, doctor, itemsSnapshot, totalAmt);
+    };
+  })();
+</script>
 </html>
