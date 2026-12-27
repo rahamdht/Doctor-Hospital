@@ -22671,4 +22671,209 @@
     renderHospitalExpensesTable();
   })();
 </script>
+<!-- ====== MASTER HEAD-WISE INCOME (OT, ROOM PRIVATE/SEHAT, LAB, XRAY) VS EXPENSES = CASH IN HAND ====== -->
+<script>
+  (function() {
+    const expHub = document.getElementById('dhtCompleteExpenseHub');
+    if (!expHub || document.getElementById('masterCashBalanceSheetCard')) return;
+
+    const sheetCard = document.createElement('div');
+    sheetCard.id = 'masterCashBalanceSheetCard';
+    sheetCard.className = 'card';
+    sheetCard.style.marginTop = '14px';
+    sheetCard.style.borderTop = '4px solid #16a34a';
+    sheetCard.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; color:#15803d;">🏦 Complete Hospital Cash & Head-Wise Balance Sheet (Income − Expenses = Cash in Hand)</h3>
+          <small style="color:#64748b;">Separate breakdown of OT, Room (Private vs Sehat Card), Lab, X-Ray, Surgeon & Pharmacy minus Expenses</small>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="cashSheetPeriodSel" onchange="renderMasterCashBalanceSheet()" style="padding:6px 10px; border-radius:8px; font-size:12px; font-weight:800;">
+            <option value="TODAY">📅 Today's Cash Summary</option>
+            <option value="MONTH">🗓️ This Month Summary</option>
+            <option value="YEAR">📆 This Year Summary</option>
+            <option value="ALL">🌐 All-Time Complete Summary</option>
+          </select>
+          <button type="button" onclick="printMasterCashBalanceSheet()" style="background:#0f172a; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">🖨️ Print Balance Sheet</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>Income / Expense Head (Department)</th>
+              <th>Private Patients (Cash)</th>
+              <th>Sehat Card Patients</th>
+              <th>Total Amount (Rs.)</th>
+            </tr>
+          </thead>
+          <tbody id="masterCashBalanceBody"></tbody>
+        </table>
+      </div>
+    `;
+
+    expHub.appendChild(sheetCard);
+
+    window.renderMasterCashBalanceSheet = function() {
+      const tbody = document.getElementById('masterCashBalanceBody');
+      if (!tbody) return;
+
+      const period = document.getElementById('cashSheetPeriodSel')?.value || 'TODAY';
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const monthStr = todayStr.slice(0, 7);
+      const yearStr = todayStr.slice(0, 4);
+
+      const matchDate = (d) => {
+        if (!d) return period === 'ALL';
+        if (period === 'TODAY') return d === todayStr;
+        if (period === 'MONTH') return d.startsWith(monthStr);
+        if (period === 'YEAR') return d.startsWith(yearStr);
+        return true;
+      };
+
+      const pats = JSON.parse(localStorage.getItem('dh_patients') || '[]').filter(p => matchDate(p.date));
+      const labWalk = JSON.parse(localStorage.getItem('dh_lab_walkin_sales') || '[]').filter(x => matchDate(x.date));
+      const xrayWalk = JSON.parse(localStorage.getItem('dh_xray_sales') || '[]').filter(x => matchDate(x.date));
+      const pharmSales = JSON.parse(localStorage.getItem('dh_pharm_sales') || '[]').filter(x => matchDate(x.date));
+      const expenses = JSON.parse(localStorage.getItem('dh_hospital_expenses') || '[]').filter(x => matchDate(x.date));
+
+      let otPriv = 0, otSehat = 0;
+      let roomPriv = 0, roomSehat = 0;
+      let labIpdPriv = 0, labIpdSehat = 0;
+      let xrayIpdPriv = 0, xrayIpdSehat = 0;
+      let surgPriv = 0, surgSehat = 0;
+      let totalDiscounts = 0;
+
+      pats.forEach(p => {
+        const isSehat = String(p.category || '').toLowerCase().includes('sehat');
+        const bd = p.billBreakdown || {};
+        const ot = Number(bd.ot || 0) + Number(bd.otAssist || 0);
+        const rm = Number(bd.room || p.roomCharges || 0);
+        const lb = Number(bd.lab || p.labCharges || 0);
+        const xr = Number(bd.xray || p.xrayCharges || 0);
+        const sg = Number(bd.surgeon || 0) + Number(bd.anesthesia || 0);
+        const disc = Number(bd.discount || p.discount || 0);
+
+        totalDiscounts += disc;
+        if (isSehat) {
+          otSehat += ot;
+          roomSehat += rm;
+          labIpdSehat += lb;
+          xrayIpdSehat += xr;
+          surgSehat += (sg > 0 ? sg : Number(p.fee || 0));
+        } else {
+          otPriv += ot;
+          roomPriv += rm;
+          labIpdPriv += lb;
+          xrayIpdPriv += xr;
+          surgPriv += (sg > 0 ? sg : Number(p.fee || 0));
+        }
+      });
+
+      const labOpdCash = labWalk.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const xrayOpdCash = xrayWalk.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const pharmCash = pharmSales.reduce((s, x) => s + Number(x.total || 0), 0);
+      const totalExpenses = expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+
+      const totalLab = labIpdPriv + labOpdCash + labIpdSehat;
+      const totalXray = xrayIpdPriv + xrayOpdCash + xrayIpdSehat;
+      const totalOT = otPriv + otSehat;
+      const totalRoom = roomPriv + roomSehat;
+      const totalSurg = surgPriv + surgSehat;
+
+      const grossIncome = Math.max(0, (totalOT + totalRoom + totalLab + totalXray + totalSurg + pharmCash) - totalDiscounts);
+      const totalCashReceived = Math.max(0, (otPriv + roomPriv + labIpdPriv + labOpdCash + xrayIpdPriv + xrayOpdCash + surgPriv + pharmCash) - totalDiscounts);
+      const netCashInHand = totalCashReceived - totalExpenses;
+      const netOverallProfit = grossIncome - totalExpenses;
+
+      tbody.innerHTML = `
+        <tr>
+          <td><b>🔪 Operation Theater (OT & Assist) Charges</b></td>
+          <td>Rs. ${otPriv.toLocaleString()}</td>
+          <td>Rs. ${otSehat.toLocaleString()}</td>
+          <td><b>Rs. ${totalOT.toLocaleString()}</b></td>
+        </tr>
+        <tr>
+          <td><b>🛏️ Room & Ward Charges (Private vs Sehat Card)</b></td>
+          <td>Rs. ${roomPriv.toLocaleString()}</td>
+          <td>Rs. ${roomSehat.toLocaleString()}</td>
+          <td><b>Rs. ${totalRoom.toLocaleString()}</b></td>
+        </tr>
+        <tr>
+          <td><b>🧪 Laboratory Charges (IPD + OPD Walk-In)</b></td>
+          <td>Rs. ${(labIpdPriv + labOpdCash).toLocaleString()}</td>
+          <td>Rs. ${labIpdSehat.toLocaleString()}</td>
+          <td><b>Rs. ${totalLab.toLocaleString()}</b></td>
+        </tr>
+        <tr>
+          <td><b>🩻 X-Ray & Ultrasound Charges (IPD + OPD Walk-In)</b></td>
+          <td>Rs. ${(xrayIpdPriv + xrayOpdCash).toLocaleString()}</td>
+          <td>Rs. ${xrayIpdSehat.toLocaleString()}</td>
+          <td><b>Rs. ${totalXray.toLocaleString()}</b></td>
+        </tr>
+        <tr>
+          <td><b>🩺 Consultant Surgeon & Anesthesia Fees</b></td>
+          <td>Rs. ${surgPriv.toLocaleString()}</td>
+          <td>Rs. ${surgSehat.toLocaleString()}</td>
+          <td><b>Rs. ${totalSurg.toLocaleString()}</b></td>
+        </tr>
+        <tr>
+          <td><b>💊 Pharmacy & Medical Store Sales</b></td>
+          <td>Rs. ${pharmCash.toLocaleString()}</td>
+          <td>Rs. 0</td>
+          <td><b>Rs. ${pharmCash.toLocaleString()}</b></td>
+        </tr>
+        <tr>
+          <td><b>🏷️ Less: Patient Discounts Given</b></td>
+          <td colspan="2" style="color:#b45309;">Deducted from Gross Bill</td>
+          <td style="color:#b45309;"><b>- Rs. ${totalDiscounts.toLocaleString()}</b></td>
+        </tr>
+        <tr style="background:#eff6ff;">
+          <td><b>💰 TOTAL HOSPITAL INCOME (Kul Aamdani)</b></td>
+          <td><b>Cash: Rs. ${totalCashReceived.toLocaleString()}</b></td>
+          <td><b>Sehat Card: Rs. ${(otSehat + roomSehat + labIpdSehat + xrayIpdSehat + surgSehat).toLocaleString()}</b></td>
+          <td><b style="color:#1d4ed8; font-size:14px;">Rs. ${grossIncome.toLocaleString()}</b></td>
+        </tr>
+        <tr style="background:#fef2f2;">
+          <td><b>💸 LESS: TOTAL HOSPITAL EXPENSES (Kul Kharche)</b></td>
+          <td colspan="2" style="color:#b91c1c;">${expenses.length} Expense Vouchers</td>
+          <td><b style="color:#dc2626; font-size:14px;">- Rs. ${totalExpenses.toLocaleString()}</b></td>
+        </tr>
+        <tr style="background:#dcfce7;">
+          <td><b>🏦 NET CASH IN HAND / REMAINING BALANCE (Baqi Cash)</b></td>
+          <td><b>Cash In Hand: Rs. ${netCashInHand.toLocaleString()}</b></td>
+          <td><b>Total Net Profit: Rs. ${netOverallProfit.toLocaleString()}</b></td>
+          <td><b style="color:#15803d; font-size:15px;">Rs. ${netCashInHand.toLocaleString()}</b></td>
+        </tr>
+      `;
+    };
+
+    window.printMasterCashBalanceSheet = function() {
+      const tableHtml = document.getElementById('masterCashBalanceSheetCard')?.querySelector('table')?.outerHTML || '';
+      const periodLabel = document.getElementById('cashSheetPeriodSel')?.options[document.getElementById('cashSheetPeriodSel').selectedIndex]?.text || 'Summary';
+      const w = window.open('', '_blank');
+      w.document.write(`
+        <html><head><title>DHT Cash & Head-Wise Balance Sheet</title>
+        <style>@page{size:A4;margin:12mm;}body{font-family:Arial;}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;}</style></head>
+        <body>
+          <h2 style="text-align:center;margin:0;">DOCTORS HOSPITAL TIMERGARA</h2>
+          <p style="text-align:center;margin:4px 0;"><b>Head-Wise Income, Expenses & Cash-in-Hand Statement (${periodLabel})</b></p>
+          ${tableHtml}
+          <script>window.onload=function(){window.print();}<\/script>
+        </body></html>
+      `);
+      w.document.close();
+    };
+
+    const prevRenderExp = window.renderHospitalExpensesTable;
+    window.renderHospitalExpensesTable = function() {
+      if (prevRenderExp) prevRenderExp();
+      renderMasterCashBalanceSheet();
+    };
+
+    renderMasterCashBalanceSheet();
+  })();
+</script>
 </html>
