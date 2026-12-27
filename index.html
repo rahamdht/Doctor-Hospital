@@ -22876,4 +22876,401 @@
     renderMasterCashBalanceSheet();
   })();
 </script>
+<!-- ====== HOSPITAL 25+ CLINICS & MONTHLY DOCTOR RENT TRACKER (PAID ✅ / PENDING ❌ + MS WORD) ====== -->
+<script>
+  (function() {
+    const CLINICS_KEY = 'dh_hospital_clinics_list';
+    const RENT_LOG_KEY = 'dh_clinic_rent_payments';
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const CLINIC_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/clinicsRentVault.json`
+      : `${FB_BASE}/hospitals/${tenantId}/clinicsRentVault.json`;
+
+    const mainContainer = document.querySelector('.main, .content, .main-content') || document.body;
+    const sidebar = document.querySelector('.sidebar');
+    if (!mainContainer || document.getElementById('clinicsRentSection')) return;
+
+    // 1. Add "🏢 Clinics Rent" Tab in Left Sidebar
+    if (sidebar && !document.getElementById('navClinicsRent')) {
+      const nav = document.createElement('div');
+      nav.id = 'navClinicsRent';
+      nav.className = 'nav-item';
+      nav.innerHTML = '🏢 Clinics Rent';
+      nav.onclick = function() {
+        if (typeof switchTab === 'function') switchTab('clinicsRentSection', nav);
+        renderClinicsRentBoard();
+      };
+      const expNav = document.getElementById('navHospitalExpenses');
+      if (expNav) expNav.insertAdjacentElement('afterend', nav);
+      else sidebar.appendChild(nav);
+    }
+
+    // 2. Create Dedicated Clinics Rent Section
+    const sec = document.createElement('div');
+    sec.id = 'clinicsRentSection';
+    sec.className = 'section';
+    sec.innerHTML = `
+      <div class="hy-dept-banner">
+        <div>
+          <h4>🏢 Hospital Clinics & Monthly Doctor Rent Register (25+ Clinics)</h4>
+          <small>Assign Doctors to Clinics #1–25+, add Extra Clinics, track Paid ✅ / Pending ❌ rent & export MS Word</small>
+        </div>
+        <span class="hy-mode-pill">☁️ CLOUD + LAN SYNCED</span>
+      </div>
+
+      <div class="card" style="border-top:4px solid #0284c7;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label style="font-size:12.5px; font-weight:800;">🗓️ Select Rent Month:</label>
+            <input type="month" id="clinicRentMonthPicker" onchange="renderClinicsRentBoard()" style="padding:6px 10px; border-radius:8px; font-size:13px; font-weight:800;">
+            <select id="clinicStatusFilter" onchange="renderClinicsRentBoard()" style="padding:6px 10px; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="ALL">All Clinics</option>
+              <option value="PAID">✅ Paid Only</option>
+              <option value="PENDING">❌ Pending Only</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:7px; flex-wrap:wrap;">
+            <button type="button" onclick="printClinicsRentA4()" style="background:#0f172a; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">🖨️ Print A4</button>
+            <button type="button" onclick="exportClinicsRentWord()" style="background:#2563eb; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">📝 Export MS Word (.doc)</button>
+          </div>
+        </div>
+
+        <!-- Live KPI Summary -->
+        <div class="dept-kpi-row" style="margin-bottom:14px;">
+          <div class="dept-kpi-box" style="border-left:4px solid #0284c7;">
+            <span>🏢 Total Clinics</span>
+            <h4 id="clTotalCountTxt" style="color:#0369a1;">25</h4>
+            <small>Active Hospital Clinics</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #16a34a;">
+            <span>✅ Paid Clinics</span>
+            <h4 id="clPaidCountTxt" style="color:#15803d;">0</h4>
+            <small id="clPaidAmtTxt">Collected: Rs. 0</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #dc2626;">
+            <span>❌ Pending Clinics</span>
+            <h4 id="clPendingCountTxt" style="color:#dc2626;">25</h4>
+            <small id="clPendingAmtTxt">Remaining: Rs. 0</small>
+          </div>
+          <div class="dept-kpi-box" style="border-left:4px solid #635bff;">
+            <span>💰 Total Expected Rent</span>
+            <h4 id="clExpectedAmtTxt" style="color:#4338ca;">Rs. 0</h4>
+            <small>Monthly Clinic Target</small>
+          </div>
+        </div>
+
+        <!-- Add Extra Clinic / Assign Doctor Form -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; padding:11px; border-radius:10px; border:1px solid #bae6fd; margin-bottom:12px;">
+          <input type="text" id="newClinicNumInp" placeholder="Clinic No (e.g. Clinic #26) *" style="padding:7px 9px; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <input type="text" id="newClinicDocInp" list="clinicDocsDatalist" placeholder="Doctor Name (e.g. Dr. Zia) *" style="padding:7px 9px; border-radius:8px; font-size:12.5px; font-weight:700;">
+          <datalist id="clinicDocsDatalist"></datalist>
+          <input type="text" id="newClinicDeptInp" placeholder="Specialty (e.g. Ortho / Gynae)" style="padding:7px 9px; border-radius:8px; font-size:12.5px;">
+          <input type="number" id="newClinicRentInp" min="0" placeholder="Monthly Rent (Rs.) *" style="padding:7px 9px; border-radius:8px; font-size:12.5px; font-weight:800;">
+          <button type="button" onclick="addOrUpdateHospitalClinic()" style="background:#0284c7; color:white; border:none; padding:8px 12px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">➕ Add / Update Clinic</button>
+        </div>
+
+        <div style="overflow-x:auto; max-height:460px;">
+          <table style="font-size:12.5px;">
+            <thead>
+              <tr>
+                <th>Clinic #</th>
+                <th>Assigned Doctor Name</th>
+                <th>Specialty</th>
+                <th>Monthly Rent (Rs.)</th>
+                <th>Rent Status</th>
+                <th>Action (Collect / Edit / Slip)</th>
+              </tr>
+            </thead>
+            <tbody id="clinicsRentTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    mainContainer.appendChild(sec);
+
+    // Default current month YYYY-MM
+    const monthPicker = document.getElementById('clinicRentMonthPicker');
+    if (monthPicker) monthPicker.value = new Date().toISOString().slice(0, 7);
+
+    function getClinicsList() {
+      let list = null;
+      try { list = JSON.parse(localStorage.getItem(CLINICS_KEY) || 'null'); } catch (e) {}
+      if (!Array.isArray(list) || list.length === 0) {
+        list = [];
+        for (let i = 1; i <= 25; i++) {
+          list.push({
+            id: 'CL-' + i,
+            clinicNo: 'Clinic #' + i,
+            doctor: '',
+            specialty: 'Consultant OPD',
+            rent: 15000
+          });
+        }
+        localStorage.setItem(CLINICS_KEY, JSON.stringify(list));
+      }
+      return list;
+    }
+
+    function getRentPaymentsMap() {
+      try { return JSON.parse(localStorage.getItem(RENT_LOG_KEY) || '{}'); } catch (e) { return {}; }
+    }
+
+    function syncClinicsToCloud() {
+      const payload = {
+        clinics: getClinicsList(),
+        payments: getRentPaymentsMap(),
+        updatedAt: Date.now()
+      };
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', CLINIC_CLOUD_URL, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(payload));
+    }
+
+    window.addOrUpdateHospitalClinic = function() {
+      const cNo = (document.getElementById('newClinicNumInp')?.value || '').trim();
+      const doc = (document.getElementById('newClinicDocInp')?.value || '').trim();
+      const spec = (document.getElementById('newClinicDeptInp')?.value || 'Consultant OPD').trim();
+      const rent = Number(document.getElementById('newClinicRentInp')?.value || 0);
+
+      if (!cNo) {
+        alert('Please enter Clinic Number (e.g. Clinic #1 or Clinic #26).');
+        return;
+      }
+
+      const list = getClinicsList();
+      const existing = list.find(c => c.clinicNo.toLowerCase() === cNo.toLowerCase());
+      if (existing) {
+        existing.doctor = doc;
+        existing.specialty = spec;
+        if (rent > 0) existing.rent = rent;
+      } else {
+        list.push({
+          id: 'CL-' + Date.now(),
+          clinicNo: cNo,
+          doctor: doc,
+          specialty: spec,
+          rent: rent || 15000
+        });
+      }
+
+      localStorage.setItem(CLINICS_KEY, JSON.stringify(list));
+      syncClinicsToCloud();
+      ['newClinicNumInp', 'newClinicDocInp', 'newClinicDeptInp', 'newClinicRentInp'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+      renderClinicsRentBoard();
+    };
+
+    window.editClinicInline = function(clinicId) {
+      const list = getClinicsList();
+      const c = list.find(x => x.id === clinicId);
+      if (!c) return;
+      const newDoc = prompt(`Enter Doctor Name for ${c.clinicNo}:`, c.doctor || '');
+      if (newDoc === null) return;
+      const newRent = prompt(`Enter Monthly Rent (Rs.) for ${c.clinicNo}:`, String(c.rent || 15000));
+      if (newRent === null) return;
+
+      c.doctor = newDoc.trim();
+      c.rent = Number(newRent) || 0;
+      localStorage.setItem(CLINICS_KEY, JSON.stringify(list));
+      syncClinicsToCloud();
+      renderClinicsRentBoard();
+    };
+
+    window.toggleClinicRentPaid = function(clinicId, printSlip) {
+      const monthKey = document.getElementById('clinicRentMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const list = getClinicsList();
+      const c = list.find(x => x.id === clinicId);
+      if (!c) return;
+
+      const payMap = getRentPaymentsMap();
+      if (!payMap[monthKey]) payMap[monthKey] = {};
+
+      if (payMap[monthKey][clinicId] && !printSlip) {
+        if (!confirm(`Mark ${c.clinicNo} (${c.doctor || 'Unassigned'}) as PENDING ❌ for ${monthKey}?`)) return;
+        delete payMap[monthKey][clinicId];
+      } else {
+        payMap[monthKey][clinicId] = {
+          paid: true,
+          paidDate: new Date().toISOString().slice(0, 10),
+          amount: Number(c.rent || 0),
+          doctor: c.doctor || 'Doctor'
+        };
+      }
+
+      localStorage.setItem(RENT_LOG_KEY, JSON.stringify(payMap));
+      syncClinicsToCloud();
+      renderClinicsRentBoard();
+
+      if (payMap[monthKey][clinicId] && printSlip) {
+        print80mmClinicRentReceipt(c, monthKey, payMap[monthKey][clinicId].paidDate);
+      }
+    };
+
+    window.print80mmClinicRentReceipt = function(c, monthKey, paidDate) {
+      const w = window.open('', '_blank');
+      if (!w) return;
+      w.document.write(`
+        <html><head><title>Clinic Rent Receipt</title>
+        <style>@page{margin:2mm;size:80mm auto;}body{font-family:'Courier New',monospace;width:74mm;margin:0 auto;padding:4px;font-size:12px;}</style></head>
+        <body>
+          <div style="text-align:center;border-bottom:1.5px dashed #000;padding-bottom:5px;margin-bottom:5px;">
+            <b style="font-size:15px;">DOCTORS HOSPITAL TIMERGARA</b><br>
+            <b style="font-size:13px;">CLINIC RENT RECEIPT</b>
+          </div>
+          <div><b>Clinic:</b> ${c.clinicNo}</div>
+          <div><b>Doctor:</b> ${c.doctor || '-'}</div>
+          <div><b>Rent Month:</b> ${monthKey}</div>
+          <div><b>Paid Date:</b> ${paidDate}</div>
+          <div style="border-top:1.5px dashed #000;margin-top:6px;padding-top:6px;text-align:right;font-size:14px;">
+            <b>RENT RECEIVED: Rs. ${Number(c.rent || 0).toLocaleString()}</b>
+          </div>
+          <div style="text-align:center;font-size:10px;margin-top:10px;">Status: PAID ✅ • Thank You</div>
+          <script>window.onload=function(){window.print();}<\/script>
+        </body></html>
+      `);
+      w.document.close();
+    };
+
+    window.renderClinicsRentBoard = function() {
+      const dl = document.getElementById('clinicDocsDatalist');
+      if (dl) {
+        const docs = JSON.parse(localStorage.getItem('dh_doctors') || '[]');
+        dl.innerHTML = docs.map(d => `<option value="Dr. ${String(d.name || d).replace(/^Dr\.?\s*/i, '').trim()}">`).join('');
+      }
+
+      const list = getClinicsList();
+      const payMap = getRentPaymentsMap();
+      const monthKey = document.getElementById('clinicRentMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const statusFilter = document.getElementById('clinicStatusFilter')?.value || 'ALL';
+      const monthPayments = payMap[monthKey] || {};
+
+      let paidCnt = 0, pendingCnt = 0, paidAmt = 0, pendingAmt = 0, totalExpected = 0;
+
+      list.forEach(c => {
+        const r = Number(c.rent || 0);
+        totalExpected += r;
+        if (monthPayments[c.id]) {
+          paidCnt++;
+          paidAmt += r;
+        } else {
+          pendingCnt++;
+          pendingAmt += r;
+        }
+      });
+
+      document.getElementById('clTotalCountTxt').textContent = String(list.length);
+      document.getElementById('clPaidCountTxt').textContent = `${paidCnt} ✅`;
+      document.getElementById('clPaidAmtTxt').textContent = `Collected: Rs. ${paidAmt.toLocaleString()}`;
+      document.getElementById('clPendingCountTxt').textContent = `${pendingCnt} ❌`;
+      document.getElementById('clPendingAmtTxt').textContent = `Remaining: Rs. ${pendingAmt.toLocaleString()}`;
+      document.getElementById('clExpectedAmtTxt').textContent = `Rs. ${totalExpected.toLocaleString()}`;
+
+      const tbody = document.getElementById('clinicsRentTableBody');
+      if (!tbody) return;
+
+      const filtered = list.filter(c => {
+        const isPaid = !!monthPayments[c.id];
+        if (statusFilter === 'PAID' && !isPaid) return false;
+        if (statusFilter === 'PENDING' && isPaid) return false;
+        return true;
+      });
+
+      tbody.innerHTML = filtered.map(c => {
+        const pInfo = monthPayments[c.id];
+        const statusHtml = pInfo
+          ? `<span class="pill pill-green" style="font-size:12px;">✅ Paid (${pInfo.paidDate})</span>`
+          : `<span class="pill" style="background:#fee2e2; color:#dc2626; font-size:12px; font-weight:800;">❌ Pending</span>`;
+
+        const actionBtn = pInfo
+          ? `<button type="button" onclick="toggleClinicRentPaid('${c.id}', false)" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">↩️ Undo</button> <button type="button" onclick="print80mmClinicRentReceipt(${JSON.stringify(c).replace(/'/g, '&#39;')}, '${monthKey}', '${pInfo.paidDate}')" style="background:#0f172a; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-left:3px;">🖨️ Slip</button>`
+          : `<button type="button" onclick="toggleClinicRentPaid('${c.id}', true)" style="background:#16a34a; color:white; border:none; padding:5px 10px; border-radius:6px; font-size:11.5px; font-weight:800; cursor:pointer;">✅ Receive & Print</button>`;
+
+        return `
+          <tr>
+            <td><b>${c.clinicNo}</b></td>
+            <td><b>${c.doctor || '<span style="color:#94a3b8;">Vacant / Not Assigned</span>'}</b></td>
+            <td>${c.specialty || '-'}</td>
+            <td><b>Rs. ${Number(c.rent || 0).toLocaleString()}</b></td>
+            <td>${statusHtml}</td>
+            <td style="white-space:nowrap;">
+              ${actionBtn}
+              <button type="button" onclick="editClinicInline('${c.id}')" style="background:#2563eb; color:white; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; margin-left:4px;">✏️ Edit</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.exportClinicsRentWord = function() {
+      const list = getClinicsList();
+      const payMap = getRentPaymentsMap();
+      const monthKey = document.getElementById('clinicRentMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const monthPayments = payMap[monthKey] || {};
+
+      let paidTotal = 0, pendingTotal = 0;
+      const rows = list.map((c, i) => {
+        const pInfo = monthPayments[c.id];
+        const r = Number(c.rent || 0);
+        if (pInfo) paidTotal += r;
+        else pendingTotal += r;
+        const stTxt = pInfo ? `✅ PAID (${pInfo.paidDate})` : '❌ PENDING';
+        return `<tr><td>${i + 1}</td><td><b>${c.clinicNo}</b></td><td>${c.doctor || 'Vacant'}</td><td>${c.specialty || '-'}</td><td>Rs. ${r.toLocaleString()}</td><td><b>${stTxt}</b></td></tr>`;
+      }).join('');
+
+      const docHtml = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+        <head><meta charset='utf-8'><title>DHT Clinics Rent ${monthKey}</title></head>
+        <body style="font-family:Arial,sans-serif;">
+          <h2 style="text-align:center; margin-bottom:2px;">DOCTORS HOSPITAL TIMERGARA</h2>
+          <p style="text-align:center; margin-top:0;"><b>Monthly Clinics Rent & Doctor Status Report — Month: ${monthKey}</b></p>
+          <p><b>Collected Rent (✅ Paid):</b> Rs. ${paidTotal.toLocaleString()} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Remaining Rent (❌ Pending):</b> Rs. ${pendingTotal.toLocaleString()}</p>
+          <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12px;">
+            <tr style="background:#f1f5f9;"><th>#</th><th>Clinic #</th><th>Doctor Name</th><th>Specialty</th><th>Monthly Rent</th><th>Status</th></tr>
+            ${rows}
+          </table>
+        </body>
+        </html>
+      `;
+
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff', docHtml], { type: 'application/msword' }));
+      a.download = `DHT_Clinics_Rent_${monthKey}.doc`;
+      a.click();
+    };
+
+    window.printClinicsRentA4 = function() {
+      const monthKey = document.getElementById('clinicRentMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const tbl = document.getElementById('clinicsRentSection')?.querySelector('table')?.outerHTML || '';
+      const w = window.open('', '_blank');
+      w.document.write(`<html><head><title>Clinics Rent ${monthKey}</title><style>@page{size:A4;margin:12mm;}body{font-family:Arial;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:6px;}</style></head><body><h2 style="text-align:center;">DOCTORS HOSPITAL TIMERGARA — CLINICS RENT (${monthKey})</h2>${tbl}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    };
+
+    function pullClinicsFromCloud() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', CLINIC_CLOUD_URL + '?t=' + Date.now(), true);
+      xhr.timeout = 4500;
+      xhr.onloadend = function() {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            if (data && Array.isArray(data.clinics)) {
+              localStorage.setItem(CLINICS_KEY, JSON.stringify(data.clinics));
+              if (data.payments) localStorage.setItem(RENT_LOG_KEY, JSON.stringify(data.payments));
+              renderClinicsRentBoard();
+            }
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+
+    renderClinicsRentBoard();
+    setTimeout(pullClinicsFromCloud, 900);
+  })();
+</script>
 </html>
