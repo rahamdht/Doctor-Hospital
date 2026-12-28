@@ -23462,4 +23462,439 @@
     }, 900);
   })();
 </script>
+<!-- ====== ENTERPRISE HYBRID HR, DUTY ROSTER, AUTO LATE DEDUCTION & PAYROLL SLIPS (PART 1: UI) ====== -->
+<script>
+  (function() {
+    const attSec = document.getElementById('staffAttendanceSection');
+    if (!attSec || document.getElementById('enterpriseHybridHrPayrollHub')) return;
+
+    const hrHub = document.createElement('div');
+    hrHub.id = 'enterpriseHybridHrPayrollHub';
+    hrHub.style.marginBottom = '18px';
+    hrHub.innerHTML = `
+      <!-- 1. COMPLETE EMPLOYEE REGISTRATION & DUTY ROSTER CARD -->
+      <div class="card" style="border-top:4px solid #4f46e5; margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div>
+            <h4 style="margin:0; color:#3730a3;">🪪 Complete Staff HR Registration, Duty Shift Roster & Salary Setup</h4>
+            <small style="color:#64748b;">Register Staff with Father Name, CNIC, Blood Group, Shift Timing, Joining/Issue Dates & Monthly Salary</small>
+          </div>
+          <span id="hrTotalStaffBadge" style="background:#e0e7ff; color:#3730a3; padding:4px 11px; border-radius:99px; font-size:12px; font-weight:800;">Total Registered Staff: 0</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(155px, 1fr)); gap:8px; padding:12px; border-radius:11px; border:1px solid #c7d2fe; margin-bottom:10px;">
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Employee ID *</label>
+            <input type="text" id="hrEmpIdInp" placeholder="e.g. DHT-01" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:800; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Staff Full Name *</label>
+            <input type="text" id="hrNameInp" placeholder="e.g. Kamran Khan" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Father Name *</label>
+            <input type="text" id="hrFatherInp" placeholder="e.g. Haji Rehman" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">CNIC Number *</label>
+            <input type="text" id="hrCnicInp" placeholder="15302-1234567-1" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Blood Group *</label>
+            <select id="hrBloodSel" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="O+">O+ (Positive)</option>
+              <option value="O-">O- (Negative)</option>
+              <option value="A+">A+ (Positive)</option>
+              <option value="A-">A- (Negative)</option>
+              <option value="B+">B+ (Positive)</option>
+              <option value="B-">B- (Negative)</option>
+              <option value="AB+">AB+ (Positive)</option>
+              <option value="AB-">AB- (Negative)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Mobile / WhatsApp</label>
+            <input type="text" id="hrPhoneInp" placeholder="0300-1234567" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Date of Birth (DOB)</label>
+            <input type="date" id="hrDobInp" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Department *</label>
+            <select id="hrDeptSel" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="Reception / Admin">Reception / Admin</option>
+              <option value="Operation Theater (OT)">Operation Theater (OT)</option>
+              <option value="Nursing / Wards">Nursing / Wards</option>
+              <option value="Pharmacy">Pharmacy</option>
+              <option value="Laboratory">Laboratory</option>
+              <option value="X-Ray & Ultrasound">X-Ray & Ultrasound</option>
+              <option value="Emergency / OPD">Emergency / OPD</option>
+              <option value="Security / Housekeeping">Security / Housekeeping</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Designation *</label>
+            <input type="text" id="hrDesigInp" placeholder="e.g. OT Technician / Nurse" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Duty Shift & Timing *</label>
+            <select id="hrShiftSel" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:700;">
+              <option value="Morning (08:00 - 14:00)">🌅 Morning (08:00 AM - 02:00 PM)</option>
+              <option value="Evening (14:00 - 20:00)">🌇 Evening (02:00 PM - 08:00 PM)</option>
+              <option value="Night (20:00 - 08:00)">🌙 Night (08:00 PM - 08:00 AM)</option>
+              <option value="Full Day (08:00 - 20:00)">☀️ Full Day (08:00 AM - 08:00 PM)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Required Duty Hours/Day</label>
+            <input type="number" id="hrReqHoursInp" value="6" min="1" max="24" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:800; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Joining Date *</label>
+            <input type="date" id="hrJoinDateInp" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Card Issue Date</label>
+            <input type="date" id="hrIssueDateInp" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Monthly Basic Salary (Rs.) *</label>
+            <input type="number" id="hrSalaryInp" min="0" placeholder="e.g. 30000" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:800; box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Late Deduction (Rs. / Min)</label>
+            <input type="number" id="hrLateRateInp" value="5" min="0" placeholder="e.g. 5 Rs/min" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; font-weight:800; box-sizing:border-box;">
+          </div>
+          <div style="grid-column: span 2;">
+            <label style="font-size:11px; font-weight:700; display:block; margin-bottom:2px;">Employee Home Address *</label>
+            <input type="text" id="hrAddressInp" placeholder="Village / Mohalla, Tehsil Timergara, District Dir Lower" style="width:100%; padding:7px; border-radius:8px; font-size:12.5px; box-sizing:border-box;">
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button type="button" onclick="saveCompleteHrStaffProfile()" style="width:100%; background:#4f46e5; color:white; border:none; padding:8.5px 12px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">💾 Save Staff Profile</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MONTHLY DUTY ROSTER, AUTO LATE DEDUCTION & SALARY SLIP GENERATOR -->
+      <div class="card" style="border-top:4px solid #16a34a;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h4 style="margin:0; color:#15803d;">💰 Monthly Duty Summary, Auto Late Deduction & Salary Slips</h4>
+            <small style="color:#64748b;">Shows Duty Days, On-Time vs Late Duties, Off/Absent Days, Automatic Late Deduction & Printable Salary Slips</small>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="month" id="hrPayrollMonthPicker" onchange="renderHrMonthlyPayrollTable()" style="padding:6px 10px; border-radius:8px; font-size:12.5px; font-weight:800;">
+            <button type="button" onclick="printAllStaffSalarySlipsTogether()" style="background:#16a34a; color:white; border:none; padding:7px 13px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">🖨️ Print All Staff Salary Slips</button>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; max-height:380px;">
+          <table style="font-size:12px;">
+            <thead>
+              <tr>
+                <th>ID & Staff Details</th>
+                <th>Dept & Duty Shift</th>
+                <th>Monthly Salary</th>
+                <th>Duties (Total / On-Time / Late / Off)</th>
+                <th>Late Mins & Auto Deduction</th>
+                <th>Net Payable Salary</th>
+                <th>Salary Slip</th>
+              </tr>
+            </thead>
+            <tbody id="hrMonthlyPayrollBody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    attSec.insertAdjacentElement('afterbegin', hrHub);
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (document.getElementById('hrJoinDateInp')) document.getElementById('hrJoinDateInp').value = todayStr;
+    if (document.getElementById('hrIssueDateInp')) document.getElementById('hrIssueDateInp').value = todayStr;
+    if (document.getElementById('hrPayrollMonthPicker')) document.getElementById('hrPayrollMonthPicker').value = todayStr.slice(0, 7);
+  })();
+</script>
+<!-- ====== ENTERPRISE HYBRID HR, DUTY ROSTER, AUTO LATE DEDUCTION & PAYROLL SLIPS (PART 2: LOGIC) ====== -->
+<script>
+  (function() {
+    const HR_PROFILES_KEY = 'dh_emp_profiles';
+    const ATT_LOGS_KEY = 'dh_staff_attendance';
+
+    function getHrProfiles() {
+      try { return JSON.parse(localStorage.getItem(HR_PROFILES_KEY) || '[]'); } catch (e) { return []; }
+    }
+
+    function saveHrProfiles(list) {
+      window.employeeIdProfiles = list;
+      localStorage.setItem(HR_PROFILES_KEY, JSON.stringify(list));
+    }
+
+    // 1. Save Complete Staff HR Profile (Father Name, CNIC, Blood Group, DOB, Address, Shift, Salary)
+    window.saveCompleteHrStaffProfile = function() {
+      const empId = (document.getElementById('hrEmpIdInp')?.value || '').trim().toUpperCase();
+      const name = (document.getElementById('hrNameInp')?.value || '').trim();
+      const father = (document.getElementById('hrFatherInp')?.value || '').trim();
+      const cnic = (document.getElementById('hrCnicInp')?.value || '').trim();
+      const blood = document.getElementById('hrBloodSel')?.value || 'O+';
+      const phone = (document.getElementById('hrPhoneInp')?.value || '').trim();
+      const dob = document.getElementById('hrDobInp')?.value || '';
+      const dept = document.getElementById('hrDeptSel')?.value || 'General';
+      const desig = (document.getElementById('hrDesigInp')?.value || 'Staff').trim();
+      const shift = document.getElementById('hrShiftSel')?.value || 'Morning (08:00 - 14:00)';
+      const reqHours = Number(document.getElementById('hrReqHoursInp')?.value || 6);
+      const joinDate = document.getElementById('hrJoinDateInp')?.value || new Date().toISOString().slice(0, 10);
+      const issueDate = document.getElementById('hrIssueDateInp')?.value || joinDate;
+      const salary = Number(document.getElementById('hrSalaryInp')?.value || 0);
+      const lateRate = Number(document.getElementById('hrLateRateInp')?.value || 5);
+      const address = (document.getElementById('hrAddressInp')?.value || '').trim();
+
+      if (!empId || !name || salary <= 0) {
+        alert('Please enter Employee ID, Staff Full Name, and Monthly Basic Salary (Rs.).');
+        return;
+      }
+
+      const list = getHrProfiles();
+      const rec = {
+        empId, name, father, cnic, blood, phone, dob,
+        dept, desig, shift, reqHours, joinDate, issueDate,
+        salary, lateRate, address
+      };
+
+      const idx = list.findIndex(x => String(x.empId || '').toUpperCase() === empId);
+      if (idx >= 0) list[idx] = { ...list[idx], ...rec };
+      else list.unshift(rec);
+
+      saveHrProfiles(list);
+
+      ['hrEmpIdInp', 'hrNameInp', 'hrFatherInp', 'hrCnicInp', 'hrPhoneInp', 'hrDobInp', 'hrDesigInp', 'hrSalaryInp', 'hrAddressInp'].forEach(id => {
+        if (document.getElementById(id)) document.getElementById(id).value = '';
+      });
+
+      if (typeof renderEmployeeIdDirectory === 'function') renderEmployeeIdDirectory();
+      if (typeof refreshSecuGenEmpDropdown === 'function') refreshSecuGenEmpDropdown();
+      renderHrMonthlyPayrollTable();
+      alert(`✅ Complete HR Profile Saved!\nID: ${empId} • ${name} (S/O ${father || '-'})\nShift: ${shift} • Salary: Rs. ${salary.toLocaleString()}`);
+    };
+
+    // Helper: Parse shift start time in minutes from midnight (e.g. "08:00" -> 480)
+    function getShiftStartMinutes(shiftStr) {
+      const m = String(shiftStr || '').match(/(\d{1,2}):(\d{2})/);
+      if (!m) return 8 * 60;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function parseTimeToMinutes(timeStr) {
+      const s = String(timeStr || '').trim();
+      const m = s.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+      if (!m) return null;
+      let hh = parseInt(m[1], 10);
+      const mm = parseInt(m[2], 10);
+      const ap = (m[3] || '').toUpperCase();
+      if (ap === 'PM' && hh < 12) hh += 12;
+      if (ap === 'AM' && hh === 12) hh = 0;
+      return hh * 60 + mm;
+    }
+
+    // 2. Calculate Monthly Attendance, Late Minutes, Working Hours & Auto Salary Deduction per Employee
+    function computeEmployeeMonthlyPayroll(emp, monthKey) {
+      const logs = JSON.parse(localStorage.getItem(ATT_LOGS_KEY) || '[]');
+      const monthLogs = logs.filter(l => {
+        const d = String(l.date || '');
+        if (!d.startsWith(monthKey)) return false;
+        const idMatch = String(l.empId || '').toUpperCase() === String(emp.empId || '').toUpperCase();
+        const nameMatch = String(l.name || '').toLowerCase().includes(String(emp.name || '').toLowerCase());
+        return idMatch || nameMatch;
+      });
+
+      const shiftStartMins = getShiftStartMinutes(emp.shift);
+      let presentDays = 0;
+      let onTimeDays = 0;
+      let lateDays = 0;
+      let totalLateMins = 0;
+      let totalWorkedMins = 0;
+
+      monthLogs.forEach(l => {
+        if (l.status === 'Absent') return;
+        presentDays++;
+
+        const inMins = parseTimeToMinutes(l.inTime || (String(l.shift || '').match(/IN:\s*([0-9:]+\s*[APMapm]*)/)?.[1] || ''));
+        const outMins = parseTimeToMinutes(l.outTime || (String(l.shift || '').match(/OUT:\s*([0-9:]+\s*[APMapm]*)/)?.[1] || ''));
+
+        if (inMins !== null) {
+          // 10-minute grace period before counting late minutes
+          const diff = inMins - shiftStartMins;
+          if (diff > 10) {
+            lateDays++;
+            totalLateMins += diff;
+          } else {
+            onTimeDays++;
+          }
+        } else {
+          onTimeDays++;
+        }
+
+        if (inMins !== null && outMins !== null) {
+          let worked = outMins - inMins;
+          if (worked < 0) worked += 24 * 60; // Night shift wrap
+          totalWorkedMins += worked;
+        }
+      });
+
+      const [yr, mo] = monthKey.split('-').map(Number);
+      const daysInMonth = (yr && mo) ? new Date(yr, mo, 0).getDate() : 30;
+      const offDays = Math.max(0, daysInMonth - presentDays);
+
+      const basicSalary = Number(emp.salary || 0);
+      const lateRate = Number(emp.lateRate !== undefined ? emp.lateRate : 5);
+      const lateDeduction = Math.round(totalLateMins * lateRate);
+      const netPayable = Math.max(0, basicSalary - lateDeduction);
+      const workedHrsStr = `${Math.floor(totalWorkedMins / 60)}h ${totalWorkedMins % 60}m`;
+
+      return {
+        emp, monthKey, daysInMonth, presentDays, onTimeDays, lateDays, offDays,
+        totalLateMins, workedHrsStr, basicSalary, lateRate, lateDeduction, netPayable
+      };
+    }
+
+    // 3. Render Monthly Duty Summary & Auto Late Deduction Table
+    window.renderHrMonthlyPayrollTable = function() {
+      const profiles = getHrProfiles();
+      const badge = document.getElementById('hrTotalStaffBadge');
+      if (badge) badge.textContent = `Total Registered Staff: ${profiles.length}`;
+
+      const tbody = document.getElementById('hrMonthlyPayrollBody');
+      if (!tbody) return;
+
+      const monthKey = document.getElementById('hrPayrollMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      if (profiles.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8; padding:14px;">Register staff above to see monthly duty summary & auto salary slips.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = profiles.map(emp => {
+        const p = computeEmployeeMonthlyPayroll(emp, monthKey);
+        return `
+          <tr>
+            <td>
+              <b>${emp.empId} — ${emp.name}</b> <span class="pill" style="background:#fee2e2;color:#b91c1c;">${emp.blood || 'O+'}</span><br>
+              <small style="color:#475569;">S/O: ${emp.father || '-'} • CNIC: ${emp.cnic || '-'}</small><br>
+              <small style="color:#64748b;">DOB: ${emp.dob || '-'} • Join: ${emp.joinDate || '-'} • Addr: ${emp.address || '-'}</small>
+            </td>
+            <td>
+              <b>${emp.dept || '-'}</b> (${emp.desig || '-'})<br>
+              <small style="color:#0369a1;">${emp.shift || '-'} (${emp.reqHours || 6}h/day)</small><br>
+              <small>Worked: <b>${p.workedHrsStr}</b></small>
+            </td>
+            <td><b>Rs. ${p.basicSalary.toLocaleString()}</b></td>
+            <td>
+              <span class="pill pill-green">Present: ${p.presentDays}</span>
+              <span class="pill pill-blue">On-Time: ${p.onTimeDays}</span><br>
+              <span class="pill" style="background:#fef3c7;color:#b45309;margin-top:3px;">Late: ${p.lateDays}</span>
+              <span class="pill" style="background:#f1f5f9;color:#475569;margin-top:3px;">Off/Absent: ${p.offDays}</span>
+            </td>
+            <td>
+              <span style="color:#dc2626; font-weight:800;">${p.totalLateMins} mins late</span><br>
+              <b style="color:#b91c1c;">- Rs. ${p.lateDeduction.toLocaleString()}</b>
+            </td>
+            <td><b style="color:#15803d; font-size:14px;">Rs. ${p.netPayable.toLocaleString()}</b></td>
+            <td>
+              <button type="button" onclick="printSingleStaffSalarySlip('${emp.empId}')" style="background:#0f172a; color:white; border:none; padding:5px 9px; border-radius:7px; font-size:11.5px; font-weight:800; cursor:pointer;">🖨️ Salary Slip</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    function buildSalarySlipCardHtml(p) {
+      const e = p.emp;
+      return `
+        <div style="border:2px solid #0f172a; border-radius:10px; padding:14px; margin-bottom:16px; page-break-inside:avoid; background:#ffffff;">
+          <div style="text-align:center; border-bottom:1.5px solid #0f172a; padding-bottom:6px; margin-bottom:8px;">
+            <h3 style="margin:0; font-size:16px;">DOCTORS HOSPITAL TIMERGARA (DIR LOWER)</h3>
+            <p style="margin:2px 0 0; font-size:12px; font-weight:800;">OFFICIAL MONTHLY SALARY SLIP & DUTY STATEMENT — ${p.monthKey}</p>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:8px;">
+            <tr>
+              <td><b>Employee ID:</b> ${e.empId}</td>
+              <td><b>Name:</b> ${e.name}</td>
+              <td><b>Father Name:</b> ${e.father || '-'}</td>
+            </tr>
+            <tr>
+              <td><b>CNIC:</b> ${e.cnic || '-'}</td>
+              <td><b>Blood Group:</b> ${e.blood || '-'}</td>
+              <td><b>DOB:</b> ${e.dob || '-'}</td>
+            </tr>
+            <tr>
+              <td><b>Department:</b> ${e.dept || '-'}</td>
+              <td><b>Designation:</b> ${e.desig || '-'}</td>
+              <td><b>Duty Shift:</b> ${e.shift || '-'} (${e.reqHours || 6}h/day)</td>
+            </tr>
+            <tr>
+              <td><b>Joining Date:</b> ${e.joinDate || '-'}</td>
+              <td><b>Issue Date:</b> ${e.issueDate || '-'}</td>
+              <td><b>Address:</b> ${e.address || '-'}</td>
+            </tr>
+          </table>
+
+          <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11.5px; text-align:center; margin-bottom:8px;">
+            <tr style="background:#f1f5f9;">
+              <th>Total Duties</th>
+              <th>On-Time</th>
+              <th>Late Duties</th>
+              <th>Off / Absent</th>
+              <th>Total Hours</th>
+              <th>Late Mins</th>
+            </tr>
+            <tr>
+              <td><b>${p.presentDays}</b></td>
+              <td><b>${p.onTimeDays}</b></td>
+              <td><b>${p.lateDays}</b></td>
+              <td><b>${p.offDays}</b></td>
+              <td><b>${p.workedHrsStr}</b></td>
+              <td><b>${p.totalLateMins}m</b></td>
+            </tr>
+          </table>
+
+          <div style="display:flex; justify-content:space-between; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; border-radius:6px; font-size:12px;">
+            <span><b>Basic Salary:</b> Rs. ${p.basicSalary.toLocaleString()}</span>
+            <span style="color:#dc2626;"><b>Late Deduction (${p.totalLateMins}m × Rs.${p.lateRate}):</b> - Rs. ${p.lateDeduction.toLocaleString()}</span>
+            <span style="color:#15803d; font-size:13.5px;"><b>NET PAYABLE: Rs. ${p.netPayable.toLocaleString()}</b></span>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; margin-top:24px; font-size:11px;">
+            <span>_______________________<br>Employee Signature</span>
+            <span>_______________________<br>Accounts / HR Officer</span>
+            <span>_______________________<br>Medical Superintendent / Owner</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 4. Print Individual Employee Salary Slip
+    window.printSingleStaffSalarySlip = function(empId) {
+      const monthKey = document.getElementById('hrPayrollMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const emp = getHrProfiles().find(x => String(x.empId).toUpperCase() === String(empId).toUpperCase());
+      if (!emp) return;
+      const p = computeEmployeeMonthlyPayroll(emp, monthKey);
+      const w = window.open('', '_blank');
+      w.document.write(`<html><head><title>Salary Slip ${emp.empId}</title><style>@page{size:A4;margin:10mm;}body{font-family:Arial,sans-serif;}</style></head><body>${buildSalarySlipCardHtml(p)}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    };
+
+    // 5. Print ALL Staff Salary Slips Together in One Print Run
+    window.printAllStaffSalarySlipsTogether = function() {
+      const monthKey = document.getElementById('hrPayrollMonthPicker')?.value || new Date().toISOString().slice(0, 7);
+      const profiles = getHrProfiles();
+      if (profiles.length === 0) { alert('No registered staff found.'); return; }
+      const allSlipsHtml = profiles.map(emp => buildSalarySlipCardHtml(computeEmployeeMonthlyPayroll(emp, monthKey))).join('');
+      const w = window.open('', '_blank');
+      w.document.write(`<html><head><title>All Staff Salary Slips ${monthKey}</title><style>@page{size:A4;margin:10mm;}body{font-family:Arial,sans-serif;}</style></head><body>${allSlipsHtml}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    };
+
+    renderHrMonthlyPayrollTable();
+  })();
+</script>
 </html>
