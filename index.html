@@ -23273,4 +23273,193 @@
     setTimeout(pullClinicsFromCloud, 900);
   })();
 </script>
+<!-- ====== V1 TO V500 ENTERPRISE DESIGN STUDIO (500 UNIQUE DESIGNS + CLOUD SYNC) ====== -->
+<style id="dhtV500MasterStyle"></style>
+<script>
+  (function() {
+    const V_KEY = 'dh_active_v500_num';
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || localStorage.getItem('dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const V_CLOUD_URL = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData/v500Edition.json`
+      : `${FB_BASE}/hospitals/${tenantId}/v500Edition.json`;
+
+    const STYLE_ARCHETYPES = ['Glass Glow', 'Executive Sharp', 'Modern Pill', 'Royal Gradient', 'Clinical Crisp'];
+
+    // Generate deterministic unique design configuration for any version 1..500
+    window.getV500Spec = function(num) {
+      const v = Math.max(1, Math.min(500, parseInt(num, 10) || 80));
+      const hue1 = (v * 37 + 215) % 360;
+      const hue2 = (hue1 + 38) % 360;
+      const isDark = (v % 4 === 0); // Every 4th version is a Dark Glass edition (V4, V8, V80, V100, V500...)
+      const arch = STYLE_ARCHETYPES[v % STYLE_ARCHETYPES.length];
+      const radius = (v % 3 === 0) ? '20px' : ((v % 3 === 1) ? '12px' : '6px');
+
+      const p1 = `hsl(${hue1}, 82%, ${isDark ? '62%' : '48%'})`;
+      const p2 = `hsl(${hue2}, 78%, ${isDark ? '54%' : '40%'})`;
+      const bg = isDark ? `hsl(${hue1}, 35%, 7%)` : `hsl(${hue1}, 45%, 96%)`;
+      const cardBg = isDark ? `hsla(${hue1}, 32%, 13%, 0.88)` : '#ffffff';
+      const txt = isDark ? '#f1f5f9' : '#0f172a';
+      const muted = isDark ? '#94a3b8' : '#475569';
+      const border = isDark ? `hsla(${hue1}, 75%, 60%, 0.35)` : `hsla(${hue1}, 65%, 50%, 0.28)`;
+
+      return { v, hue1, hue2, isDark, arch, radius, p1, p2, bg, cardBg, txt, muted, border };
+    };
+
+    window.applyV500Design = function(num, syncCloud) {
+      const s = getV500Spec(num);
+      const styleTag = document.getElementById('dhtV500MasterStyle');
+      if (!styleTag) return;
+
+      styleTag.textContent = `
+        body { background: ${s.bg} !important; color: ${s.txt} !important; }
+        .topbar {
+          background: ${s.isDark ? `hsla(${s.hue1}, 35%, 10%, 0.92)` : s.cardBg} !important;
+          border-bottom: 1.5px solid ${s.border} !important;
+          color: ${s.txt} !important;
+        }
+        .sidebar {
+          background: ${s.isDark ? `hsla(${s.hue1}, 35%, 11%, 0.94)` : s.cardBg} !important;
+          border-right: 1.5px solid ${s.border} !important;
+        }
+        .sidebar .nav-item {
+          border-radius: ${s.arch === 'Modern Pill' ? '999px' : s.radius} !important;
+          background: ${s.isDark ? `hsla(${s.hue1}, 30%, 18%, 0.7)` : `hsla(${s.hue1}, 70%, 50%, 0.07)`} !important;
+          color: ${s.txt} !important;
+          border: 1px solid ${s.border} !important;
+        }
+        .sidebar .nav-item.active {
+          background: linear-gradient(135deg, ${s.p1}, ${s.p2}) !important;
+          color: #ffffff !important;
+          box-shadow: 0 8px 20px -4px ${s.p1} !important;
+        }
+        .card, .pharm-box-card, .dept-kpi-box {
+          background: ${s.cardBg} !important;
+          color: ${s.txt} !important;
+          border-radius: ${s.radius} !important;
+          border: 1.5px solid ${s.border} !important;
+          backdrop-filter: blur(14px) !important;
+          box-shadow: ${s.isDark ? '0 12px 30px rgba(0,0,0,0.45)' : '0 6px 20px rgba(15,23,42,0.06)'} !important;
+        }
+        .card::before { background: linear-gradient(90deg, ${s.p1}, ${s.p2}) !important; }
+        .card h3, .card h4, .dept-kpi-box h4 { color: ${s.isDark ? '#ffffff' : s.p2} !important; }
+        .card small, .dept-kpi-box span, .dept-kpi-box small { color: ${s.muted} !important; }
+        .hy-dept-banner {
+          background: linear-gradient(135deg, hsl(${s.hue1}, 55%, 18%) 0%, ${s.p1} 65%, ${s.p2} 100%) !important;
+          border-radius: ${s.radius} !important;
+        }
+        table { background: ${s.cardBg} !important; border: 1px solid ${s.border} !important; }
+        table thead th {
+          background: ${s.isDark ? `hsl(${s.hue1}, 30%, 18%)` : `hsla(${s.hue1}, 70%, 50%, 0.12)`} !important;
+          color: ${s.txt} !important;
+        }
+        table tbody td { color: ${s.txt} !important; border-bottom: 1px solid ${s.border} !important; }
+        input, select, textarea {
+          background: ${s.isDark ? `hsl(${s.hue1}, 30%, 12%)` : '#ffffff'} !important;
+          color: ${s.txt} !important;
+          border: 1.5px solid ${s.border} !important;
+          border-radius: ${s.arch === 'Executive Sharp' ? '5px' : '9px'} !important;
+        }
+      `;
+
+      localStorage.setItem(V_KEY, String(s.v));
+      const topBtn = document.getElementById('btnOpenV500Studio');
+      if (topBtn) topBtn.textContent = `🏛️ V${s.v} / V500`;
+      const curLbl = document.getElementById('v500ActiveLabel');
+      if (curLbl) curLbl.textContent = `Active: V${s.v} (${s.arch} • ${s.isDark ? 'Dark Glass' : 'Light Pro'})`;
+
+      if (syncCloud) {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', V_CLOUD_URL, true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.send(JSON.stringify({ version: s.v, updatedAt: Date.now() }));
+      }
+    };
+
+    // Add "🏛️ V1–V500" Button in Topbar
+    const topbar = document.querySelector('.topbar');
+    if (topbar && !document.getElementById('btnOpenV500Studio')) {
+      const btn = document.createElement('button');
+      btn.id = 'btnOpenV500Studio';
+      btn.type = 'button';
+      btn.textContent = '🏛️ V1–V500';
+      btn.style.cssText = 'background:#f5f3ff; color:#5b21b6; border:1px solid #c4b5fd; padding:5px 10px; border-radius:8px; font-size:11.5px; font-weight:800; cursor:pointer;';
+      btn.onclick = function() { openV500DesignModal(); };
+      const lockBtn = topbar.querySelector('.lock-btn');
+      if (lockBtn) topbar.insertBefore(btn, lockBtn);
+      else topbar.appendChild(btn);
+    }
+
+    window.stepV500Design = function(delta) {
+      const cur = parseInt(localStorage.getItem(V_KEY) || '80', 10) || 80;
+      let next = cur + delta;
+      if (next < 1) next = 500;
+      if (next > 500) next = 1;
+      const inp = document.getElementById('v500NumberInput');
+      if (inp) inp.value = String(next);
+      applyV500Design(next, true);
+    };
+
+    window.openV500DesignModal = function() {
+      let modal = document.getElementById('dhtV500Modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'dhtV500Modal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.78); z-index:9999999; display:flex; align-items:center; justify-content:center; padding:14px;';
+        document.body.appendChild(modal);
+      }
+
+      const cur = parseInt(localStorage.getItem(V_KEY) || '80', 10) || 80;
+      let gridHtml = '';
+      for (let i = 1; i <= 500; i++) {
+        const sp = getV500Spec(i);
+        gridHtml += `<button type="button" onclick="applyV500Design(${i}, true); document.getElementById('v500NumberInput').value='${i}';" style="padding:6px 4px; border-radius:7px; border:1.5px solid ${sp.p1}; background:${sp.isDark ? '#0f172a' : '#ffffff'}; color:${sp.isDark ? '#ffffff' : '#0f172a'}; font-size:11px; font-weight:800; cursor:pointer;">V${i}</button>`;
+      }
+
+      modal.innerHTML = `
+        <div style="background:#ffffff; color:#0f172a; border-radius:16px; max-width:520px; width:100%; padding:18px; box-shadow:0 24px 60px rgba(0,0,0,0.45); max-height:88vh; display:flex; flex-direction:column;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div>
+              <h4 style="margin:0; font-size:16px; color:#0f172a;">🏛️ V1 to V500 Software Design Studio</h4>
+              <small id="v500ActiveLabel" style="color:#4f46e5; font-weight:700;">Active: V${cur}</small>
+            </div>
+            <button type="button" onclick="document.getElementById('dhtV500Modal').style.display='none'" style="background:#e2e8f0; color:#0f172a; border:none; border-radius:8px; padding:5px 10px; font-weight:800; cursor:pointer;">✖</button>
+          </div>
+
+          <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap; background:#f8fafc; padding:10px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:10px;">
+            <button type="button" onclick="stepV500Design(-1)" style="background:#334155; color:white; border:none; padding:7px 11px; border-radius:7px; font-size:12px; font-weight:800; cursor:pointer;">⬅️ Prev</button>
+            <input type="number" id="v500NumberInput" min="1" max="500" value="${cur}" placeholder="1 - 500" style="width:85px; padding:7px; border-radius:7px; font-size:13px; font-weight:900; text-align:center;">
+            <button type="button" onclick="applyV500Design(document.getElementById('v500NumberInput').value, true)" style="background:#4f46e5; color:white; border:none; padding:7px 13px; border-radius:7px; font-size:12px; font-weight:800; cursor:pointer;">Apply V#</button>
+            <button type="button" onclick="stepV500Design(1)" style="background:#334155; color:white; border:none; padding:7px 11px; border-radius:7px; font-size:12px; font-weight:800; cursor:pointer;">Next ➡️</button>
+          </div>
+
+          <div style="overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(56px, 1fr)); gap:6px; padding:4px; border:1px solid #e2e8f0; border-radius:10px;">
+            ${gridHtml}
+          </div>
+        </div>
+      `;
+      modal.style.display = 'flex';
+    };
+
+    // Load saved V1-V500 version on startup & sync from Firebase
+    const savedV = localStorage.getItem(V_KEY);
+    if (savedV) applyV500Design(savedV, false);
+
+    setTimeout(function() {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', V_CLOUD_URL + '?t=' + Date.now(), true);
+      xhr.timeout = 4000;
+      xhr.onloadend = function() {
+        if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+          try {
+            const d = JSON.parse(xhr.responseText);
+            if (d && d.version) applyV500Design(d.version, false);
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }, 900);
+  })();
+</script>
 </html>
