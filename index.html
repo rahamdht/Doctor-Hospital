@@ -23897,4 +23897,135 @@
     renderHrMonthlyPayrollTable();
   })();
 </script>
+<!-- ====== UNIVERSAL ATOMIC INSTANT SAVE & DUAL ONLINE/OFFLINE SYNC ENGINE ====== -->
+<script>
+  (function() {
+    // 1. Restore clean native browser storage & XHR methods so NO old patch can block saving
+    const nativeSetItem = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')?.value || Storage.prototype.setItem;
+    const nativeGetItem = Object.getOwnPropertyDescriptor(Storage.prototype, 'getItem')?.value || Storage.prototype.getItem;
+
+    const urlP = new URLSearchParams(window.location.search);
+    const tenantId = (urlP.get('h') || nativeGetItem.call(localStorage, 'dh_active_tenant_id') || 'dht_timergara').trim().toLowerCase();
+    const FB_BASE = window.atob("aHR0cHM6Ly9kb2N0b3JzLWhvc3BpdGFsLXRpbWVyZ2FyYS1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20=");
+    const ROOT_DB = (tenantId === 'dht_timergara')
+      ? `${FB_BASE}/hospitalData`
+      : `${FB_BASE}/hospitals/${tenantId}`;
+
+    const MASTER_KEYS = [
+      'dh_patients', 'dh_doctors', 'dh_staff', 'dh_pharm_stock',
+      'dh_pharm_sales', 'dh_staff_attendance', 'dh_xray_sales',
+      'dh_lab_walkin_sales', 'dh_emp_profiles', 'dh_audit_logs',
+      'dh_doctor_phones', 'dh_hospital_expenses', 'dh_hospital_clinics_list',
+      'dh_clinic_rent_payments', 'dh_secugen_templates'
+    ];
+
+    const QUEUE_KEY = 'dh_offline_pending_keys';
+    let isPulling = false;
+
+    function updateLiveSaveStatus(msg, bg, col) {
+      const b = document.getElementById('cloudSyncBadge');
+      if (b) {
+        b.textContent = msg;
+        b.style.background = bg;
+        b.style.color = col;
+      }
+    }
+
+    function markKeyDirty(key) {
+      let q = [];
+      try { q = JSON.parse(nativeGetItem.call(localStorage, QUEUE_KEY) || '[]'); } catch (e) { q = []; }
+      if (!q.includes(key)) {
+        q.push(key);
+        nativeSetItem.call(localStorage, QUEUE_KEY, JSON.stringify(q));
+      }
+    }
+
+    // 2. Push ONLY modified keys directly to Firebase (Fast & Zero Overwrite!)
+    window.flushPendingSavesToCloud = function() {
+      let q = [];
+      try { q = JSON.parse(nativeGetItem.call(localStorage, QUEUE_KEY) || '[]'); } catch (e) { q = []; }
+      if (q.length === 0) return;
+
+      if (!navigator.onLine) {
+        updateLiveSaveStatus(`💾 Saved Offline (${q.length} Queued)`, '#fef3c7', '#b45309');
+        return;
+      }
+
+      const payload = { updatedAt: Date.now() };
+      q.forEach(k => {
+        const raw = nativeGetItem.call(localStorage, k);
+        if (raw !== null) {
+          try { payload[k] = JSON.parse(raw); } catch (e) { payload[k] = raw; }
+        }
+      });
+
+      fetch(`${ROOT_DB}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      .then(res => {
+        if (res.ok) {
+          nativeSetItem.call(localStorage, QUEUE_KEY, '[]');
+          updateLiveSaveStatus('✅ Saved Online + Local (Live)', '#dcfce7', '#15803d');
+        } else {
+          updateLiveSaveStatus('💾 Saved Locally (Cloud Retry)', '#fef3c7', '#b45309');
+        }
+      })
+      .catch(() => {
+        updateLiveSaveStatus('💾 Saved Offline (Will Auto-Sync)', '#fef3c7', '#b45309');
+      });
+    };
+
+    // 3. Override localStorage.setItem cleanly so EVERY save succeeds in 0.01s
+    Storage.prototype.setItem = function(k, v) {
+      nativeSetItem.call(localStorage, k, v);
+      if (MASTER_KEYS.includes(k) && !isPulling) {
+        markKeyDirty(k);
+        updateLiveSaveStatus('✅ Saved Locally • Syncing...', '#e0f2fe', '#0369a1');
+        clearTimeout(window._atomicFlushTimer);
+        window._atomicFlushTimer = setTimeout(window.flushPendingSavesToCloud, 150);
+      }
+    };
+
+    // 4. Pull remote updates from other PCs/Mobiles ONLY when no unsent local changes exist
+    window.pullCleanUpdatesFromCloud = function() {
+      if (isPulling || document.hidden || !navigator.onLine) return;
+      let q = [];
+      try { q = JSON.parse(nativeGetItem.call(localStorage, QUEUE_KEY) || '[]'); } catch (e) {}
+      if (q.length > 0) {
+        window.flushPendingSavesToCloud();
+        return;
+      }
+
+      fetch(`${ROOT_DB}.json?t=${Date.now()}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data || typeof data !== 'object') return;
+          isPulling = true;
+          let changed = false;
+          MASTER_KEYS.forEach(k => {
+            if (data[k] !== undefined && data[k] !== null) {
+              const incoming = JSON.stringify(data[k]);
+              const current = nativeGetItem.call(localStorage, k);
+              if (current !== incoming) {
+                nativeSetItem.call(localStorage, k, incoming);
+                changed = true;
+              }
+            }
+          });
+          isPulling = false;
+          if (changed && typeof refreshAllHospitalDepartments === 'function') {
+            refreshAllHospitalDepartments();
+          }
+          updateLiveSaveStatus('✅ Saved Online + Local (Live)', '#dcfce7', '#15803d');
+        })
+        .catch(() => { isPulling = false; });
+    };
+
+    window.addEventListener('online', window.flushPendingSavesToCloud);
+    setTimeout(window.flushPendingSavesToCloud, 300);
+    setInterval(window.pullCleanUpdatesFromCloud, 4000);
+  })();
+</script>
 </html>
